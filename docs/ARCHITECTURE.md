@@ -1,0 +1,1 @@
+# HexaBlock Suite Architecture — Frontend (Flutter)

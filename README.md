@@ -1,1 +1,3 @@
-# hexablock-game
+# hexa
+
+A new Flutter project.

@@ -1,0 +1,25 @@
+# Architecture Decision Records
+
+Decisions that are hard to reverse, surprising without context, and the result of a real
+trade-off. Read the ones that touch the area you are working in before changing it.
+
+Format and rules: [`.agents/skills/domain-modeling/ADR-FORMAT.md`](../../.agents/skills/domain-modeling/ADR-FORMAT.md).
+ADRs are immutable once merged: to change a decision, add a new ADR that supersedes the
+old one and mark the old one `superseded by ADR-NNNN`.
+
+| ADR | Title | Status |
+|---|---|---|
+| [0001](0001-platform-scope.md) | Android-first Flutter build, web as development target | accepted |
+| [0002](0002-domain-purity.md) | Domain layer is pure Dart | accepted |
+| [0003](0003-presentation-mvvm.md) | MVVM with Flutter-free ViewModels | accepted |
+| [0004](0004-testing-strategy.md) | Hybrid layered testing strategy without real DB | accepted |
+
+## Not yet recorded
+
+Candidates that still need an ADR:
+
+- One generic engine, variants via Abstract Factory; Hexa Sort out of scope.
+- Flutter + Riverpod as framework and DI/state container.
+- Progress persistence: SQLite vs Hive (RF-007, RF-021).
+- Axial hex coordinates `(q, r)` and 6-neighbour topology (RF-018).
+- Level schema: one JSON document with a section per `gameId` (RF-013).
