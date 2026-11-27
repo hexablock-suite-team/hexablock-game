@@ -19,28 +19,42 @@ package "Tablero y topologia (se escribe UNA vez)" {
   class Coord <<Entity>> <<value>> {
     +q : int
     +r : int
+    +s : int
     +add(o : Coord) : Coord
+    +subtract(o : Coord) : Coord
+    +distanceTo(o : Coord) : int
+  }
+
+  enum LineAxis <<Entity>> {
+    q
+    r
+    s
+  }
+  class Line <<Entity>> <<value>> {
+    +axis : LineAxis
+    +index : int
+    +coords : List<Coord>
   }
 
   interface IBoardTopology <<Port>> {
     ' forma de la casilla = punto de variacion #0
-    +directionCount() : int
+    +directionCount : int
+    +rotationSteps : int
     +neighbor(c : Coord, dir : int) : Coord
-    +neighbors(c : Coord) : Iterator<Coord>
-    +lines() : Iterator<Line>
+    +neighbors(c : Coord) : Iterable<Coord>
+    +lines(shape : IBoardShape) : Iterable<Line>
     +rotate(c : Coord, steps : int) : Coord
-    +rotationSteps() : int
   }
   class HexTopology <<Entity>> {
-    ' 6 direcciones, ejes q/r/s, rotacion de 60 grados
+    ' 6 direcciones pointy-top (+r abajo), ejes q/r/s, rotacion 60 grados CW
   }
   enum HexDirection <<Entity>> {
     E
-    NE
-    NW
-    W
-    SW
     SE
+    SW
+    W
+    NW
+    NE
   }
   note bottom of IBoardTopology
     Extension futura: SquareTopology (4/8 vecinos, 90 grados)
@@ -132,10 +146,13 @@ package "Nucleo del motor (agnostico de variante)" {
   interface "IGameEngine<TCell,TMove,TState>" as IGameEngine <<Port>> {
     +start(initial : TState) : GameSession<TState>
     +submit(m : TMove) : TurnResult<TState>
-    +session() : GameSession<TState>
+    +session : GameSession<TState>
+    +phase : IGamePhase
     +pause()
     +resume()
+    +restore(session : GameSession<TState>)
     +subscribe(o : IGameObserver)
+    +unsubscribe(o : IGameObserver)
   }
 
   class "GameEngine<TCell, TMove extends IMove,\nTState extends IGameState<TCell>>" as GameEngine <<Entity>> <<Pattern>> {
@@ -211,8 +228,12 @@ package "Eventos y ciclo de vida" {
   interface IEventPublisher <<Port>> {
     +publish(events : List<IDomainEvent>)
     +subscribe(o : IGameObserver)
+    +unsubscribe(o : IGameObserver)
   }
+  class EventPublisher <<Entity>>
   class MovePlayed <<Entity>>
+  class MoveUndone <<Entity>>
+  class MoveRedone <<Entity>>
   class GameOver <<Entity>>
   class Victory <<Entity>>
 
@@ -247,24 +268,38 @@ package "Capacidades opcionales (ISP) - punto de variacion #3" {
     +seed() : long
   }
 
+  interface IClock <<Port>> {
+    +now() : Duration
+  }
+  class "TimedEngine<TCell,TMove,TState>" as TimedEngine <<Pattern>> {
+    ' Decorator de IGameEngine (pause-aware elapsed time via IClock)
+    -inner : IGameEngine
+    -clock : IClock
+  }
+
   interface "IUndoHistory<TState>" as IUndoHistory <<Port>> {
-    +push(before : GameSnapshot<TState>)
-    +pop() : GameSnapshot<TState>?
-    +redo() : GameSnapshot<TState>?
+    +push(cmd : MoveCommand<TState>)
+    +popUndo() : MoveCommand<TState>?
+    +popRedo() : MoveCommand<TState>?
+    +canUndo : bool
+    +canRedo : bool
+    +clear()
   }
   class "BoundedUndoHistory<TState>" as BoundedUndoHistory <<Entity>> {
     -limit : int?   ' null = ilimitado (Fit) | 1 (Merge)
+    -allowRedo : bool
   }
   class "UndoableEngine<TCell,TMove,TState>" as UndoableEngine <<Pattern>> {
     ' Decorator de IGameEngine + Command/Memento
     -inner : IGameEngine
     -history : IUndoHistory<TState>
+    -rng : IRandomSource?
+    -publisher : IEventPublisher
   }
-  class "MoveCommand<TMove,TState>" as MoveCommand <<Pattern>> {
-    -move : TMove
-    -before : GameSnapshot<TState>
-    +execute()
-    +undo()
+  class "MoveCommand<TState>" as MoveCommand <<Pattern>> {
+    +move : IMove
+    +before : GameSnapshot<TState>
+    +after : GameSnapshot<TState>
   }
 }
 
@@ -277,7 +312,22 @@ package "Progreso - punto de variacion #4" {
     +elapsed : Duration
     +levelId : string?
   }
-  class Progress <<Entity>> <<value>>
+  class LevelRecord <<Entity>> <<value>> {
+    +stars : int
+    +bestScore : int
+    +bestMoves : int
+    +bestElapsed : Duration
+    +merge(other : LevelRecord) : LevelRecord
+  }
+  class Progress <<Entity>> <<value>> {
+    +gameId : string
+    +bestScore : int
+    +levelRecords : Map<string, LevelRecord>
+    +merge(other : Progress) : Progress
+  }
+  interface IStarRule <<Port>> {
+    +calculateStars(r : GameResult) : int
+  }
   interface IProgressModel <<Port>> {
     +update(current : Progress, r : GameResult) : Progress
   }
@@ -290,14 +340,15 @@ package "Progreso - punto de variacion #4" {
 ' =====================================================
 package "Abstract Factory: una por variante (unico punto donde se 'elige' variante)" {
   interface IGameConfig <<Port>>
+  interface ILevelGoals <<Port>> <<marker>>
   class EndlessConfig <<Entity>> {
-    +seed : long
+    +seed : int
   }
   class LevelConfig <<Entity>> {
     +levelId : string
     +shape : IBoardShape
-    +pieces : List<Piece>
-    +goals
+    +pieces : List<Piece<TCell>>
+    +goals : ILevelGoals?
   }
   IGameConfig <|.. EndlessConfig
   IGameConfig <|.. LevelConfig
@@ -308,23 +359,33 @@ package "Abstract Factory: una por variante (unico punto donde se 'elige' varian
     +mode : Endless | Levels
   }
   interface "IGameVariantFactory<TCell,TMove,TState>" as IGameVariantFactory <<Port>> {
+    +isTimed : bool
     +createRules(rng) : IGameRules<TCell,TMove,TState>
     +createScoring() : IScoringPolicy<TState>
-    +createPieceSource(cfg, rng) : IPieceSource<TCell>?
+    +createPieceSource(cfg, rng) : IPieceSource<Piece<TCell>>?
     +createInitialState(cfg : IGameConfig) : TState
     +createProgressModel() : IProgressModel
     +createHistory() : IUndoHistory<TState>?   ' null = sin deshacer
   }
   IGameVariantFactory --|> IGameVariant
 
-  class "GameEngineAssembler<TCell,TMove,TState>" as GameEngineAssembler <<Pattern>> {
-    ' Builder: arma GameEngine (+UndoableEngine si createHistory != null)
-    +assemble(f : IGameVariantFactory, cfg : IGameConfig) : IGameEngine
+  class "AssembledGame<TCell,TMove,TState>" as AssembledGame <<Entity>> {
+    +engine : IGameEngine
+    +undoable : IUndoable?
+    +timed : ITimed?
+    +seeded : IRandomSeeded?
+  }
+  class GameEngineAssembler <<Pattern>> {
+    ' Builder: arma GameEngine (+UndoableEngine, +TimedEngine) y auto-inicia
+    +assemble(f : IGameVariantFactory, cfg : IGameConfig, rng?, clock?) : AssembledGame
   }
   class GameVariantRegistry <<Entity>> {
     -variants : Map<string, IGameVariant>
     +register(v : IGameVariant)
     +get(gameId : string) : IGameVariant
+    +tryGet(gameId : string) : IGameVariant?
+    +contains(gameId : string) : bool
+    +all : List<IGameVariant>
   }
 }
 
@@ -415,8 +476,11 @@ IPieceSource <|.. RandomPieceSource
 IPieceSource <|.. FixedPieceSource
 RandomPieceSource o-- IRandomSource
 IDomainEvent <|.. MovePlayed
+IDomainEvent <|.. MoveUndone
+IDomainEvent <|.. MoveRedone
 IDomainEvent <|.. GameOver
 IDomainEvent <|.. Victory
+IEventPublisher <|.. EventPublisher
 IGamePhase <|.. PlayingPhase
 IGamePhase <|.. ResolvingPhase
 IGamePhase <|.. PausedPhase
@@ -429,14 +493,23 @@ UndoableEngine ..|> IUndoable
 UndoableEngine o-- IGameEngine
 UndoableEngine o-- IUndoHistory
 UndoableEngine ..> MoveCommand
-IUndoHistory ..> GameSnapshot
+TimedEngine ..|> IGameEngine
+TimedEngine ..|> ITimed
+TimedEngine o-- IGameEngine
+TimedEngine o-- IClock
+IUndoHistory ..> MoveCommand
+MoveCommand o-- GameSnapshot
+Progress *-- LevelRecord
 IProgressModel <|.. HighScoreProgress
 IProgressModel <|.. LevelStarsProgress
+LevelStarsProgress o-- IStarRule
 IProgressModel ..> GameResult
 IProgressModel ..> Progress
 GameEngineAssembler ..> IGameVariantFactory
 GameEngineAssembler ..> GameEngine : <<create>>
 GameEngineAssembler ..> UndoableEngine : <<create si hay historial>>
+GameEngineAssembler ..> TimedEngine : <<create si isTimed>>
+GameEngineAssembler ..> AssembledGame : <<return>>
 GameVariantRegistry o-- IGameVariant
 IGameVariantFactory ..> IGameRules
 IGameVariantFactory ..> IScoringPolicy

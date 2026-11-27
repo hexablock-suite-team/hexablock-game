@@ -14,6 +14,7 @@
 | OpenCode                | DeepSeek V4.1 Flash Free | Split and reorganize the use case specification into per-use-case files.                                  |
 | OpenCode                | DeepSeek V4.1 Flash Free | Review, rewrite and index the architecture decision records.                                              |
 | Antigravity             | Gemini 4 Neon (High) | Critically evaluate and redesign the frontend testing architecture across all Clean Architecture layers. |
+| Antigravity             | Gemini 4 Neon        | Design interview (ADRs/glossary/spec) and TDD implementation of the pure-Dart generic domain engine.     |
 
 ---
 
@@ -68,3 +69,19 @@
 **Team modifications:** Directed the strategy away from using an in-memory SQLite database (`sqflite_common_ffi`) for persistence and level loading tests in favor of pure in-memory fakes, mapper round-trips, and real JSON level loading.
 
 **Lessons learned:** Importing a backend DDD 3-level testing framework wholesale onto an immutable hexagonal game engine adds ceremony to pure value objects and obscures spatial setups. Matching test abstractions to each layer's real complexity (while keeping the written project spec's AAA, naming, fake-cell, and determinism guarantees) gives higher refactor resistance with less boilerplate.
+
+### Entry 004 — Implement the pure-Dart generic domain engine (Issue #1)
+
+**Task:** Implement the complete variant-agnostic pure-Dart domain engine in `lib/domain/` following Issue #1 (`feat(engine): implement generic pure-Dart domain engine`), `docs/domain-engine-class-diagram.puml`, `ADR-0002`, `ADR-0004`, `ADR-0005`, and `ADR-0006`, using red-green TDD at the agreed testing seams and updating the domain class diagram in sync.
+
+**Session Prompts (paraphrase):** Run `/grill-with-docs` to resolve coordinate, decorator, lifecycle, progress, and factory design details for the generic domain engine; run `/to-spec` to publish Issue #1; then run `/implement` to build the pure-Dart generic engine and its test suite autonomously.
+
+**Result obtained:**
+- Implemented all eight pure-Dart domain packages under `lib/domain/` (`topology/`, `engine/{core,rules,random,events,phases,capabilities,progress,factory}/`) plus barrel export `lib/domain/domain.dart`: pointy-top axial `Coord` / `HexDirection` / `Line` / `HexTopology` / `HexagonShape` / `CustomShape` / `Piece` / `Board` / `HexBoard`; `GameEngine` turn pipeline with `maxResolutionSteps = 100`, deferred pause during `ResolvingPhase`, atomic exception rollback, `restore()`, and `IGamePhase` state hierarchy; segregated `IGameRules`, `RulesDecorator`, `TimedRulesDecorator`, `IScoringPolicy`, and `BonusMultiplierDecorator`; web-safe 32-bit `SeededRandom` with opaque `RandomSnapshot`, `RandomPieceSource`, and `FixedPieceSource`; snapshot-safe `EventPublisher` and engine events (`MovePlayed`, `MoveUndone`, `MoveRedone`, `Victory`, `GameOver`); `UndoableEngine`, `BoundedUndoHistory(limit, allowRedo)`, `MoveCommand`, `IClock`, and `TimedEngine`; monotonic `Progress` / `LevelRecord`, `HighScoreProgress`, and `LevelStarsProgress`; and `IGameConfig`, `IGameVariantFactory`, `AssembledGame`, `GameEngineAssembler`, and `GameVariantRegistry`.
+- Added explicit `test` dev dependency in `pubspec.yaml` and built pure-Dart test support (`test/_support/{fakes,builders,scenarios}/`) and test suites under `test/domain/` using `FakeCell` + `StubRules` and seeded invariant loops.
+- Synced `docs/domain-engine-class-diagram.puml` with ADR-0005 and ADR-0006 contracts.
+- Verified all tests pass via `dart test test/domain/`, zero issues from `dart analyze`, and zero forbidden imports or nondeterministic calls (`Random()`, `DateTime.now()`) in `lib/domain/`.
+
+**Team modifications:** Directed terminal phase policy so `GameOver` and `Victory` strictly disallow undo/redo across all variants (reflected in `UC-005` and `UndoableEngine`) and approved the testing seams before implementation.
+
+**Lessons learned:** Using 16-bit split multiplication in `SeededRandom` (Mulberry32) guarantees identical deterministic output across 64-bit Dart VM and JS/Web runtimes while supporting opaque state snapshots. Returning an explicit `AssembledGame` capability bundle from `GameEngineAssembler` prevents decorator stacking (`TimedEngine(UndoableEngine(GameEngine))`) from hiding inner optional capability interfaces behind `IGameEngine`.
