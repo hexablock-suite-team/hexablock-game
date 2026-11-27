@@ -1,3 +1,4 @@
+import '../internal/value_equality.dart';
 import 'board_shape.dart';
 import 'board_topology.dart';
 import 'coord.dart';
@@ -17,13 +18,7 @@ class Board<TCell> implements IPrototype<Board<TCell>> {
     Map<Coord, TCell> cells = const {},
   }) : cells = Map<Coord, TCell>.unmodifiable(cells) {
     for (final coord in this.cells.keys) {
-      if (!shape.contains(coord)) {
-        throw ArgumentError.value(
-          coord,
-          'cells',
-          'Coordinate $coord is outside the board shape.',
-        );
-      }
+      _requireInBounds(coord, name: 'cells');
     }
   }
 
@@ -78,40 +73,24 @@ class Board<TCell> implements IPrototype<Board<TCell>> {
   Board<TCell> copy() =>
       Board<TCell>(topology: topology, shape: shape, cells: cells);
 
-  void _requireInBounds(Coord coord) {
+  void _requireInBounds(Coord coord, {String name = 'coord'}) {
     if (!shape.contains(coord)) {
       throw ArgumentError.value(
         coord,
-        'coord',
+        name,
         'Coordinate $coord is outside the board shape.',
       );
     }
   }
 
   @override
-  bool operator ==(Object other) {
-    if (identical(this, other)) return true;
-    if (other is! Board<TCell> ||
-        other.topology != topology ||
-        other.shape != shape ||
-        other.cells.length != cells.length) {
-      return false;
-    }
-    for (final entry in cells.entries) {
-      if (!other.cells.containsKey(entry.key) ||
-          other.cells[entry.key] != entry.value) {
-        return false;
-      }
-    }
-    return true;
-  }
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Board<TCell> &&
+          other.topology == topology &&
+          other.shape == shape &&
+          mapContentEquals(cells, other.cells);
 
   @override
-  int get hashCode => Object.hash(
-    topology,
-    shape,
-    Object.hashAllUnordered(
-      cells.entries.map((entry) => Object.hash(entry.key, entry.value)),
-    ),
-  );
+  int get hashCode => Object.hash(topology, shape, mapContentHash(cells));
 }

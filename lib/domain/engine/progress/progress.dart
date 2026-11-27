@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../../internal/value_equality.dart';
 import 'level_record.dart';
 
 /// Unified, immutable, monotonic player progress record keyed by [gameId]
@@ -42,30 +43,16 @@ final class Progress {
   }
 
   @override
-  bool operator ==(Object other) {
-    if (identical(this, other)) return true;
-    if (other is! Progress ||
-        other.gameId != gameId ||
-        other.bestScore != bestScore ||
-        other.levelRecords.length != levelRecords.length) {
-      return false;
-    }
-    for (final entry in levelRecords.entries) {
-      if (other.levelRecords[entry.key] != entry.value) {
-        return false;
-      }
-    }
-    return true;
-  }
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Progress &&
+          other.gameId == gameId &&
+          other.bestScore == bestScore &&
+          mapContentEquals(levelRecords, other.levelRecords);
 
   @override
-  int get hashCode => Object.hash(
-    gameId,
-    bestScore,
-    Object.hashAllUnordered(
-      levelRecords.entries.map((e) => Object.hash(e.key, e.value)),
-    ),
-  );
+  int get hashCode =>
+      Object.hash(gameId, bestScore, mapContentHash(levelRecords));
 
   @override
   String toString() =>

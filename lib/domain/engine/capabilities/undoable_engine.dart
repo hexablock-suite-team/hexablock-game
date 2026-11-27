@@ -39,7 +39,7 @@ class UndoableEngine<
   }) : _sharedPublisher = publisher,
        _localPublisher = publisher == null ? EventPublisher() : null;
 
-  bool get _allowsNavigation => inner.phase is PlayingPhase;
+  bool get _allowsNavigation => inner.phase.isActivePlay;
 
   @override
   GameSession<TState> start(TState initial) {

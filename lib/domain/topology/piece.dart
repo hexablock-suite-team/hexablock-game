@@ -1,3 +1,4 @@
+import '../internal/value_equality.dart';
 import 'board_topology.dart';
 import 'coord.dart';
 import 'prototype.dart';
@@ -30,24 +31,12 @@ final class Piece<TCell> implements IPrototype<Piece<TCell>> {
   Piece<TCell> copy() => Piece<TCell>(cells);
 
   @override
-  bool operator ==(Object other) {
-    if (identical(this, other)) return true;
-    if (other is! Piece<TCell> || other.cells.length != cells.length) {
-      return false;
-    }
-    for (final entry in cells.entries) {
-      if (!other.cells.containsKey(entry.key) ||
-          other.cells[entry.key] != entry.value) {
-        return false;
-      }
-    }
-    return true;
-  }
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Piece<TCell> && mapContentEquals(cells, other.cells);
 
   @override
-  int get hashCode => Object.hashAllUnordered(
-    cells.entries.map((entry) => Object.hash(entry.key, entry.value)),
-  );
+  int get hashCode => mapContentHash(cells);
 
   @override
   String toString() => 'Piece($cells)';

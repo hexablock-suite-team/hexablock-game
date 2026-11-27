@@ -101,12 +101,15 @@ class GameEngine<
     if (!validation.ok) {
       return TurnResult<TState>.rejected(
         current,
-        validation.reason ?? const Rejection('rules.invalid_move'),
+        validation.reason ?? Rejection.invalidMove,
       );
     }
 
     _phase = const ResolvingPhase();
     _pauseDeferred = false;
+
+    late final GameSession<TState> nextSession;
+    late final List<IDomainEvent> frozenEvents;
 
     try {
       final applied = rules.apply(current.state, move);
@@ -136,7 +139,7 @@ class GameEngine<
         events.add(const GameOver());
       }
 
-      final nextSession = GameSession<TState>(
+      nextSession = GameSession<TState>(
         state: state,
         score: totalScore,
         status: status,
@@ -150,18 +153,18 @@ class GameEngine<
           _pauseDeferred ? const PausedPhase() : const PlayingPhase(),
       };
 
+      frozenEvents = List<IDomainEvent>.unmodifiable(events);
       _session = nextSession;
       _phase = nextPhase;
       _pauseDeferred = false;
-
-      final frozenEvents = List<IDomainEvent>.unmodifiable(events);
-      _publisher.publish(frozenEvents);
-      return TurnResult<TState>.accepted(nextSession, frozenEvents);
     } catch (_) {
       _phase = const PlayingPhase();
       _pauseDeferred = false;
       rethrow;
     }
+
+    _publisher.publish(frozenEvents);
+    return TurnResult<TState>.accepted(nextSession, frozenEvents);
   }
 
   /// Transitions the engine to [PausedPhase] (called by [PlayingPhase]).

@@ -308,7 +308,7 @@ package "Progreso - punto de variacion #4" {
   class GameResult <<Entity>> {
     +score : Score
     +status : GameStatus
-    +moves : int
+    +moveCount : int
     +elapsed : Duration
     +levelId : string?
   }

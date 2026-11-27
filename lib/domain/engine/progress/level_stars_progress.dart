@@ -30,7 +30,7 @@ final class LevelStarsProgress implements IProgressModel {
     final candidate = LevelRecord(
       stars: stars,
       bestScore: result.score.value,
-      bestMoves: result.moves,
+      bestMoves: result.moveCount,
       bestElapsed: result.elapsed,
     );
 

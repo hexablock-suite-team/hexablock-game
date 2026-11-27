@@ -7,6 +7,12 @@ import '../core/turn_result.dart';
 /// State-pattern lifecycle contract governing which operations [GameEngine]
 /// currently permits.
 abstract interface class IGamePhase {
+  /// Whether the engine is actively accepting play operations (turns, undo/redo, active timer).
+  bool get isActivePlay;
+
+  /// Whether the engine is currently paused.
+  bool get isPaused;
+
   TurnResult<TState> submit<
     TCell,
     TMove extends IMove,
@@ -25,6 +31,12 @@ abstract interface class IGamePhase {
 /// Active play phase accepting moves and pause requests.
 final class PlayingPhase implements IGamePhase {
   const PlayingPhase();
+
+  @override
+  bool get isActivePlay => true;
+
+  @override
+  bool get isPaused => false;
 
   @override
   TurnResult<TState> submit<
@@ -51,15 +63,18 @@ final class ResolvingPhase implements IGamePhase {
   const ResolvingPhase();
 
   @override
+  bool get isActivePlay => false;
+
+  @override
+  bool get isPaused => false;
+
+  @override
   TurnResult<TState> submit<
     TCell,
     TMove extends IMove,
     TState extends IGameState<TCell>
   >(GameEngine<TCell, TMove, TState> engine, TMove move) =>
-      TurnResult<TState>.rejected(
-        engine.session,
-        const Rejection('engine.resolving'),
-      );
+      TurnResult<TState>.rejected(engine.session, Rejection.engineResolving);
 
   @override
   void pause<TCell, TMove extends IMove, TState extends IGameState<TCell>>(
@@ -77,15 +92,18 @@ final class PausedPhase implements IGamePhase {
   const PausedPhase();
 
   @override
+  bool get isActivePlay => false;
+
+  @override
+  bool get isPaused => true;
+
+  @override
   TurnResult<TState> submit<
     TCell,
     TMove extends IMove,
     TState extends IGameState<TCell>
   >(GameEngine<TCell, TMove, TState> engine, TMove move) =>
-      TurnResult<TState>.rejected(
-        engine.session,
-        const Rejection('engine.paused'),
-      );
+      TurnResult<TState>.rejected(engine.session, Rejection.enginePaused);
 
   @override
   void pause<TCell, TMove extends IMove, TState extends IGameState<TCell>>(
@@ -103,15 +121,18 @@ final class VictoryPhase implements IGamePhase {
   const VictoryPhase();
 
   @override
+  bool get isActivePlay => false;
+
+  @override
+  bool get isPaused => false;
+
+  @override
   TurnResult<TState> submit<
     TCell,
     TMove extends IMove,
     TState extends IGameState<TCell>
   >(GameEngine<TCell, TMove, TState> engine, TMove move) =>
-      TurnResult<TState>.rejected(
-        engine.session,
-        const Rejection('engine.victory'),
-      );
+      TurnResult<TState>.rejected(engine.session, Rejection.engineVictory);
 
   @override
   void pause<TCell, TMove extends IMove, TState extends IGameState<TCell>>(
@@ -129,15 +150,18 @@ final class GameOverPhase implements IGamePhase {
   const GameOverPhase();
 
   @override
+  bool get isActivePlay => false;
+
+  @override
+  bool get isPaused => false;
+
+  @override
   TurnResult<TState> submit<
     TCell,
     TMove extends IMove,
     TState extends IGameState<TCell>
   >(GameEngine<TCell, TMove, TState> engine, TMove move) =>
-      TurnResult<TState>.rejected(
-        engine.session,
-        const Rejection('engine.game_over'),
-      );
+      TurnResult<TState>.rejected(engine.session, Rejection.engineGameOver);
 
   @override
   void pause<TCell, TMove extends IMove, TState extends IGameState<TCell>>(

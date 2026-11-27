@@ -38,10 +38,7 @@ class BoundedUndoHistory<TState> implements IUndoHistory<TState> {
 
   @override
   void push(MoveCommand<TState> command) {
-    _undoStack.add(command);
-    if (limit != null && _undoStack.length > limit!) {
-      _undoStack.removeAt(0);
-    }
+    _appendUndo(command);
     _redoStack.clear();
   }
 
@@ -63,11 +60,15 @@ class BoundedUndoHistory<TState> implements IUndoHistory<TState> {
       return null;
     }
     final command = _redoStack.removeLast();
+    _appendUndo(command);
+    return command;
+  }
+
+  void _appendUndo(MoveCommand<TState> command) {
     _undoStack.add(command);
     if (limit != null && _undoStack.length > limit!) {
       _undoStack.removeAt(0);
     }
-    return command;
   }
 
   @override

@@ -5,14 +5,14 @@ import '../core/score.dart';
 final class GameResult {
   final Score score;
   final GameStatus status;
-  final int moves;
+  final int moveCount;
   final Duration elapsed;
   final String? levelId;
 
   const GameResult({
     required this.score,
     required this.status,
-    required this.moves,
+    required this.moveCount,
     required this.elapsed,
     this.levelId,
   });
@@ -23,10 +23,10 @@ final class GameResult {
       other is GameResult &&
           other.score == score &&
           other.status == status &&
-          other.moves == moves &&
+          other.moveCount == moveCount &&
           other.elapsed == elapsed &&
           other.levelId == levelId;
 
   @override
-  int get hashCode => Object.hash(score, status, moves, elapsed, levelId);
+  int get hashCode => Object.hash(score, status, moveCount, elapsed, levelId);
 }

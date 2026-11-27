@@ -37,7 +37,7 @@ class TimedRulesDecorator<
   @override
   ValidationResult validate(TState state, TMove move) {
     if (_isExpired) {
-      return const ValidationResult.rejected(Rejection('rules.time_expired'));
+      return const ValidationResult.rejected(Rejection.timeExpired);
     }
     return super.validate(state, move);
   }

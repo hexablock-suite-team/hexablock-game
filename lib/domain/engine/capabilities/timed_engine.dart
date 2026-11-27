@@ -38,7 +38,7 @@ class TimedEngine<
   @override
   TurnResult<TState> submit(TMove move) {
     final result = inner.submit(move);
-    if (inner.phase is! PlayingPhase) {
+    if (!inner.phase.isActivePlay) {
       _freeze();
     }
     return result;
@@ -53,7 +53,7 @@ class TimedEngine<
   @override
   void pause() {
     inner.pause();
-    if (inner.phase is PausedPhase) {
+    if (inner.phase.isPaused) {
       _freeze();
     }
   }
@@ -61,7 +61,7 @@ class TimedEngine<
   @override
   void resume() {
     inner.resume();
-    if (inner.phase is PlayingPhase) {
+    if (inner.phase.isActivePlay) {
       _resumeTick();
     }
   }
@@ -69,7 +69,7 @@ class TimedEngine<
   @override
   void restore(GameSession<TState> session) {
     inner.restore(session);
-    if (inner.phase is PlayingPhase) {
+    if (inner.phase.isActivePlay) {
       _resumeTick();
     } else {
       _freeze();
