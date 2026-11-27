@@ -13,15 +13,15 @@ final class _MovesStarRule implements IStarRule {
 
   @override
   int calculateStars(GameResult result) {
-    if (result.moves <= 5) return 3;
-    if (result.moves <= 10) return 2;
+    if (result.moveCount <= 5) return 3;
+    if (result.moveCount <= 10) return 2;
     return 1;
   }
 }
 
 void main() {
   group('Progress', () {
-    test('should_merge_monotonically_without_degrading_scores_or_level_records', () {
+    test('should_merge_monotonically_without_degrading_records_when_merging_progress', () {
       // Given
       final local = Progress(
         gameId: 'hexa_fit',
@@ -104,7 +104,7 @@ void main() {
         const GameResult(
           score: Score(600),
           status: GameStatus.lost,
-          moves: 15,
+          moveCount: 15,
           elapsed: Duration(seconds: 90),
         ),
       );
@@ -113,7 +113,7 @@ void main() {
         const GameResult(
           score: Score(1500),
           status: GameStatus.lost,
-          moves: 25,
+          moveCount: 25,
           elapsed: Duration(seconds: 120),
         ),
       );
@@ -136,7 +136,7 @@ void main() {
         const GameResult(
           score: Score(500),
           status: GameStatus.lost,
-          moves: 4,
+          moveCount: 4,
           elapsed: Duration(seconds: 10),
           levelId: 'lvl_1',
         ),
@@ -158,7 +158,7 @@ void main() {
         const GameResult(
           score: Score(300),
           status: GameStatus.won,
-          moves: 8,
+          moveCount: 8,
           elapsed: Duration(seconds: 45),
           levelId: 'lvl_1',
         ),
@@ -170,7 +170,7 @@ void main() {
         const GameResult(
           score: Score(250),
           status: GameStatus.won,
-          moves: 5,
+          moveCount: 5,
           elapsed: Duration(seconds: 50),
           levelId: 'lvl_1',
         ),
