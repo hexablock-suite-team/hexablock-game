@@ -17,7 +17,7 @@ void main() {
       expect(() => Piece<FakeCell>(const {}), throwsArgumentError);
     });
 
-    test('should_rotate_offsets_clockwise_and_return_identity_after_six_steps', () {
+    test('should_rotate_offsets_clockwise_and_return_identity_when_rotated_six_steps', () {
       // Given
       final piece = PieceBuilder<FakeCell>()
           .cell(0, 0, const FakeCell('center'))

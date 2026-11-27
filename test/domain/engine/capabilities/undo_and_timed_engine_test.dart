@@ -14,6 +14,19 @@ void main() {
     board: BoardBuilder.hex<FakeCell>(radius: 2).build(),
   );
 
+  StubVariantFactory<FakeCell, FakeMove, FakeState> unlimitedUndoFactory({
+    bool isTimed = false,
+  }) => StubVariantFactory<FakeCell, FakeMove, FakeState>(
+    isTimed: isTimed,
+    rulesBuilder: (rng) => StubRules(rng: rng),
+    scoring: const FixedScoringPolicy(10),
+    initialStateBuilder: emptyState,
+    historyBuilder: () => BoundedUndoHistory<FakeState>(
+      limit: null,
+      allowRedo: true,
+    ),
+  );
+
   group('UndoableEngine via GameEngineAssembler', () {
     test('should_omit_undoable_and_timed_facets_when_variant_has_neither_capability', () {
       // Given (Hexa Lines-style: no undo, no timer)
@@ -38,17 +51,8 @@ void main() {
 
     test('should_return_false_when_undo_or_redo_is_called_with_empty_history', () {
       // Given
-      final factory = StubVariantFactory<FakeCell, FakeMove, FakeState>(
-        rulesBuilder: (rng) => StubRules(rng: rng),
-        scoring: const FixedScoringPolicy(10),
-        initialStateBuilder: emptyState,
-        historyBuilder: () => BoundedUndoHistory<FakeState>(
-          limit: null,
-          allowRedo: true,
-        ),
-      );
       final scenario = EngineScenario.assemble(
-        factory: factory,
+        factory: unlimitedUndoFactory(),
         config: const EndlessConfig(seed: 7),
       );
 
@@ -60,47 +64,42 @@ void main() {
       expect(scenario.events, isEmpty);
     });
 
-    test('should_support_unlimited_undo_and_redo_and_clear_redo_on_new_move', () {
+    test('should_support_unlimited_undo_redo_and_clear_redo_when_new_move_is_played', () {
       // Given (Hexa Fit-style: unlimited undo + redo)
-      final factory = StubVariantFactory<FakeCell, FakeMove, FakeState>(
-        rulesBuilder: (rng) => StubRules(rng: rng),
-        scoring: const FixedScoringPolicy(10),
-        initialStateBuilder: emptyState,
-        historyBuilder: () => BoundedUndoHistory<FakeState>(
-          limit: null,
-          allowRedo: true,
-        ),
-      );
       final scenario = EngineScenario.assemble(
-        factory: factory,
+        factory: unlimitedUndoFactory(),
         config: const EndlessConfig(seed: 11),
       );
-
       scenario.playAll(const [
         FakeMove.place(Coord(0, 0), 'A'),
         FakeMove.place(Coord(1, 0), 'B'),
         FakeMove.place(Coord(0, 1), 'C'),
       ]);
-      expect(scenario.session.moveCount, equals(3));
-      expect(scenario.session.score, equals(const Score(30)));
 
-      // When — undo twice, redo once
-      expect(scenario.undo(), isTrue);
-      expect(scenario.undo(), isTrue);
-      expect(scenario.session.moveCount, equals(1));
-      expect(scenario.session.score, equals(const Score(10)));
-      expect(scenario.session.state.board.get(const Coord(1, 0)), isNull);
-      expect(scenario.session.state.board.get(const Coord(0, 0)), equals(const FakeCell('A')));
-      expect(scenario.undoable!.canRedo, isTrue);
-
-      expect(scenario.redo(), isTrue);
-      expect(scenario.session.moveCount, equals(2));
-      expect(scenario.session.state.board.get(const Coord(1, 0)), equals(const FakeCell('B')));
-
-      // When — playing a new move clears remaining redo history
+      // When — undo twice, redo once, then submit a new move
+      final undoneFirst = scenario.undo();
+      final undoneSecond = scenario.undo();
+      final afterTwoUndos = scenario.session;
+      final redone = scenario.redo();
+      final afterRedo = scenario.session;
       scenario.play(const FakeMove.place(Coord(-1, 0), 'D'));
 
       // Then
+      expect(undoneFirst, isTrue);
+      expect(undoneSecond, isTrue);
+      expect(afterTwoUndos.moveCount, equals(1));
+      expect(afterTwoUndos.score, equals(const Score(10)));
+      expect(afterTwoUndos.state.board.get(const Coord(1, 0)), isNull);
+      expect(
+        afterTwoUndos.state.board.get(const Coord(0, 0)),
+        equals(const FakeCell('A')),
+      );
+      expect(redone, isTrue);
+      expect(afterRedo.moveCount, equals(2));
+      expect(
+        afterRedo.state.board.get(const Coord(1, 0)),
+        equals(const FakeCell('B')),
+      );
       expect(scenario.undoable!.canRedo, isFalse);
       expect(scenario.redo(), isFalse);
       expect(scenario.events.whereType<MoveUndone>().length, equals(2));
@@ -139,139 +138,155 @@ void main() {
       expect(scenario.undoable!.canUndo, isFalse);
       expect(scenario.undoable!.canRedo, isFalse);
       expect(scenario.session.moveCount, equals(1));
-      expect(scenario.session.state.board.get(const Coord(0, 0)), equals(const FakeCell('A')));
+      expect(
+        scenario.session.state.board.get(const Coord(0, 0)),
+        equals(const FakeCell('A')),
+      );
       expect(scenario.session.state.board.get(const Coord(1, 0)), isNull);
     });
 
-    test('should_restore_random_snapshot_so_replayed_turn_produces_identical_spawn', () {
+    test('should_restore_random_snapshot_and_replay_spawn_when_turn_is_undone', () {
       // Given
-      final factory = StubVariantFactory<FakeCell, FakeMove, FakeState>(
-        rulesBuilder: (rng) => StubRules(rng: rng),
-        scoring: const FixedScoringPolicy(0),
-        initialStateBuilder: emptyState,
-        historyBuilder: () => BoundedUndoHistory<FakeState>(
-          limit: null,
-          allowRedo: true,
-        ),
-      );
       final scenario = EngineScenario.assemble(
-        factory: factory,
+        factory: unlimitedUndoFactory(),
         config: const EndlessConfig(seed: 999),
       );
 
       // When — play random spawn, undo, and play random spawn again
-      final firstRoll = scenario.play(const FakeMove.spawnRandom()).session.state.lastSpawnedRoll;
-      expect(scenario.undo(), isTrue);
-      expect(scenario.session.state.lastSpawnedRoll, isNull);
-      final replayedRoll = scenario.play(const FakeMove.spawnRandom()).session.state.lastSpawnedRoll;
+      final firstRoll =
+          scenario.play(const FakeMove.spawnRandom()).session.state.lastSpawnedRoll;
+      final undone = scenario.undo();
+      final rollAfterUndo = scenario.session.state.lastSpawnedRoll;
+      final replayedRoll =
+          scenario.play(const FakeMove.spawnRandom()).session.state.lastSpawnedRoll;
 
       // Then
+      expect(undone, isTrue);
+      expect(rollAfterUndo, isNull);
       expect(firstRoll, isNotNull);
       expect(replayedRoll, equals(firstRoll));
     });
 
-    test('should_refuse_undo_and_redo_when_paused_won_or_game_over', () {
+    test('should_refuse_undo_and_redo_when_engine_is_paused', () {
       // Given
-      StubVariantFactory<FakeCell, FakeMove, FakeState> makeFactory() =>
-          StubVariantFactory<FakeCell, FakeMove, FakeState>(
-            rulesBuilder: (rng) => StubRules(rng: rng),
-            scoring: const FixedScoringPolicy(10),
-            initialStateBuilder: emptyState,
-            historyBuilder: () => BoundedUndoHistory<FakeState>(
-              limit: null,
-              allowRedo: true,
-            ),
-          );
-
-      // Case 1: Paused
-      final pausedScenario = EngineScenario.assemble(
-        factory: makeFactory(),
+      final scenario = EngineScenario.assemble(
+        factory: unlimitedUndoFactory(),
         config: const EndlessConfig(seed: 1),
       );
-      pausedScenario.play(const FakeMove.place(Coord(0, 0), 'A'));
-      pausedScenario.play(const FakeMove.place(Coord(1, 0), 'B'));
-      pausedScenario.undo(); // puts one entry on redo stack
-      pausedScenario.pause();
+      scenario.play(const FakeMove.place(Coord(0, 0), 'A'));
+      scenario.play(const FakeMove.place(Coord(1, 0), 'B'));
+      scenario.undo(); // populates both undo and redo stacks
 
-      expect(pausedScenario.undoable!.canUndo, isFalse);
-      expect(pausedScenario.undoable!.canRedo, isFalse);
-      expect(pausedScenario.undo(), isFalse);
-      expect(pausedScenario.redo(), isFalse);
+      // When
+      scenario.pause();
+      final undoWhilePaused = scenario.undo();
+      final redoWhilePaused = scenario.redo();
+      final canUndoWhilePaused = scenario.undoable!.canUndo;
+      final canRedoWhilePaused = scenario.undoable!.canRedo;
+      scenario.resume();
 
-      // Resume restores undo/redo ability
-      pausedScenario.resume();
-      expect(pausedScenario.undoable!.canUndo, isTrue);
-      expect(pausedScenario.undoable!.canRedo, isTrue);
+      // Then
+      expect(canUndoWhilePaused, isFalse);
+      expect(canRedoWhilePaused, isFalse);
+      expect(undoWhilePaused, isFalse);
+      expect(redoWhilePaused, isFalse);
+      expect(scenario.undoable!.canUndo, isTrue);
+      expect(scenario.undoable!.canRedo, isTrue);
+    });
 
-      // Case 2: Victory (strictly terminal per UC-005 / ADR-0006)
-      final wonScenario = EngineScenario.assemble(
-        factory: makeFactory(),
+    test('should_refuse_undo_when_game_ends_in_victory', () {
+      // Given (UC-005 / ADR-0006: terminal phases strictly forbid undo)
+      final scenario = EngineScenario.assemble(
+        factory: unlimitedUndoFactory(),
         config: const EndlessConfig(seed: 2),
       );
-      wonScenario.play(const FakeMove.win());
-      expect(wonScenario.engine.phase, isA<VictoryPhase>());
-      expect(wonScenario.undoable!.canUndo, isFalse);
-      expect(wonScenario.undo(), isFalse);
-      expect(wonScenario.session.status, equals(GameStatus.won));
 
-      // Case 3: GameOver (strictly terminal per UC-005 / ADR-0006)
-      final lostScenario = EngineScenario.assemble(
-        factory: makeFactory(),
+      // When
+      scenario.play(const FakeMove.win());
+      final undone = scenario.undo();
+
+      // Then
+      expect(scenario.engine.phase, isA<VictoryPhase>());
+      expect(scenario.undoable!.canUndo, isFalse);
+      expect(undone, isFalse);
+      expect(scenario.session.status, equals(GameStatus.won));
+    });
+
+    test('should_refuse_undo_when_game_ends_in_game_over', () {
+      // Given (UC-005 / ADR-0006: terminal phases strictly forbid undo)
+      final scenario = EngineScenario.assemble(
+        factory: unlimitedUndoFactory(),
         config: const EndlessConfig(seed: 3),
       );
-      lostScenario.play(const FakeMove.lose());
-      expect(lostScenario.engine.phase, isA<GameOverPhase>());
-      expect(lostScenario.undoable!.canUndo, isFalse);
-      expect(lostScenario.undo(), isFalse);
-      expect(lostScenario.session.status, equals(GameStatus.lost));
+
+      // When
+      scenario.play(const FakeMove.lose());
+      final undone = scenario.undo();
+
+      // Then
+      expect(scenario.engine.phase, isA<GameOverPhase>());
+      expect(scenario.undoable!.canUndo, isFalse);
+      expect(undone, isFalse);
+      expect(scenario.session.status, equals(GameStatus.lost));
     });
   });
 
   group('TimedEngine and stacked capabilities via GameEngineAssembler', () {
-    test('should_freeze_elapsed_time_during_pause_and_permanently_on_terminal_outcome', () {
+    test('should_freeze_elapsed_time_when_paused_and_when_victory_is_reached', () {
       // Given (Hexa Fit-style: BOTH undoable AND timed stacked!)
       final clock = FakeClock();
-      final factory = StubVariantFactory<FakeCell, FakeMove, FakeState>(
-        isTimed: true,
-        rulesBuilder: (rng) => StubRules(rng: rng),
-        scoring: const FixedScoringPolicy(10),
-        initialStateBuilder: emptyState,
-        historyBuilder: () => BoundedUndoHistory<FakeState>(
-          limit: null,
-          allowRedo: true,
-        ),
-      );
       final scenario = EngineScenario.assemble(
-        factory: factory,
+        factory: unlimitedUndoFactory(isTimed: true),
         config: const EndlessConfig(seed: 55),
         clock: clock,
       );
 
-      // Both facets are directly exposed despite decorator stacking (ADR-0006)
-      expect(scenario.undoable, isNotNull);
-      expect(scenario.timed, isNotNull);
-
       // When — play 5s, pause for 20s, resume for 3s, then win and wait 10s
       clock.advance(const Duration(seconds: 5));
-      expect(scenario.timed!.elapsed(), equals(const Duration(seconds: 5)));
+      final beforePause = scenario.timed!.elapsed();
 
       scenario.pause();
       clock.advance(const Duration(seconds: 20));
-      expect(scenario.timed!.elapsed(), equals(const Duration(seconds: 5)));
+      final duringPause = scenario.timed!.elapsed();
 
       scenario.resume();
       clock.advance(const Duration(seconds: 3));
-      expect(scenario.timed!.elapsed(), equals(const Duration(seconds: 8)));
+      final beforeVictory = scenario.timed!.elapsed();
 
       scenario.play(const FakeMove.win());
       clock.advance(const Duration(seconds: 10));
+      final afterVictory = scenario.timed!.elapsed();
 
-      // Then — timer remains frozen at 8s after terminal victory
-      expect(scenario.timed!.elapsed(), equals(const Duration(seconds: 8)));
+      // Then
+      expect(scenario.undoable, isNotNull);
+      expect(scenario.timed, isNotNull);
+      expect(beforePause, equals(const Duration(seconds: 5)));
+      expect(duringPause, equals(const Duration(seconds: 5)));
+      expect(beforeVictory, equals(const Duration(seconds: 8)));
+      expect(afterVictory, equals(const Duration(seconds: 8)));
       expect(scenario.undo(), isFalse);
     });
 
-    test('should_refuse_undo_during_resolution_and_freeze_timer_on_deferred_pause', () {
+    test('should_freeze_elapsed_time_permanently_when_game_over_is_reached', () {
+      // Given
+      final clock = FakeClock();
+      final scenario = EngineScenario.assemble(
+        factory: unlimitedUndoFactory(isTimed: true),
+        config: const EndlessConfig(seed: 56),
+        clock: clock,
+      );
+
+      // When
+      clock.advance(const Duration(seconds: 12));
+      scenario.play(const FakeMove.lose());
+      clock.advance(const Duration(seconds: 30));
+
+      // Then
+      expect(scenario.engine.phase, isA<GameOverPhase>());
+      expect(scenario.timed!.elapsed(), equals(const Duration(seconds: 12)));
+    });
+
+    test('should_refuse_undo_and_freeze_timer_when_paused_during_resolution', () {
       // Given
       final clock = FakeClock();
       late EngineScenario<FakeCell, FakeMove, FakeState> scenario;
@@ -320,12 +335,7 @@ void main() {
 
     test('should_throw_argument_error_when_assembling_timed_variant_without_clock', () {
       // Given
-      final factory = StubVariantFactory<FakeCell, FakeMove, FakeState>(
-        isTimed: true,
-        rulesBuilder: (rng) => StubRules(rng: rng),
-        scoring: const FixedScoringPolicy(10),
-        initialStateBuilder: emptyState,
-      );
+      final factory = unlimitedUndoFactory(isTimed: true);
 
       // When / Then
       expect(
