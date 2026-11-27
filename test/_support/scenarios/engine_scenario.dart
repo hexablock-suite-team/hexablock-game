@@ -1,0 +1,130 @@
+import 'package:hexa/domain/engine/capabilities/clock.dart';
+import 'package:hexa/domain/engine/capabilities/random_seeded.dart';
+import 'package:hexa/domain/engine/capabilities/timed.dart';
+import 'package:hexa/domain/engine/capabilities/undo_history.dart';
+import 'package:hexa/domain/engine/capabilities/undoable.dart';
+import 'package:hexa/domain/engine/core/domain_event.dart';
+import 'package:hexa/domain/engine/core/game_engine_port.dart';
+import 'package:hexa/domain/engine/core/game_session.dart';
+import 'package:hexa/domain/engine/core/game_state.dart';
+import 'package:hexa/domain/engine/core/move.dart';
+import 'package:hexa/domain/engine/core/turn_result.dart';
+import 'package:hexa/domain/engine/factory/assembled_game.dart';
+import 'package:hexa/domain/engine/factory/game_config.dart';
+import 'package:hexa/domain/engine/factory/game_engine_assembler.dart';
+import 'package:hexa/domain/engine/factory/game_variant.dart';
+import 'package:hexa/domain/engine/progress/high_score_progress.dart';
+import 'package:hexa/domain/engine/progress/progress_model.dart';
+import 'package:hexa/domain/engine/random/piece_source.dart';
+import 'package:hexa/domain/engine/random/random_source.dart';
+import 'package:hexa/domain/engine/rules/game_rules.dart';
+import 'package:hexa/domain/engine/rules/scoring_policy.dart';
+import 'package:hexa/domain/topology/piece.dart';
+
+import '../fakes/recording_observer.dart';
+
+/// Generic multi-turn test harness driving [GameEngineAssembler] -> [AssembledGame]
+/// without coupling to any concrete game variant (ADR-0004).
+class EngineScenario<
+  TCell,
+  TMove extends IMove,
+  TState extends IGameState<TCell>
+> {
+  final AssembledGame<TCell, TMove, TState> assembled;
+  final RecordingObserver observer = RecordingObserver();
+
+  EngineScenario._(this.assembled) {
+    assembled.engine.subscribe(observer);
+  }
+
+  factory EngineScenario.assemble({
+    required IGameVariantFactory<TCell, TMove, TState> factory,
+    required IGameConfig config,
+    IRandomSource? rng,
+    IClock? clock,
+  }) {
+    final assembled = const GameEngineAssembler().assemble(
+      factory,
+      config,
+      rng: rng,
+      clock: clock,
+    );
+    return EngineScenario._(assembled);
+  }
+
+  IGameEngine<TCell, TMove, TState> get engine => assembled.engine;
+  IUndoable? get undoable => assembled.undoable;
+  ITimed? get timed => assembled.timed;
+  IRandomSeeded? get seeded => assembled.seeded;
+  GameSession<TState> get session => engine.session;
+  List<IDomainEvent> get events => observer.events;
+
+  TurnResult<TState> play(TMove move) => engine.submit(move);
+
+  List<TurnResult<TState>> playAll(Iterable<TMove> moves) => [
+    for (final move in moves) engine.submit(move),
+  ];
+
+  bool undo() => undoable!.undo();
+
+  bool redo() => undoable!.redo();
+
+  void pause() => engine.pause();
+
+  void resume() => engine.resume();
+}
+
+/// Configurable stub [IGameVariantFactory] for assembling fake variants in tests.
+class StubVariantFactory<
+  TCell,
+  TMove extends IMove,
+  TState extends IGameState<TCell>
+>
+    extends IGameVariantFactory<TCell, TMove, TState> {
+  @override
+  final String gameId;
+
+  @override
+  final GameMode mode;
+
+  @override
+  final bool isTimed;
+
+  final IGameRules<TCell, TMove, TState> Function(IRandomSource rng)
+  rulesBuilder;
+  final IScoringPolicy<TState> scoring;
+  final TState Function(IGameConfig cfg) initialStateBuilder;
+  final IUndoHistory<TState>? Function() historyBuilder;
+
+  StubVariantFactory({
+    this.gameId = 'fake_variant',
+    this.mode = GameMode.endless,
+    this.isTimed = false,
+    required this.rulesBuilder,
+    required this.scoring,
+    required this.initialStateBuilder,
+    IUndoHistory<TState>? Function()? historyBuilder,
+  }) : historyBuilder = historyBuilder ?? (() => null);
+
+  @override
+  IGameRules<TCell, TMove, TState> createRules(IRandomSource rng) =>
+      rulesBuilder(rng);
+
+  @override
+  IScoringPolicy<TState> createScoring() => scoring;
+
+  @override
+  IPieceSource<Piece<TCell>>? createPieceSource(
+    IGameConfig cfg,
+    IRandomSource rng,
+  ) => null;
+
+  @override
+  TState createInitialState(IGameConfig cfg) => initialStateBuilder(cfg);
+
+  @override
+  IProgressModel createProgressModel() => const HighScoreProgress();
+
+  @override
+  IUndoHistory<TState>? createHistory() => historyBuilder();
+}
