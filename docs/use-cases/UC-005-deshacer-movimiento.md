@@ -13,7 +13,7 @@
 
 * La variante activa soporta deshacer (`hexa_fit` o `hexa_merge`).  
 * Existe al menos un movimiento reversible disponible dentro del límite de la variante.  
-* La partida está activa (o en pantalla de derrota inmediata de `hexa_merge` con el último movimiento reversible disponible).
+* La partida está activa (en curso; no pausada, no en resolución ni finalizada).
 
 **Trigger:** El jugador pulsa "Deshacer".
 
@@ -27,12 +27,11 @@
 
 **Alternate Flows:**
 
-* **A1 (Paso 1 — Deshacer desde derrota en `hexa_merge`):** El jugador pulsa "Deshacer" tras el movimiento que causó la derrota. El sistema revierte el estado de derrota, restaura el tablero previo y reactiva la partida.  
-* **A2 (Paso 1 — Sin movimientos reversibles):** El historial está vacío o ya se usó el único deshacer consecutivo en `hexa_merge`. El botón "Deshacer" aparece deshabilitado y no produce cambios.
+* **A1 (Paso 1 — Sin movimientos reversibles):** El historial está vacío o ya se usó el único deshacer consecutivo en `hexa_merge`. El botón "Deshacer" aparece deshabilitado y no produce cambios.
 
 **Exception Flows:**
 
-* **E1 (Paso 1 — Partida pausada o en resolución):** El sistema ignora la solicitud.
+* **E1 (Paso 1 — Partida pausada, en resolución o finalizada):** El sistema ignora la solicitud (victoria y derrota son estados terminales).
 
 **Postconditions:**
 

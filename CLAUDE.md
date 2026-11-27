@@ -131,3 +131,17 @@ Rules: never edit or delete past entries; no secrets, credentials or user data i
 - If a request conflicts with these rules (e.g. Flutter import in `domain/`), say so and propose a compliant alternative.
 - Prefer the smallest change; don't refactor unrelated code.
 - Ask when requirements are ambiguous, especially variant rules.
+
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues on `hexablock-suite-team/hexablock-game` via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five-role vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context layout (`GLOSSARY.md` + `docs/adr/` at the repo root). See `docs/agents/domain.md`.

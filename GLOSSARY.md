@@ -1,0 +1,84 @@
+# HexaBlock Suite
+
+A multi-variant hexagonal puzzle game domain built around a single variant-agnostic engine supporting endless and level-based play modes.
+
+## Language
+
+### Board & Geometry
+
+**Coord**:
+An axial coordinate pair `(q, r)` identifying a position in an infinite pointy-top hexagonal plane, with implied third coordinate `s = -q - r` and screen-down `+r`.
+_Avoid_: Point, Position, Index, CellKey
+
+**Topology**:
+The geometric rules of a grid — directions, neighbor adjacency, clockwise 60° rotation, and axis alignment — independent of grid boundaries or contents.
+_Avoid_: CoordinateSystem, GridMath
+
+**Shape**:
+The finite set of valid **Coord** positions that define a **Board**'s playable boundaries.
+_Avoid_: Bounds, Mask, Layout
+
+**Line**:
+An ordered sequence of all **Coord** positions within a **Shape** that share a constant axis coordinate (`q`, `r`, or `s`).
+_Avoid_: Row, Column, Strip, Axis
+
+**Board**:
+An immutable grid combining a **Topology**, a **Shape**, and the current values placed at occupied **Coord** positions.
+_Avoid_: Grid, TileMap, Matrix
+
+**Piece**:
+An immutable composite of cell values at relative **Coord** offsets, treated as a single unit for placement and rotation.
+_Avoid_: Block, Shape (when referring to a movable polyhex), Cluster
+
+### Turn Execution & Lifecycle
+
+**Move**:
+A single player intent submitted to the engine during play.
+_Avoid_: Action, Input, Command (when referring to the player's intent)
+
+**Transition**:
+One atomic change to a **GameState** together with the domain events it produced, arising either from applying a **Move** or from a single resolution step.
+_Avoid_: StepResult, Delta, Mutation
+
+**Turn**:
+One complete engine cycle — validating a **Move**, applying it, running resolution steps to stability, scoring the delta, evaluating win/loss outcome, and publishing events.
+_Avoid_: Round, Tick, Step
+
+**GameState**:
+The variant-specific immutable play state at a point in time, always owning a **Board**.
+_Avoid_: WorldState, Model, Snapshot
+
+**GameSession**:
+The variant-agnostic runtime envelope pairing a **GameState** with accumulated score, win/loss status, and move count.
+_Avoid_: Match, Run, GameContext
+
+**GamePhase**:
+The engine's lifecycle state (`Playing`, `Resolving`, `Paused`, `Victory`, `GameOver`) that determines which operations are currently permitted.
+_Avoid_: ScreenState, Mode, GameStatus
+
+**Rejection**:
+A machine-readable domain reason explaining why a **Move** was not accepted, carrying no localized UI text.
+_Avoid_: Error, Exception, FailureMessage
+
+**GameSnapshot**:
+An immutable point-in-time capture of a **GameSession** and its randomness state, used to restore prior state on undo or redo.
+_Avoid_: Checkpoint, SaveState, Memento
+
+### Progress & Variants
+
+**GameVariant**:
+A registered game definition identified by a canonical `gameId` (`hexa_lines`, `hexa_fit`, `hexa_merge`), specifying whether play is endless or level-based.
+_Avoid_: GameMode, GameType, Minigame
+
+**GameResult**:
+An immutable summary of a finished **GameSession** (score, outcome status, move count, elapsed time, and optional level identifier) used to update **Progress**.
+_Avoid_: MatchResult, Summary, ScoreReport
+
+**LevelRecord**:
+The best recorded outcome for a single level (stars earned, best score, fewest moves, and shortest elapsed time).
+_Avoid_: LevelProgress, LevelScore
+
+**Progress**:
+A player's cumulative, monotonic record for a **GameVariant** — best score and per-level **LevelRecord** entries — that never degrades on retry or synchronization.
+_Avoid_: SaveData, Stats, Profile
+

@@ -1,4 +1,4 @@
-# CLAUDE.md — HexaBlock Suite
+# AGENTS.md — HexaBlock Suite
 
 Flutter app with 3 variants on ONE generic engine: **Hexa Lines, Hexa Fit, Hexa Merge**.
 **Hexa Sort is NOT implemented in this project.** Do not create Sort classes, levels, UI entries or tests.
@@ -125,9 +125,23 @@ Rules: never edit or delete past entries; no secrets, credentials or user data i
 - **Dependencies:** third-party packages only in `infrastructure/`/`adapters/`, behind a port. Justify new ones.
 - **Definition of done:** tests green, `domain/` import check clean, no engine edits for variant work, docs/diagrams updated, `AI_USAGE.md` entry added.
 
-## 8. Working agreements for Claude
+## 8. Working agreements for Agents
 
 - Before big changes, state which layer the code belongs to.
 - If a request conflicts with these rules (e.g. Flutter import in `domain/`), say so and propose a compliant alternative.
 - Prefer the smallest change; don't refactor unrelated code.
 - Ask when requirements are ambiguous, especially variant rules.
+
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues on `hexablock-suite-team/hexablock-game` via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five-role vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context layout (`GLOSSARY.md` + `docs/adr/` at the repo root). See `docs/agents/domain.md`.
