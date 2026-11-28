@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hexa/adapters/presentation/home_view_state.dart';
 import 'package:hexa/domain/domain.dart';
 import 'package:hexa/domain/variants/hexa_lines/hexa_lines.dart';
+import 'package:hexa/infrastructure/ui/game/game_screen.dart';
 import 'package:hexa/infrastructure/ui/theme/app_theme.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -75,18 +75,15 @@ void main() {
         final progressRepo = FakeProgressRepository(
           readError: StateError('storage unavailable'),
         );
-        final selectedVariants = <VariantSummaryView>[];
         final robot = HomeRobot(tester);
 
         // When
         await robot.pumpApp(
           progressRepository: progressRepo,
           locale: const Locale('en'),
-          onSelectVariant: selectedVariants.add,
         );
-        await robot.tapVariant('hexa_lines');
 
-        // Then
+        // Then — Warning shown and card remains visible with fallback copy
         expect(robot.warningBanner, findsOneWidget);
         expect(
           find.text(
@@ -96,39 +93,42 @@ void main() {
         );
         expect(robot.variantCard('hexa_lines'), findsOneWidget);
         expect(find.text('No record yet'), findsOneWidget);
-        expect(selectedVariants.map((v) => v.gameId), ['hexa_lines']);
+
+        // When — Tapping the card navigates cleanly into GameScreen
+        await robot.tapVariant('hexa_lines');
+
+        // Then
+        expect(find.byType(GameScreen), findsOneWidget);
+        expect(progressRepo.saveCount, 0);
       },
     );
 
     testWidgets(
-      'should_invoke_selection_callback_without_mutating_progress_when_variant_card_is_tapped',
+      'should_navigate_to_game_screen_without_mutating_progress_when_variant_card_is_tapped',
       (tester) async {
         // Given
         final initial = Progress.highScore('hexa_lines', 900);
         final progressRepo = FakeProgressRepository(
           initial: <String, Progress>{'hexa_lines': initial},
         );
-        final selectedVariants = <VariantSummaryView>[];
         final robot = HomeRobot(tester);
 
         // When
         await robot.pumpApp(
           progressRepository: progressRepo,
           locale: const Locale('en'),
-          onSelectVariant: selectedVariants.add,
         );
         await robot.tapVariant('hexa_lines');
 
-        // Then
-        expect(selectedVariants, const <VariantSummaryView>[
-          VariantSummaryView(
-            gameId: 'hexa_lines',
-            mode: GameMode.endless,
-            bestScore: 900,
-            hasRecord: true,
-            hasSavedSession: false,
+        // Then — Real navigation to GameScreen with BR-001-2 zero progress mutation
+        expect(find.byType(GameScreen), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('game_hud_best_score')),
+            matching: find.text('900'),
           ),
-        ]);
+          findsOneWidget,
+        );
         expect(progressRepo.saveCount, 0);
         expect(progressRepo.snapshot, <String, Progress>{
           'hexa_lines': initial,

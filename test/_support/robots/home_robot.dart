@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hexa/adapters/presentation/home_view_state.dart';
 import 'package:hexa/application/ports/saved_session_repository.dart';
 import 'package:hexa/domain/domain.dart';
 import 'package:hexa/infrastructure/app.dart';
@@ -21,7 +20,6 @@ final class HomeRobot {
     GameVariantRegistry? registry,
     Locale? locale,
     ThemeMode themeMode = ThemeMode.system,
-    void Function(VariantSummaryView variant)? onSelectVariant,
   }) async {
     await tester.pumpWidget(
       ProviderScope(
@@ -34,11 +32,7 @@ final class HomeRobot {
           if (registry != null)
             gameVariantRegistryProvider.overrideWithValue(registry),
         ],
-        child: MainApp(
-          locale: locale,
-          themeMode: themeMode,
-          onSelectVariant: onSelectVariant,
-        ),
+        child: MainApp(locale: locale, themeMode: themeMode),
       ),
     );
     await tester.pumpAndSettle();

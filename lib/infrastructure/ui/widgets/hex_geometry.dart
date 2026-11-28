@@ -54,23 +54,9 @@ final class HexGeometry {
       );
     }
 
-    var minX = double.infinity;
-    var maxX = double.negativeInfinity;
-    var minY = double.infinity;
-    var maxY = double.negativeInfinity;
-    final halfUnitWidth = _sqrt3 / 2.0;
-
-    for (final coord in list) {
-      final cx = _sqrt3 * (coord.q + coord.r / 2.0);
-      final cy = 1.5 * coord.r;
-      minX = math.min(minX, cx - halfUnitWidth);
-      maxX = math.max(maxX, cx + halfUnitWidth);
-      minY = math.min(minY, cy - 1.0);
-      maxY = math.max(maxY, cy + 1.0);
-    }
-
-    final spanX = math.max(1e-6, maxX - minX);
-    final spanY = math.max(1e-6, maxY - minY);
+    final bounds = _unitBounds(list);
+    final spanX = math.max(1e-6, bounds.maxX - bounds.minX);
+    final spanY = math.max(1e-6, bounds.maxY - bounds.minY);
     final usableWidth = math.max(0.0, viewportSize.width - 2.0 * padding);
     final usableHeight = math.max(0.0, viewportSize.height - 2.0 * padding);
     var hexSize = math.max(0.0, math.min(usableWidth / spanX, usableHeight / spanY));
@@ -78,8 +64,8 @@ final class HexGeometry {
       hexSize = math.min(hexSize, maxHexSize);
     }
 
-    final centerUnitX = (minX + maxX) / 2.0;
-    final centerUnitY = (minY + maxY) / 2.0;
+    final centerUnitX = (bounds.minX + bounds.maxX) / 2.0;
+    final centerUnitY = (bounds.minY + bounds.maxY) / 2.0;
     return HexGeometry(
       hexSize: hexSize,
       origin: Offset(
@@ -165,13 +151,25 @@ final class HexGeometry {
       return Size(padding * 2.0, padding * 2.0);
     }
 
+    final bounds = _unitBounds(list);
+    return Size(
+      (bounds.maxX - bounds.minX) * hexSize + 2.0 * padding,
+      (bounds.maxY - bounds.minY) * hexSize + 2.0 * padding,
+    );
+  }
+
+  /// Unit-radius (`hexSize = 1`) axis-aligned bounding box of a non-empty
+  /// [coords] set in pointy-top screen space.
+  static ({double minX, double maxX, double minY, double maxY}) _unitBounds(
+    Iterable<Coord> coords,
+  ) {
     var minX = double.infinity;
     var maxX = double.negativeInfinity;
     var minY = double.infinity;
     var maxY = double.negativeInfinity;
     final halfUnitWidth = _sqrt3 / 2.0;
 
-    for (final coord in list) {
+    for (final coord in coords) {
       final cx = _sqrt3 * (coord.q + coord.r / 2.0);
       final cy = 1.5 * coord.r;
       minX = math.min(minX, cx - halfUnitWidth);
@@ -180,10 +178,7 @@ final class HexGeometry {
       maxY = math.max(maxY, cy + 1.0);
     }
 
-    return Size(
-      (maxX - minX) * hexSize + 2.0 * padding,
-      (maxY - minY) * hexSize + 2.0 * padding,
-    );
+    return (minX: minX, maxX: maxX, minY: minY, maxY: maxY);
   }
 
   @override

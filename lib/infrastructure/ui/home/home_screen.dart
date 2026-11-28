@@ -13,9 +13,7 @@ final class HomeScreen extends ConsumerWidget {
   static const double _maxContentWidth = 840.0;
   static const double _wideBreakpoint = 600.0;
 
-  final void Function(VariantSummaryView variant)? onSelectVariant;
-
-  const HomeScreen({super.key, this.onSelectVariant});
+  const HomeScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -149,10 +147,6 @@ final class HomeScreen extends ConsumerWidget {
         .read(homeControllerProvider.notifier)
         .selectVariant(gameId);
     if (selected == null) return;
-    if (onSelectVariant != null) {
-      onSelectVariant!(selected);
-      return;
-    }
 
     var resume = false;
     if (selected.hasSavedSession) {
