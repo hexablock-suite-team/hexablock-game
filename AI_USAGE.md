@@ -2,7 +2,7 @@
 
 **Repository:** hexablock-game — HexaBlock Suite Game (Flutter client)
 **Course:** Desarrollo de Software NRC 15671
-**Last updated:** 2026-11-27
+**Last updated:** 2026-11-28
 
 ---
 
@@ -17,6 +17,7 @@
 | Antigravity             | Gemini 4 Neon        | Design interview (ADRs/glossary/spec) and TDD implementation of the pure-Dart generic domain engine.     |
 | Antigravity             | Gemini 4 Neon        | Design interview, ADR-0007, spec (Issue #2), and TDD implementation of the Hexa Lines domain variant.    |
 | Antigravity             | Gemini 4 Neon        | Plan and implement GitHub Actions CI workflow, Clean Architecture import guards, and coverage reporting. |
+| Antigravity             | Gemini 4 Neon        | Design ADR-0008, implement Spec #5 end-to-end match flow (Home, GameScreen, Hexa Lines UI, drag-and-drop, resume), and resolve code-review findings. |
 
 ---
 
@@ -120,3 +121,24 @@
 **Team modifications:** Directed implementation onto `feature/generic-engine`, omitted `dart format` from CI, kept conditional Android APK builds on PRs to `develop`, and deferred `release.yml` until the first variant exists.
 
 **Lessons learned:** Querying the GitHub rulesets API up front revealed that private repositories on GitHub Free cannot enable server-side Branch Protection Rules (`HTTP 403`), allowing the team to plan switching visibility or activating GitHub Education/Team while still getting automated CI checks immediately via a single `CI Gate` job. Writing negative synthetic tests for the architecture guard script caught an off-by-one line number bug caused by matching a leading newline before `import`.
+
+### Entry 007 — Implement end-to-end Start Game & Match Flow for Hexa Lines and resolve code-review findings (Spec #5)
+
+**Task:** Implement the complete offline playable vertical slice on `start_game_match_flow` (ADR-0008, generic application use cases, pure-Dart `HomeViewModel` / `GameViewModel` / `HexaLinesPresenter`, shared Flutter `HomeScreen` / `GameScreen`, pointy-top `HexBoardWidget` + `HexGeometry`, `HexaLinesUiAdapter` with drag-and-drop and tap-to-place, Game Over overlay, mid-session resume, and EN/ES localization) with zero edits to `lib/domain/`, and fix all findings raised by the two-axis Standards + Spec code review.
+
+**Session Prompts (paraphrase):** Design and implement Spec #5 (`start_game_match_flow`) keeping the engine, use cases, ViewModels, and shared screens strictly variant-agnostic; run a two-axis code review; then resolve all review findings: enforce immutable view state (`ADR-0003`) by removing public `runningGame`/`engine` getters on `GameViewModel` and deriving `lastClearedCoords` in `HexaLinesPresenter`, deduplicate placement preview helpers, eliminate the OCP `gameId` switch in `variant_l10n.dart` via `IVariantUiAdapter`, move the Hexa Lines `Streak` badge into the shared HUD accessory slot, add smooth animated snap-back (~180ms `Curves.easeOutCubic`) on invalid/cancelled drags, avoid flagging `sessionSaveFailed` when terminal `SavedSession.delete` throws, align `_localizeRejection` with domain `Rejection` constants and clean dead ARB keys, deduplicate `HexGeometry._unitBounds`, remove the test-only `onSelectVariant` hook, and update `docs/EXTENSIBILITY.md` and `AI_USAGE.md`.
+
+**Result obtained:**
+- Implemented and refined the Clean Architecture application (`lib/application/`), pure-Dart presentation (`lib/adapters/presentation/`), and Flutter UI (`lib/infrastructure/`) layers with zero edits to `lib/domain/`:
+  - `IVariantPresenter.present` accepts optional `lastEvents` so `GameViewModel` passes turn events generically and `HexaLinesBoardView` exposes immutable `lastClearedCoords` plus deduplicated `previewPlacement`/`canPlace`/`previewCoords`.
+  - Removed mutable `runningGame`/`engine` public getters from `GameViewModel`; `HexaLinesSessionController.previewPlacement` reads strictly from `viewModel.state.boardView`.
+  - Added `localizedTitle`, `localizedDescription`, and optional `buildHudAccessory` to `IVariantUiAdapter`, removing the `gameId` switch from `variant_l10n.dart` and rendering the Hexa Lines `Streak` badge inside the shared `_GameHudBar`.
+  - Added smooth 180ms `Curves.easeOutCubic` piece snap-back animation in `_HexaLinesPlayArea` using per-slot `GlobalKey`s and `TickerProviderStateMixin`, cancelling cleanly on new drags or resolution locks.
+  - Scoped `SubmitMoveUseCase` `sessionSaveFailed` strictly to `GameStatus.playing` checkpoints, switched `GameScreen._localizeRejection` to domain `Rejection` constants, removed dead ARB keys, and regenerated `AppLocalizations` via `flutter gen-l10n`.
+  - Extracted `HexGeometry._unitBounds`, removed the test-only `onSelectVariant` hook from `MainApp`/`HomeScreen`, and updated `HomeScreen` tests to assert real navigation to `GameScreen` with `progressRepository.saveCount == 0`.
+  - Documented the variant extension workflow in `docs/EXTENSIBILITY.md`.
+- Verified `python3 tool/check_architecture.py` (0 violations), `flutter analyze --fatal-infos` (0 issues), `dart test test/domain test/application test/adapters`, `flutter test test/widget`, and empty `git diff develop...HEAD -- lib/domain/`.
+
+**Team modifications:** Applied all two-axis code review recommendations across presentation purity, OCP localization, HUD placement, animated drag snap-back, terminal session-delete error handling, and documentation.
+
+**Lessons learned:** Keeping `GameViewModel` free of public mutable domain/engine accessors and projecting event-derived UI data (`lastClearedCoords`) inside `IVariantPresenter.present(state, lastEvents: ...)` prevents subtle `ADR-0003` boundary leaks in Flutter adapters. Putting variant copy and optional HUD accessories behind `IVariantUiAdapter` keeps `HomeScreen`, `GameScreen`, and `variant_l10n.dart` genuinely Open/Closed with zero `gameId` switches.
