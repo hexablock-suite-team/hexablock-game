@@ -107,6 +107,8 @@ final class StartGameUseCase<
       seed: seed,
       assembled: assembled,
       rng: rng,
+      progressModel: input.factory.createProgressModel(),
+      levelId: effectiveConfig is LevelConfig ? effectiveConfig.levelId : null,
     );
 
     return StartGameOutput<TCell, TMove, TState>(

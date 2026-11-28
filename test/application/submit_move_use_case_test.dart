@@ -124,5 +124,137 @@ void main() {
         expect(runningGame.engine.phase.isActivePlay, isTrue);
       },
     );
+
+    test(
+      'should_not_record_game_result_when_accepted_move_is_non_terminal',
+      () async {
+        // Given
+        final runningGame = await _startFakeGame(pointsPerTurn: 30);
+        final progressRepo = FakeProgressRepository();
+        final useCase = SubmitMoveUseCase<FakeCell, FakeMove, FakeState>(
+          recordGameResultUseCase: RecordGameResultUseCase(
+            progressRepository: progressRepo,
+          ),
+        );
+
+        // When
+        final output = await useCase(
+          SubmitMoveInput<FakeCell, FakeMove, FakeState>(
+            runningGame: runningGame,
+            move: const FakeMove.place(Coord(0, 0), 'A'),
+          ),
+        );
+
+        // Then
+        expect(output.turnResult.accepted, isTrue);
+        expect(output.turnResult.session.status, GameStatus.playing);
+        expect(output.updatedBestScore, isNull);
+        expect(output.isNewBest, isFalse);
+        expect(output.progressSaveFailed, isFalse);
+        expect(progressRepo.saveCount, 0);
+      },
+    );
+
+    test(
+      'should_delegate_to_record_game_result_and_return_updated_best_when_move_ends_in_loss_or_victory',
+      () async {
+        // Given — Losing terminal move beats prior best (10 -> 40)
+        final losingGame = await _startFakeGame(pointsPerTurn: 40);
+        final lossRepo = FakeProgressRepository(
+          initial: <String, Progress>{
+            'fake_variant': Progress.highScore('fake_variant', 10),
+          },
+        );
+        final lossUseCase = SubmitMoveUseCase<FakeCell, FakeMove, FakeState>(
+          recordGameResultUseCase: RecordGameResultUseCase(
+            progressRepository: lossRepo,
+          ),
+        );
+
+        // When
+        final lossOutput = await lossUseCase(
+          SubmitMoveInput<FakeCell, FakeMove, FakeState>(
+            runningGame: losingGame,
+            move: const FakeMove.lose(),
+          ),
+        );
+
+        // Then
+        expect(lossOutput.turnResult.accepted, isTrue);
+        expect(lossOutput.turnResult.session.status, GameStatus.lost);
+        expect(lossOutput.updatedBestScore, 40);
+        expect(lossOutput.isNewBest, isTrue);
+        expect(lossOutput.progressSaveFailed, isFalse);
+        expect(lossRepo.saveCount, 1);
+        expect(lossRepo.snapshot['fake_variant']!.bestScore, 40);
+
+        // Given — Winning terminal move scores below prior best (100 stays 100)
+        final winningGame = await _startFakeGame(pointsPerTurn: 25);
+        final winRepo = FakeProgressRepository(
+          initial: <String, Progress>{
+            'fake_variant': Progress.highScore('fake_variant', 100),
+          },
+        );
+        final winUseCase = SubmitMoveUseCase<FakeCell, FakeMove, FakeState>(
+          recordGameResultUseCase: RecordGameResultUseCase(
+            progressRepository: winRepo,
+          ),
+        );
+
+        // When
+        final winOutput = await winUseCase(
+          SubmitMoveInput<FakeCell, FakeMove, FakeState>(
+            runningGame: winningGame,
+            move: const FakeMove.win(),
+          ),
+        );
+
+        // Then
+        expect(winOutput.turnResult.accepted, isTrue);
+        expect(winOutput.turnResult.session.status, GameStatus.won);
+        expect(winOutput.updatedBestScore, 100);
+        expect(winOutput.isNewBest, isFalse);
+        expect(winOutput.progressSaveFailed, isFalse);
+        expect(winRepo.saveCount, 1);
+        expect(winRepo.snapshot['fake_variant']!.bestScore, 100);
+      },
+    );
+
+    test(
+      'should_preserve_accepted_terminal_turn_and_flag_progress_save_failed_when_record_result_throws',
+      () async {
+        // Given
+        final runningGame = await _startFakeGame(pointsPerTurn: 60);
+        final progressRepo = FakeProgressRepository(
+          initial: <String, Progress>{
+            'fake_variant': Progress.highScore('fake_variant', 20),
+          },
+          writeError: StateError('storage unavailable'),
+        );
+        final useCase = SubmitMoveUseCase<FakeCell, FakeMove, FakeState>(
+          recordGameResultUseCase: RecordGameResultUseCase(
+            progressRepository: progressRepo,
+          ),
+        );
+
+        // When
+        final output = await useCase(
+          SubmitMoveInput<FakeCell, FakeMove, FakeState>(
+            runningGame: runningGame,
+            move: const FakeMove.lose(),
+          ),
+        );
+
+        // Then — Accepted terminal turn is preserved and synchronized with engine
+        expect(output.turnResult.accepted, isTrue);
+        expect(output.turnResult.session.status, GameStatus.lost);
+        expect(output.turnResult.session.score, const Score(60));
+        expect(output.turnResult.session, runningGame.session);
+        expect(output.progressSaveFailed, isTrue);
+        expect(output.updatedBestScore, isNull);
+        expect(output.isNewBest, isFalse);
+        expect(progressRepo.snapshot['fake_variant']!.bestScore, 20);
+      },
+    );
   });
 }

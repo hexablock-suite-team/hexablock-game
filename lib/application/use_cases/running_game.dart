@@ -1,8 +1,9 @@
 import 'package:hexa/domain/domain.dart';
 
 /// Active runtime handle for a started [GameSession], pairing the assembled
-/// engine and optional capabilities with its `gameId`, initial `seed`, and
-/// [SeededRandom] source (for future `RandomSnapshot` capture/restore).
+/// engine, optional capabilities, and variant [IProgressModel] with its
+/// `gameId`, initial `seed`, and [SeededRandom] source (for future
+/// `RandomSnapshot` capture/restore).
 final class RunningGame<
   TCell,
   TMove extends IMove,
@@ -12,12 +13,16 @@ final class RunningGame<
   final int seed;
   final AssembledGame<TCell, TMove, TState> assembled;
   final SeededRandom rng;
+  final IProgressModel progressModel;
+  final String? levelId;
 
   const RunningGame({
     required this.gameId,
     required this.seed,
     required this.assembled,
     required this.rng,
+    this.progressModel = const HighScoreProgress(),
+    this.levelId,
   });
 
   IGameEngine<TCell, TMove, TState> get engine => assembled.engine;
