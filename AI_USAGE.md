@@ -18,6 +18,7 @@
 | Antigravity             | Gemini 4 Neon        | Design interview, ADR-0007, spec (Issue #2), and TDD implementation of the Hexa Lines domain variant.    |
 | Antigravity             | Gemini 4 Neon        | Plan and implement GitHub Actions CI workflow, Clean Architecture import guards, and coverage reporting. |
 | Antigravity             | Gemini 4 Neon        | Design ADR-0008, implement Spec #5 end-to-end match flow (Home, GameScreen, Hexa Lines UI, drag-and-drop, resume), and resolve code-review findings. |
+| Antigravity             | Gemini 4 Neon        | Re-enable conditional Android APK build in `.github/workflows/ci.yml` and add tag-triggered `.github/workflows/release.yml`. |
 
 ---
 
@@ -142,3 +143,23 @@
 **Team modifications:** Applied all two-axis code review recommendations across presentation purity, OCP localization, HUD placement, animated drag snap-back, terminal session-delete error handling, and documentation.
 
 **Lessons learned:** Keeping `GameViewModel` free of public mutable domain/engine accessors and projecting event-derived UI data (`lastClearedCoords`) inside `IVariantPresenter.present(state, lastEvents: ...)` prevents subtle `ADR-0003` boundary leaks in Flutter adapters. Putting variant copy and optional HUD accessories behind `IVariantUiAdapter` keeps `HomeScreen`, `GameScreen`, and `variant_l10n.dart` genuinely Open/Closed with zero `gameId` switches.
+
+### Entry 008 — Re-enable Android APK CI build and add tag-triggered Release workflow
+
+**Task:** Add the Android APK build job back into `.github/workflows/ci.yml` and create the tag-triggered CD workflow `.github/workflows/release.yml` now that the first playable variant (Hexa Lines) and i18n scaffolding (`flutter: generate: true`, `l10n.yaml`, `lib/l10n/*.arb`) are in place.
+
+**Session Prompts (paraphrase):** "Now I'd like to add the Android APK build to the CI/CD pipeline in `.github/workflows/ci.yml`, now that I have a minimal product." Follow-up: "Yes, also the release."
+
+**Result obtained:**
+- Updated `.github/workflows/ci.yml`:
+  - Restored `fetch-depth: 0` and the `android-filter` step (`should_build_android` output) in `architecture-guards`, extending the PR-to-`develop` path filter to include `l10n.yaml` alongside `lib/main.dart`, `lib/infrastructure/`, `lib/l10n/`, `android/`, `pubspec.(yaml|lock)`, and `.github/workflows/ci.yml`.
+  - Added the `build-android` job (`Android APK Build`) running after `architecture-guards`, `analyze`, `test-pure-dart`, and `test-widget` with JDK 17 (`temurin`), Gradle caching (`gradle/actions/setup-gradle@v4`), Flutter caching, `flutter build apk --release` on `main` / `--debug` on other branches, and APK artifact upload (`retention-days: 7`).
+  - Wired `build-android` back into `ci-gate` so required builds must succeed while conditionally skipped builds pass cleanly.
+- Created `.github/workflows/release.yml` triggered on `v*.*.*` git tags:
+  - Runs a `verify` gate (Clean Architecture guards, `flutter analyze --fatal-infos`, pure-Dart tests, and Flutter widget tests) before building.
+  - Builds a universal release APK (`flutter build apk --release`), packages `dist/hexablock-<tag>.apk` with `SHA256SUMS.txt`, uploads a workflow artifact (14-day retention), and publishes a GitHub Release via `gh release create` (auto-marking pre-releases when the tag contains `-` and using least-privilege `contents: write` scoped only to `release-android`).
+- Verified YAML syntax for both workflows and ran `python3 tool/check_architecture.py` (0 violations).
+
+**Team modifications:** Requested adding `.github/workflows/release.yml` alongside the CI APK build.
+
+**Lessons learned:** Checking `android/settings.gradle.kts` (AGP 9.3.1) and `android/gradle/wrapper/gradle-wrapper.properties` (Gradle 9.5.0) confirmed JDK 17 satisfies the Gradle/AGP 9.x baseline and matches `android/app/build.gradle.kts`. Using `gh release create` with job-scoped `contents: write` avoids third-party release action dependencies while supporting idempotent re-runs via `--clobber` and automatic pre-release detection for hyphenated SemVer tags.
