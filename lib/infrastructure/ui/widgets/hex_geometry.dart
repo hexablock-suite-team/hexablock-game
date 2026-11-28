@@ -153,6 +153,39 @@ final class HexGeometry {
   Size boardBoundingSize(int radius) =>
       Size(_sqrt3 * hexSize * (2 * radius + 1), hexSize * (3 * radius + 2));
 
+  /// Tight bounding [Size] required to display [coords] at [hexSize] with
+  /// uniform [padding].
+  static Size coordsBoundingSize(
+    Iterable<Coord> coords, {
+    required double hexSize,
+    double padding = 4.0,
+  }) {
+    final list = coords.toList(growable: false);
+    if (list.isEmpty || hexSize <= 0.0) {
+      return Size(padding * 2.0, padding * 2.0);
+    }
+
+    var minX = double.infinity;
+    var maxX = double.negativeInfinity;
+    var minY = double.infinity;
+    var maxY = double.negativeInfinity;
+    final halfUnitWidth = _sqrt3 / 2.0;
+
+    for (final coord in list) {
+      final cx = _sqrt3 * (coord.q + coord.r / 2.0);
+      final cy = 1.5 * coord.r;
+      minX = math.min(minX, cx - halfUnitWidth);
+      maxX = math.max(maxX, cx + halfUnitWidth);
+      minY = math.min(minY, cy - 1.0);
+      maxY = math.max(maxY, cy + 1.0);
+    }
+
+    return Size(
+      (maxX - minX) * hexSize + 2.0 * padding,
+      (maxY - minY) * hexSize + 2.0 * padding,
+    );
+  }
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
