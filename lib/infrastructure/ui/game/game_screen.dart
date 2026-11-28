@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hexa/adapters/adapters.dart';
+import 'package:hexa/domain/domain.dart';
 import 'package:hexa/infrastructure/di/providers.dart';
 import 'package:hexa/infrastructure/ui/l10n/variant_l10n.dart';
 import 'package:hexa/l10n/app_localizations.dart';
@@ -9,11 +10,12 @@ import 'package:material_ui/material_ui.dart';
 
 import 'variant_ui_adapter.dart';
 
-/// Shared variant-agnostic Game screen shell (`ADR-0008`, `UC-003`).
+/// Shared variant-agnostic Game screen shell (`ADR-0008`, `UC-003`, `UC-004`).
 ///
 /// Renders the localized variant title, back navigation, score/best-score HUD,
-/// and non-blocking warnings, while delegating board and control rendering to
-/// the [IVariantUiAdapter] registered for [gameId] in [VariantUiRegistry].
+/// non-blocking warnings, rejection feedback, and unexpected error banners,
+/// while delegating board and control rendering to the [IVariantUiAdapter]
+/// registered for [gameId] in [VariantUiRegistry].
 final class GameScreen extends ConsumerStatefulWidget {
   static const double _maxContentWidth = 1040.0;
 
@@ -119,13 +121,40 @@ final class _GameScreenState extends ConsumerState<GameScreen> {
                       if (state.persistenceWarningCode != null)
                         Padding(
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                          child: _GameWarningBanner(
+                          child: _GameFeedbackBanner(
+                            key: const Key('game_warning_banner'),
+                            icon: Icons.warning_amber_rounded,
                             message: _localizeWarning(
                               l10n,
                               state.persistenceWarningCode!,
                             ),
                             backgroundColor: colors.errorContainer,
                             foregroundColor: colors.onErrorContainer,
+                          ),
+                        ),
+                      if (state.errorCode != null)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                          child: _GameFeedbackBanner(
+                            key: const Key('game_error_banner'),
+                            icon: Icons.error_outline_rounded,
+                            message: _localizeError(l10n, state.errorCode!),
+                            backgroundColor: colors.errorContainer,
+                            foregroundColor: colors.onErrorContainer,
+                          ),
+                        ),
+                      if (state.lastRejection != null)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                          child: _GameFeedbackBanner(
+                            key: const Key('game_rejection_banner'),
+                            icon: Icons.info_outline_rounded,
+                            message: _localizeRejection(
+                              l10n,
+                              state.lastRejection!,
+                            ),
+                            backgroundColor: colors.secondaryContainer,
+                            foregroundColor: colors.onSecondaryContainer,
                           ),
                         ),
                       Expanded(
@@ -145,6 +174,29 @@ final class _GameScreenState extends ConsumerState<GameScreen> {
     return switch (code) {
       GameWarningCodes.progressLoadFailed => l10n.progressLoadWarning,
       _ => l10n.progressLoadWarning,
+    };
+  }
+
+  String _localizeError(AppLocalizations l10n, String code) {
+    return switch (code) {
+      GameErrorCodes.unexpectedTurnError => l10n.unexpectedTurnError,
+      _ => l10n.unexpectedTurnError,
+    };
+  }
+
+  String _localizeRejection(AppLocalizations l10n, Rejection rejection) {
+    return switch (rejection.code) {
+      'rules.invalid_move' => l10n.rejectionInvalidMove,
+      'out_of_bounds' || 'rules.out_of_bounds' => l10n.rejectionOutOfBounds,
+      'cell_occupied' || 'rules.cell_occupied' => l10n.rejectionCellOccupied,
+      'empty_slot' || 'rules.empty_slot' => l10n.rejectionEmptySlot,
+      'invalid_slot' || 'rules.invalid_slot' => l10n.rejectionInvalidSlot,
+      'engine.game_over' || 'game_over' || 'engine.victory' =>
+        l10n.rejectionGameOver,
+      'engine.paused' => l10n.rejectionPaused,
+      'engine.resolving' => l10n.rejectionResolving,
+      'rules.time_expired' => l10n.rejectionTimeExpired,
+      _ => l10n.rejectionInvalidMove,
     };
   }
 }
@@ -241,12 +293,15 @@ final class _HudMetricTile extends StatelessWidget {
   }
 }
 
-final class _GameWarningBanner extends StatelessWidget {
+final class _GameFeedbackBanner extends StatelessWidget {
+  final IconData icon;
   final String message;
   final Color backgroundColor;
   final Color foregroundColor;
 
-  const _GameWarningBanner({
+  const _GameFeedbackBanner({
+    super.key,
+    required this.icon,
     required this.message,
     required this.backgroundColor,
     required this.foregroundColor,
@@ -255,14 +310,13 @@ final class _GameWarningBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      key: const Key('game_warning_banner'),
       color: backgroundColor,
       borderRadius: BorderRadius.circular(12),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         child: Row(
           children: [
-            Icon(Icons.warning_amber_rounded, color: foregroundColor, size: 20),
+            Icon(icon, color: foregroundColor, size: 20),
             const SizedBox(width: 10),
             Expanded(
               child: Text(

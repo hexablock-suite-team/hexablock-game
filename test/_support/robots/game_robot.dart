@@ -7,6 +7,7 @@ import 'package:hexa/infrastructure/di/providers.dart';
 import 'package:hexa/infrastructure/ui/game/game_screen.dart';
 import 'package:hexa/infrastructure/ui/game/variant_ui_registry.dart';
 import 'package:hexa/infrastructure/ui/widgets/hex_board.dart';
+import 'package:hexa/infrastructure/ui/widgets/hex_geometry.dart';
 import 'package:hexa/infrastructure/ui/widgets/hex_piece_preview.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -57,6 +58,29 @@ final class GameRobot {
     await tester.pumpAndSettle();
   }
 
+  Future<void> tapTraySlot(int index) async {
+    await tester.tap(traySlot(index));
+    await tester.pump();
+  }
+
+  Future<void> tapBoardCell(Coord coord) async {
+    final board = readHexBoard();
+    final rect = tester.getRect(hexBoard);
+    final geometry = HexGeometry.fitRadius(
+      radius: board.radius,
+      viewportSize: rect.size,
+      padding: board.padding,
+    );
+    final target = rect.topLeft + geometry.axialToPixel(coord);
+    await tester.tapAt(target);
+    await tester.pump();
+  }
+
+  Future<void> placePieceByTap(int slotIndex, Coord coord) async {
+    await tapTraySlot(slotIndex);
+    await tapBoardCell(coord);
+  }
+
   Finder get gameScreen => find.byType(GameScreen);
 
   Finder get backButton => find.byKey(const Key('game_back_button'));
@@ -66,6 +90,12 @@ final class GameRobot {
   Finder get bestScoreValue => find.byKey(const Key('game_hud_best_score'));
 
   Finder get warningBanner => find.byKey(const Key('game_warning_banner'));
+
+  Finder get rejectionBanner => find.byKey(const Key('game_rejection_banner'));
+
+  Finder get errorBanner => find.byKey(const Key('game_error_banner'));
+
+  Finder get streakBadge => find.byKey(const Key('hexa_lines_streak_badge'));
 
   Finder get hexBoard => find.byType(HexBoardWidget);
 

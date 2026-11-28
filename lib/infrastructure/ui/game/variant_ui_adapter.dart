@@ -17,6 +17,10 @@ abstract interface class IGameSessionController {
 
   Future<void> startNewGame();
 
+  /// Releases the transient resolution lock (`isResolving`) after a variant UI
+  /// completes its post-turn feedback window (`UC-004 A2`).
+  void completeResolution();
+
   void dispose();
 }
 
