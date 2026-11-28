@@ -1,0 +1,445 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hexa/domain/domain.dart';
+import 'package:hexa/domain/variants/hexa_lines/hexa_lines.dart';
+import 'package:hexa/infrastructure/ui/game/hexa_lines_ui_adapter.dart';
+import 'package:hexa/infrastructure/ui/game/variant_ui_registry.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../_support/fakes/fake_progress_repository.dart';
+import '../_support/fakes/fake_seed_generator.dart';
+import '../_support/robots/game_robot.dart';
+
+final Piece<HexColor> _singleCellPiece = Piece<HexColor>(<Coord, HexColor>{
+  const Coord(0, 0): HexColor.cyan,
+});
+
+VariantUiRegistry _singleCellUiRegistry({int boardRadius = 4}) {
+  final factory = HexaLinesFactory(
+    boardRadius: boardRadius,
+    catalog: <Piece<HexColor>>[_singleCellPiece],
+  );
+  return VariantUiRegistry()..register(HexaLinesUiAdapter(factory: factory));
+}
+
+void main() {
+  group('GameScreen', () {
+    testWidgets(
+      'should_navigate_from_home_and_render_empty_61_cell_board_and_three_tray_pieces_when_hexa_lines_tapped',
+      (tester) async {
+        // Given
+        final progressRepo = FakeProgressRepository(
+          initial: <String, Progress>{
+            'hexa_lines': Progress.highScore('hexa_lines', 1520),
+          },
+        );
+        final robot = GameRobot(tester);
+
+        // When
+        await robot.pumpApp(
+          progressRepository: progressRepo,
+          seedGenerator: FakeSeedGenerator(const [101]),
+          locale: const Locale('en'),
+        );
+        await robot.openVariantFromHome('hexa_lines');
+
+        // Then
+        expect(robot.gameScreen, findsOneWidget);
+        expect(find.text('Hexa Lines'), findsOneWidget);
+        expect(
+          find.descendant(of: robot.scoreValue, matching: find.text('0')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: robot.bestScoreValue,
+            matching: find.text('1520'),
+          ),
+          findsOneWidget,
+        );
+        expect(robot.hexBoard, findsOneWidget);
+        final board = robot.readHexBoard();
+        expect(board.radius, 4);
+        expect(board.coords.length, 61);
+        expect(board.cellColors, isEmpty);
+
+        for (var i = 0; i < 3; i++) {
+          expect(robot.traySlot(i), findsOneWidget);
+          expect(robot.trayPiecePreview(i), findsOneWidget);
+        }
+        expect(progressRepo.saveCount, 0);
+      },
+    );
+
+    testWidgets(
+      'should_render_identical_initial_tray_pieces_when_started_twice_with_same_seed',
+      (tester) async {
+        // Given
+        final firstRobot = GameRobot(tester);
+        await firstRobot.pumpApp(
+          progressRepository: FakeProgressRepository(),
+          seedGenerator: FakeSeedGenerator(const [777]),
+          locale: const Locale('en'),
+        );
+        await firstRobot.openVariantFromHome('hexa_lines');
+        final firstTray = firstRobot.readTrayPieceCells();
+
+        // When — Navigate back and start again with the same deterministic seed
+        await firstRobot.tapBackToHome();
+        await firstRobot.openVariantFromHome('hexa_lines');
+        final secondTray = firstRobot.readTrayPieceCells();
+
+        // Then
+        expect(secondTray, firstTray);
+      },
+    );
+
+    testWidgets(
+      'should_return_to_home_without_mutating_progress_when_back_button_is_tapped',
+      (tester) async {
+        // Given
+        final initial = Progress.highScore('hexa_lines', 880);
+        final progressRepo = FakeProgressRepository(
+          initial: <String, Progress>{'hexa_lines': initial},
+        );
+        final robot = GameRobot(tester);
+        await robot.pumpApp(
+          progressRepository: progressRepo,
+          seedGenerator: FakeSeedGenerator(const [55]),
+          locale: const Locale('en'),
+        );
+        await robot.openVariantFromHome('hexa_lines');
+
+        // When
+        await robot.tapBackToHome();
+
+        // Then
+        expect(robot.gameScreen, findsNothing);
+        expect(robot.home.variantCard('hexa_lines'), findsOneWidget);
+        expect(find.text('Best score: 880'), findsOneWidget);
+        expect(progressRepo.saveCount, 0);
+        expect(progressRepo.snapshot, <String, Progress>{
+          'hexa_lines': initial,
+        });
+      },
+    );
+
+    testWidgets(
+      'should_render_spanish_labels_on_game_screen_when_locale_is_es',
+      (tester) async {
+        // Given
+        final progressRepo = FakeProgressRepository(
+          readError: StateError('offline storage error'),
+        );
+        final robot = GameRobot(tester);
+
+        // When
+        await robot.pumpApp(
+          progressRepository: progressRepo,
+          seedGenerator: FakeSeedGenerator(const [12]),
+          locale: const Locale('es'),
+        );
+        await robot.openVariantFromHome('hexa_lines');
+
+        // Then
+        expect(find.text('Hexa Lines'), findsOneWidget);
+        expect(find.text('Puntuación'), findsOneWidget);
+        expect(find.text('Mejor'), findsOneWidget);
+        expect(find.text('Piezas'), findsOneWidget);
+        expect(robot.warningBanner, findsOneWidget);
+        expect(
+          find.text(
+            'No se pudo cargar el progreso guardado. Puedes seguir jugando con normalidad.',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'should_layout_board_and_tray_without_overflow_when_viewport_is_mobile_or_wide_web',
+      (tester) async {
+        // Given
+        final robot = GameRobot(tester);
+
+        // When — Mobile portrait viewport
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await robot.pumpApp(
+          progressRepository: FakeProgressRepository(),
+          seedGenerator: FakeSeedGenerator(const [33]),
+          locale: const Locale('en'),
+        );
+        await robot.openVariantFromHome('hexa_lines');
+
+        // Then — Mobile
+        expect(tester.takeException(), isNull);
+        expect(robot.hexBoard, findsOneWidget);
+        expect(robot.trayPiecePreview(0), findsOneWidget);
+        expect(robot.trayPiecePreview(1), findsOneWidget);
+        expect(robot.trayPiecePreview(2), findsOneWidget);
+
+        // When — Wide web viewport
+        tester.view.physicalSize = const Size(1280, 800);
+        await tester.pumpAndSettle();
+
+        // Then — Wide web
+        expect(tester.takeException(), isNull);
+        expect(robot.hexBoard, findsOneWidget);
+        expect(robot.trayPiecePreview(0), findsOneWidget);
+        expect(robot.trayPiecePreview(1), findsOneWidget);
+        expect(robot.trayPiecePreview(2), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'should_show_localized_unavailable_message_when_variant_ui_adapter_not_registered',
+      (tester) async {
+        // Given
+        final robot = GameRobot(tester);
+
+        // When
+        await robot.pumpApp(
+          progressRepository: FakeProgressRepository(),
+          uiRegistry: VariantUiRegistry(),
+          locale: const Locale('en'),
+        );
+        await robot.openVariantFromHome('hexa_lines');
+
+        // Then
+        expect(robot.gameScreen, findsOneWidget);
+        expect(
+          find.text('This game variant is not available yet.'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'should_place_piece_clear_slot_update_score_and_refill_tray_when_three_pieces_tapped_onto_board',
+      (tester) async {
+        // Given
+        final robot = GameRobot(tester);
+        await robot.pumpApp(
+          progressRepository: FakeProgressRepository(),
+          uiRegistry: _singleCellUiRegistry(boardRadius: 4),
+          locale: const Locale('en'),
+        );
+        await robot.openVariantFromHome('hexa_lines');
+
+        // When — Place slot 0 at (0, 0)
+        await robot.placePieceByTap(0, const Coord(0, 0));
+
+        // Then — Board occupied, slot 0 empty, slots 1 & 2 still occupied, score 1
+        expect(
+          robot.readHexBoard().cellColors.containsKey(const Coord(0, 0)),
+          isTrue,
+        );
+        expect(robot.trayPiecePreview(0), findsNothing);
+        expect(robot.trayPiecePreview(1), findsOneWidget);
+        expect(robot.trayPiecePreview(2), findsOneWidget);
+        expect(
+          find.descendant(of: robot.scoreValue, matching: find.text('1')),
+          findsOneWidget,
+        );
+        expect(robot.rejectionBanner, findsNothing);
+
+        // When — Place remaining two pieces (slots 1 and 2)
+        await robot.placePieceByTap(1, const Coord(1, 0));
+        await robot.placePieceByTap(2, const Coord(-1, 1));
+
+        // Then — All 3 tray slots refill together (BR-004-2) and score is 3
+        expect(robot.readHexBoard().cellColors.length, 3);
+        expect(robot.trayPiecePreview(0), findsOneWidget);
+        expect(robot.trayPiecePreview(1), findsOneWidget);
+        expect(robot.trayPiecePreview(2), findsOneWidget);
+        expect(
+          find.descendant(of: robot.scoreValue, matching: find.text('3')),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'should_highlight_cleared_line_lock_input_during_window_and_display_streak_badge_when_lines_completed',
+      (tester) async {
+        // Given — Radius-2 board with two edge lines (q=2 and r=2) missing 1 cell each
+        final robot = GameRobot(tester);
+        await robot.pumpApp(
+          progressRepository: FakeProgressRepository(),
+          uiRegistry: _singleCellUiRegistry(boardRadius: 2),
+          locale: const Locale('en'),
+        );
+        await robot.openVariantFromHome('hexa_lines');
+
+        // Pre-place 4 cells without completing any line
+        await robot.placePieceByTap(0, const Coord(2, -2));
+        await robot.placePieceByTap(1, const Coord(2, -1));
+        await robot.placePieceByTap(2, const Coord(-2, 2));
+        await robot.placePieceByTap(0, const Coord(-1, 2));
+        expect(robot.streakBadge, findsNothing);
+
+        // When — Place (2, 0) to complete line q=2: (2,-2), (2,-1), (2,0)
+        await robot.placePieceByTap(1, const Coord(2, 0));
+
+        // Then — Cleared line coords are highlighted on HexBoardWidget
+        expect(
+          robot.readHexBoard().highlightedCoords,
+          <Coord>{
+            const Coord(2, -2),
+            const Coord(2, -1),
+            const Coord(2, 0),
+          },
+        );
+        expect(
+          find.descendant(of: robot.scoreValue, matching: find.text('15')),
+          findsOneWidget,
+        );
+        // Streak == 1 does not show streak badge (only streak > 1)
+        expect(robot.streakBadge, findsNothing);
+
+        // When — Advance 100ms (still inside ~280ms window) and attempt concurrent tap
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(robot.readHexBoard().highlightedCoords, isNotEmpty);
+        await robot.placePieceByTap(2, const Coord(0, 0));
+
+        // Then — Concurrent tap ignored while isResolving is active (UC-004 A2)
+        expect(
+          robot.readHexBoard().cellColors.containsKey(const Coord(0, 0)),
+          isFalse,
+        );
+        expect(robot.trayPiecePreview(2), findsOneWidget);
+
+        // When — Advance past highlight window (total >= 300ms)
+        await tester.pump(const Duration(milliseconds: 220));
+        await tester.pump();
+
+        // Then — Highlight cleared and input unlocked
+        expect(robot.readHexBoard().highlightedCoords, isEmpty);
+
+        // When — Place (0, 2) on consecutive turn to complete r=2 and reach streak 2
+        await robot.placePieceByTap(2, const Coord(0, 2));
+
+        // Then — Streak x2 badge is shown in shared HUD (not tray) and highlight activates for r=2
+        expect(robot.streakBadge, findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('game_hud_bar')),
+            matching: robot.streakBadge,
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('hexa_lines_tray')),
+            matching: robot.streakBadge,
+          ),
+          findsNothing,
+        );
+        expect(find.text('Streak x2'), findsOneWidget);
+        expect(
+          find.descendant(of: robot.scoreValue, matching: find.text('36')),
+          findsOneWidget,
+        );
+        expect(
+          robot.readHexBoard().highlightedCoords,
+          <Coord>{
+            const Coord(-2, 2),
+            const Coord(-1, 2),
+            const Coord(0, 2),
+          },
+        );
+
+        // Cleanly flush pending highlight timer before test teardown
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pump();
+        expect(robot.readHexBoard().highlightedCoords, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'should_show_english_rejection_feedback_without_mutating_board_when_invalid_placement_tapped',
+      (tester) async {
+        // Given
+        final robot = GameRobot(tester);
+        await robot.pumpApp(
+          progressRepository: FakeProgressRepository(),
+          uiRegistry: _singleCellUiRegistry(boardRadius: 4),
+          locale: const Locale('en'),
+        );
+        await robot.openVariantFromHome('hexa_lines');
+        await robot.placePieceByTap(0, const Coord(0, 0));
+
+        // When — Tap occupied cell (0, 0) with slot 1
+        await robot.placePieceByTap(1, const Coord(0, 0));
+
+        // Then — English rejection banner shown, score and board unchanged
+        expect(robot.rejectionBanner, findsOneWidget);
+        expect(find.text('That piece cannot be placed there.'), findsOneWidget);
+        expect(
+          find.descendant(of: robot.scoreValue, matching: find.text('1')),
+          findsOneWidget,
+        );
+        expect(robot.readHexBoard().cellColors.length, 1);
+        expect(robot.trayPiecePreview(1), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'should_show_spanish_rejection_feedback_without_mutating_board_when_invalid_placement_tapped',
+      (tester) async {
+        // Given
+        final robot = GameRobot(tester);
+        await robot.pumpApp(
+          progressRepository: FakeProgressRepository(),
+          uiRegistry: _singleCellUiRegistry(boardRadius: 4),
+          locale: const Locale('es'),
+        );
+        await robot.openVariantFromHome('hexa_lines');
+        await robot.placePieceByTap(0, const Coord(0, 0));
+
+        // When — Tap occupied cell (0, 0) with slot 1
+        await robot.placePieceByTap(1, const Coord(0, 0));
+
+        // Then — Spanish rejection banner shown, score and board unchanged
+        expect(robot.rejectionBanner, findsOneWidget);
+        expect(find.text('Esa pieza no se puede colocar ahí.'), findsOneWidget);
+        expect(
+          find.descendant(of: robot.scoreValue, matching: find.text('1')),
+          findsOneWidget,
+        );
+        expect(robot.readHexBoard().cellColors.length, 1);
+        expect(robot.trayPiecePreview(1), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'should_deselect_tray_slot_without_placing_when_selected_slot_tapped_again',
+      (tester) async {
+        // Given
+        final robot = GameRobot(tester);
+        await robot.pumpApp(
+          progressRepository: FakeProgressRepository(),
+          uiRegistry: _singleCellUiRegistry(boardRadius: 4),
+          locale: const Locale('en'),
+        );
+        await robot.openVariantFromHome('hexa_lines');
+
+        // When — Select slot 0, tap slot 0 again to deselect, then tap board cell
+        await robot.tapTraySlot(0);
+        await robot.tapTraySlot(0);
+        await robot.tapBoardCell(const Coord(0, 0));
+
+        // Then — No piece placed
+        expect(robot.readHexBoard().cellColors, isEmpty);
+        expect(robot.trayPiecePreview(0), findsOneWidget);
+        expect(
+          find.descendant(of: robot.scoreValue, matching: find.text('0')),
+          findsOneWidget,
+        );
+      },
+    );
+  });
+}

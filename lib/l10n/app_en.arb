@@ -1,0 +1,159 @@
+{
+  "@@locale": "en",
+  "appTitle": "HexaBlock Suite",
+  "@appTitle": {
+    "description": "Application title shown in the app bar and window title."
+  },
+  "homeSubtitle": "Choose a hexagonal puzzle to play",
+  "@homeSubtitle": {
+    "description": "Subtitle displayed on the Home screen header."
+  },
+  "guestModeLabel": "Guest · Offline",
+  "@guestModeLabel": {
+    "description": "Badge indicating the player is in offline guest mode."
+  },
+  "progressLoadWarning": "Could not load saved progress. You can still play normally.",
+  "@progressLoadWarning": {
+    "description": "Non-blocking warning shown on Home when local progress fails to read."
+  },
+  "noRecord": "No record yet",
+  "@noRecord": {
+    "description": "Shown on a variant card when the player has no recorded progress yet."
+  },
+  "bestScoreLabel": "Best score: {score}",
+  "@bestScoreLabel": {
+    "description": "Shown on a variant card when the player has a recorded high score.",
+    "placeholders": {
+      "score": {
+        "type": "int",
+        "example": "1250"
+      }
+    }
+  },
+  "modeEndless": "Endless",
+  "@modeEndless": {
+    "description": "Label for an endless game mode."
+  },
+  "modeLevels": "Levels",
+  "@modeLevels": {
+    "description": "Label for a level-based game mode."
+  },
+  "playAction": "Play",
+  "@playAction": {
+    "description": "Action label inviting the player to start a variant."
+  },
+  "variantHexaLinesTitle": "Hexa Lines",
+  "@variantHexaLinesTitle": {
+    "description": "Display title for the Hexa Lines variant."
+  },
+  "variantHexaLinesDescription": "Place polyhex pieces on the board and clear full lines across all three axes.",
+  "@variantHexaLinesDescription": {
+    "description": "Short description for the Hexa Lines variant."
+  },
+  "emptyVariantsMessage": "No game variants are currently available.",
+  "@emptyVariantsMessage": {
+    "description": "Message shown if the variant registry has no registered variants."
+  },
+  "scoreLabel": "Score",
+  "@scoreLabel": {
+    "description": "Label for the current session score in the game HUD."
+  },
+  "bestLabel": "Best",
+  "@bestLabel": {
+    "description": "Label for the player's best score in the game HUD."
+  },
+  "trayLabel": "Pieces",
+  "@trayLabel": {
+    "description": "Label above the 3-slot piece tray."
+  },
+  "backToHomeTooltip": "Back to Home",
+  "@backToHomeTooltip": {
+    "description": "Tooltip for the back navigation button on the Game screen."
+  },
+  "variantUnavailableMessage": "This game variant is not available yet.",
+  "@variantUnavailableMessage": {
+    "description": "Fallback message shown if a variant has no registered UI adapter."
+  },
+  "streakLabel": "Streak x{count}",
+  "@streakLabel": {
+    "description": "Badge displaying the active consecutive line-clear streak when greater than 1.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "rejectionInvalidMove": "That piece cannot be placed there.",
+  "@rejectionInvalidMove": {
+    "description": "Generic localized message shown when a move is rejected by game rules."
+  },
+  "rejectionGameOver": "The game has ended. No more moves can be made.",
+  "@rejectionGameOver": {
+    "description": "Localized rejection message when attempting a move after game over or victory."
+  },
+  "rejectionResolving": "Please wait for the current move to finish.",
+  "@rejectionResolving": {
+    "description": "Localized rejection message when attempting a move while resolving."
+  },
+  "unexpectedTurnError": "Something went wrong while applying your move. Please try again.",
+  "@unexpectedTurnError": {
+    "description": "Generic localized error message shown when an unexpected exception occurs during turn execution."
+  },
+  "progressSaveWarning": "Could not save your progress. Your final score is shown below.",
+  "@progressSaveWarning": {
+    "description": "Non-blocking warning shown on the Game screen when saving terminal progress fails."
+  },
+  "gameOverTitle": "Game Over",
+  "@gameOverTitle": {
+    "description": "Headline displayed in the terminal overlay when the player loses."
+  },
+  "victoryTitle": "Victory!",
+  "@victoryTitle": {
+    "description": "Headline displayed in the terminal overlay when the player wins."
+  },
+  "newRecordBadge": "New Record!",
+  "@newRecordBadge": {
+    "description": "Badge displayed in the terminal overlay when the player beats their prior best score."
+  },
+  "finalScoreLabel": "Final Score",
+  "@finalScoreLabel": {
+    "description": "Label for the final score shown in the terminal game overlay."
+  },
+  "bestScoreTitle": "Best Score",
+  "@bestScoreTitle": {
+    "description": "Label for the player's best score shown in the terminal game overlay."
+  },
+  "playAgainAction": "Play Again",
+  "@playAgainAction": {
+    "description": "Primary button label in the terminal overlay to start a fresh game session."
+  },
+  "homeAction": "Home",
+  "@homeAction": {
+    "description": "Secondary button label in the terminal overlay to return to the Home screen."
+  },
+  "savedSessionBadge": "In progress",
+  "@savedSessionBadge": {
+    "description": "Badge shown on a Home variant card when an unfinished saved session can be resumed."
+  },
+  "resumeSessionTitle": "Resume game?",
+  "@resumeSessionTitle": {
+    "description": "Dialog title asking whether to continue a saved session or start a new game."
+  },
+  "resumeSessionMessage": "You have an unfinished game. Continue where you left off or start a new game?",
+  "@resumeSessionMessage": {
+    "description": "Dialog message explaining the Continue vs. New Game choice."
+  },
+  "continueAction": "Continue",
+  "@continueAction": {
+    "description": "Primary action button to resume a saved game session."
+  },
+  "newGameAction": "New Game",
+  "@newGameAction": {
+    "description": "Secondary action button to discard the saved session and start fresh."
+  },
+  "sessionSaveWarning": "Could not save your current game. You can keep playing normally.",
+  "@sessionSaveWarning": {
+    "description": "Non-blocking warning shown on the Game screen when auto-saving a mid-session checkpoint fails."
+  }
+}

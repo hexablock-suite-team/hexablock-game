@@ -1,0 +1,248 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hexa/domain/domain.dart';
+import 'package:hexa/domain/variants/hexa_lines/hexa_lines.dart';
+import 'package:hexa/infrastructure/ui/game/game_screen.dart';
+import 'package:hexa/infrastructure/ui/theme/app_theme.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../_support/fakes/fake_progress_repository.dart';
+import '../_support/robots/home_robot.dart';
+
+final class _DynamicStubVariant implements IGameVariant {
+  @override
+  final String gameId;
+
+  @override
+  final GameMode mode;
+
+  const _DynamicStubVariant({required this.gameId, required this.mode});
+}
+
+void main() {
+  group('HomeScreen', () {
+    testWidgets(
+      'should_boot_offline_in_guest_mode_and_show_hexa_lines_with_no_record_when_first_run',
+      (tester) async {
+        // Given
+        final progressRepo = FakeProgressRepository();
+        final robot = HomeRobot(tester);
+
+        // When
+        await robot.pumpApp(
+          progressRepository: progressRepo,
+          locale: const Locale('en'),
+        );
+
+        // Then
+        expect(find.text('HexaBlock Suite'), findsOneWidget);
+        expect(robot.guestBadge, findsOneWidget);
+        expect(find.text('Guest · Offline'), findsOneWidget);
+        expect(robot.variantCard('hexa_lines'), findsOneWidget);
+        expect(find.text('Hexa Lines'), findsOneWidget);
+        expect(find.text('No record yet'), findsOneWidget);
+        expect(robot.warningBanner, findsNothing);
+      },
+    );
+
+    testWidgets(
+      'should_display_best_score_when_variant_has_saved_progress',
+      (tester) async {
+        // Given
+        final progressRepo = FakeProgressRepository(
+          initial: <String, Progress>{
+            'hexa_lines': Progress.highScore('hexa_lines', 2450),
+          },
+        );
+        final robot = HomeRobot(tester);
+
+        // When
+        await robot.pumpApp(
+          progressRepository: progressRepo,
+          locale: const Locale('en'),
+        );
+
+        // Then
+        expect(robot.variantCard('hexa_lines'), findsOneWidget);
+        expect(find.text('Best score: 2450'), findsOneWidget);
+        expect(find.text('No record yet'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'should_show_non_blocking_warning_and_keep_variants_selectable_when_progress_read_fails',
+      (tester) async {
+        // Given
+        final progressRepo = FakeProgressRepository(
+          readError: StateError('storage unavailable'),
+        );
+        final robot = HomeRobot(tester);
+
+        // When
+        await robot.pumpApp(
+          progressRepository: progressRepo,
+          locale: const Locale('en'),
+        );
+
+        // Then — Warning shown and card remains visible with fallback copy
+        expect(robot.warningBanner, findsOneWidget);
+        expect(
+          find.text(
+            'Could not load saved progress. You can still play normally.',
+          ),
+          findsOneWidget,
+        );
+        expect(robot.variantCard('hexa_lines'), findsOneWidget);
+        expect(find.text('No record yet'), findsOneWidget);
+
+        // When — Tapping the card navigates cleanly into GameScreen
+        await robot.tapVariant('hexa_lines');
+
+        // Then
+        expect(find.byType(GameScreen), findsOneWidget);
+        expect(progressRepo.saveCount, 0);
+      },
+    );
+
+    testWidgets(
+      'should_navigate_to_game_screen_without_mutating_progress_when_variant_card_is_tapped',
+      (tester) async {
+        // Given
+        final initial = Progress.highScore('hexa_lines', 900);
+        final progressRepo = FakeProgressRepository(
+          initial: <String, Progress>{'hexa_lines': initial},
+        );
+        final robot = HomeRobot(tester);
+
+        // When
+        await robot.pumpApp(
+          progressRepository: progressRepo,
+          locale: const Locale('en'),
+        );
+        await robot.tapVariant('hexa_lines');
+
+        // Then — Real navigation to GameScreen with BR-001-2 zero progress mutation
+        expect(find.byType(GameScreen), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('game_hud_best_score')),
+            matching: find.text('900'),
+          ),
+          findsOneWidget,
+        );
+        expect(progressRepo.saveCount, 0);
+        expect(progressRepo.snapshot, <String, Progress>{
+          'hexa_lines': initial,
+        });
+      },
+    );
+
+    testWidgets(
+      'should_render_all_variants_dynamically_from_registry_when_additional_variant_registered',
+      (tester) async {
+        // Given
+        final registry = GameVariantRegistry()
+          ..register(HexaLinesFactory())
+          ..register(
+            const _DynamicStubVariant(
+              gameId: 'dynamic_variant',
+              mode: GameMode.levels,
+            ),
+          );
+        final progressRepo = FakeProgressRepository();
+        final robot = HomeRobot(tester);
+
+        // When
+        await robot.pumpApp(
+          progressRepository: progressRepo,
+          registry: registry,
+          locale: const Locale('en'),
+        );
+
+        // Then
+        expect(robot.variantCard('hexa_lines'), findsOneWidget);
+        expect(robot.variantCard('dynamic_variant'), findsOneWidget);
+        expect(find.text('Endless'), findsOneWidget);
+        expect(find.text('Levels'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'should_render_spanish_copy_for_all_visible_labels_when_locale_is_es',
+      (tester) async {
+        // Given
+        final progressRepo = FakeProgressRepository(
+          readError: StateError('disk error'),
+        );
+        final robot = HomeRobot(tester);
+
+        // When
+        await robot.pumpApp(
+          progressRepository: progressRepo,
+          locale: const Locale('es'),
+        );
+
+        // Then
+        expect(find.text('HexaBlock Suite'), findsOneWidget);
+        expect(find.text('Invitado · Sin conexión'), findsOneWidget);
+        expect(
+          find.text('Elige un rompecabezas hexagonal para jugar'),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            'No se pudo cargar el progreso guardado. Puedes seguir jugando con normalidad.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Sin récord'), findsOneWidget);
+        expect(find.text('Infinito'), findsOneWidget);
+        expect(find.text('Jugar'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'should_apply_light_and_dark_material3_themes_when_theme_mode_switches',
+      (tester) async {
+        // Given
+        final progressRepo = FakeProgressRepository();
+        final robot = HomeRobot(tester);
+
+        // When — Light theme
+        await robot.pumpApp(
+          progressRepository: progressRepo,
+          locale: const Locale('en'),
+          themeMode: ThemeMode.light,
+        );
+        final lightTheme = Theme.of(
+          tester.element(robot.variantCard('hexa_lines')),
+        );
+
+        // Then — Light theme
+        expect(lightTheme.brightness, Brightness.light);
+        expect(lightTheme.extension<HexaPalette>(), isNotNull);
+        expect(
+          lightTheme.extension<HexaPalette>()!.tileColors.length,
+          HexColor.values.length,
+        );
+
+        // When — Dark theme
+        await robot.pumpApp(
+          progressRepository: progressRepo,
+          locale: const Locale('en'),
+          themeMode: ThemeMode.dark,
+        );
+        final darkTheme = Theme.of(
+          tester.element(robot.variantCard('hexa_lines')),
+        );
+
+        // Then — Dark theme
+        expect(darkTheme.brightness, Brightness.dark);
+        expect(darkTheme.extension<HexaPalette>(), isNotNull);
+        expect(
+          darkTheme.extension<HexaPalette>()!.tileColors.length,
+          HexColor.values.length,
+        );
+      },
+    );
+  });
+}

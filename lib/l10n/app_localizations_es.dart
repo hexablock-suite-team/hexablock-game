@@ -1,0 +1,134 @@
+// ignore_for_file: deprecated_member_use
+
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Spanish Castilian (`es`).
+class AppLocalizationsEs extends AppLocalizations {
+  AppLocalizationsEs([String locale = 'es']) : super(locale);
+
+  @override
+  String get appTitle => 'HexaBlock Suite';
+
+  @override
+  String get homeSubtitle => 'Elige un rompecabezas hexagonal para jugar';
+
+  @override
+  String get guestModeLabel => 'Invitado · Sin conexión';
+
+  @override
+  String get progressLoadWarning =>
+      'No se pudo cargar el progreso guardado. Puedes seguir jugando con normalidad.';
+
+  @override
+  String get noRecord => 'Sin récord';
+
+  @override
+  String bestScoreLabel(int score) {
+    return 'Mejor puntuación: $score';
+  }
+
+  @override
+  String get modeEndless => 'Infinito';
+
+  @override
+  String get modeLevels => 'Niveles';
+
+  @override
+  String get playAction => 'Jugar';
+
+  @override
+  String get variantHexaLinesTitle => 'Hexa Lines';
+
+  @override
+  String get variantHexaLinesDescription =>
+      'Coloca piezas polihexagonales en el tablero y completa líneas en los tres ejes.';
+
+  @override
+  String get emptyVariantsMessage =>
+      'No hay variantes de juego disponibles en este momento.';
+
+  @override
+  String get scoreLabel => 'Puntuación';
+
+  @override
+  String get bestLabel => 'Mejor';
+
+  @override
+  String get trayLabel => 'Piezas';
+
+  @override
+  String get backToHomeTooltip => 'Volver al inicio';
+
+  @override
+  String get variantUnavailableMessage =>
+      'Esta variante de juego aún no está disponible.';
+
+  @override
+  String streakLabel(int count) {
+    return 'Racha x$count';
+  }
+
+  @override
+  String get rejectionInvalidMove => 'Esa pieza no se puede colocar ahí.';
+
+  @override
+  String get rejectionGameOver =>
+      'La partida ha terminado. No se pueden hacer más movimientos.';
+
+  @override
+  String get rejectionResolving => 'Espera a que termine el movimiento actual.';
+
+  @override
+  String get unexpectedTurnError =>
+      'Ocurrió un error al aplicar tu movimiento. Inténtalo de nuevo.';
+
+  @override
+  String get progressSaveWarning =>
+      'No se pudo guardar tu progreso. Tu puntuación final se muestra abajo.';
+
+  @override
+  String get gameOverTitle => 'Fin de la partida';
+
+  @override
+  String get victoryTitle => '¡Victoria!';
+
+  @override
+  String get newRecordBadge => '¡Nuevo récord!';
+
+  @override
+  String get finalScoreLabel => 'Puntuación final';
+
+  @override
+  String get bestScoreTitle => 'Mejor puntuación';
+
+  @override
+  String get playAgainAction => 'Jugar de nuevo';
+
+  @override
+  String get homeAction => 'Inicio';
+
+  @override
+  String get savedSessionBadge => 'En curso';
+
+  @override
+  String get resumeSessionTitle => '¿Continuar partida?';
+
+  @override
+  String get resumeSessionMessage =>
+      'Tienes una partida sin terminar. ¿Quieres continuar donde lo dejaste o empezar una nueva partida?';
+
+  @override
+  String get continueAction => 'Continuar';
+
+  @override
+  String get newGameAction => 'Nueva partida';
+
+  @override
+  String get sessionSaveWarning =>
+      'No se pudo guardar la partida en curso. Puedes seguir jugando con normalidad.';
+}
