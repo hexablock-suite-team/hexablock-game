@@ -77,5 +77,55 @@
   "variantUnavailableMessage": "This game variant is not available yet.",
   "@variantUnavailableMessage": {
     "description": "Fallback message shown if a variant has no registered UI adapter."
+  },
+  "streakLabel": "Streak x{count}",
+  "@streakLabel": {
+    "description": "Badge displaying the active consecutive line-clear streak when greater than 1.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "rejectionInvalidMove": "That piece cannot be placed there.",
+  "@rejectionInvalidMove": {
+    "description": "Generic localized message shown when a move is rejected by game rules."
+  },
+  "rejectionOutOfBounds": "That piece does not fit inside the board.",
+  "@rejectionOutOfBounds": {
+    "description": "Localized rejection message when a placement overflows the board boundary."
+  },
+  "rejectionCellOccupied": "Those cells are already occupied.",
+  "@rejectionCellOccupied": {
+    "description": "Localized rejection message when a placement overlaps an occupied cell."
+  },
+  "rejectionEmptySlot": "That piece slot is already empty.",
+  "@rejectionEmptySlot": {
+    "description": "Localized rejection message when targeting an already-used tray slot."
+  },
+  "rejectionInvalidSlot": "Please choose a valid piece from the tray.",
+  "@rejectionInvalidSlot": {
+    "description": "Localized rejection message when targeting an out-of-range tray slot."
+  },
+  "rejectionGameOver": "The game has ended. No more moves can be made.",
+  "@rejectionGameOver": {
+    "description": "Localized rejection message when attempting a move after game over or victory."
+  },
+  "rejectionPaused": "The game is paused.",
+  "@rejectionPaused": {
+    "description": "Localized rejection message when attempting a move while paused."
+  },
+  "rejectionResolving": "Please wait for the current move to finish.",
+  "@rejectionResolving": {
+    "description": "Localized rejection message when attempting a move while resolving."
+  },
+  "rejectionTimeExpired": "Time has expired.",
+  "@rejectionTimeExpired": {
+    "description": "Localized rejection message when time has run out."
+  },
+  "unexpectedTurnError": "Something went wrong while applying your move. Please try again.",
+  "@unexpectedTurnError": {
+    "description": "Generic localized error message shown when an unexpected exception occurs during turn execution."
   }
 }

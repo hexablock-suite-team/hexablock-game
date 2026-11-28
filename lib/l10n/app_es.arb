@@ -17,5 +17,16 @@
   "bestLabel": "Mejor",
   "trayLabel": "Piezas",
   "backToHomeTooltip": "Volver al inicio",
-  "variantUnavailableMessage": "Esta variante de juego aún no está disponible."
+  "variantUnavailableMessage": "Esta variante de juego aún no está disponible.",
+  "streakLabel": "Racha x{count}",
+  "rejectionInvalidMove": "Esa pieza no se puede colocar ahí.",
+  "rejectionOutOfBounds": "Esa pieza no cabe dentro del tablero.",
+  "rejectionCellOccupied": "Esas casillas ya están ocupadas.",
+  "rejectionEmptySlot": "Ese espacio de pieza ya está vacío.",
+  "rejectionInvalidSlot": "Elige una pieza válida de la bandeja.",
+  "rejectionGameOver": "La partida ha terminado. No se pueden hacer más movimientos.",
+  "rejectionPaused": "La partida está en pausa.",
+  "rejectionResolving": "Espera a que termine el movimiento actual.",
+  "rejectionTimeExpired": "Se acabó el tiempo.",
+  "unexpectedTurnError": "Ocurrió un error al aplicar tu movimiento. Inténtalo de nuevo."
 }

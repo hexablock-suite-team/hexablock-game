@@ -206,6 +206,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This game variant is not available yet.'**
   String get variantUnavailableMessage;
+
+  /// Badge displaying the active consecutive line-clear streak when greater than 1.
+  ///
+  /// In en, this message translates to:
+  /// **'Streak x{count}'**
+  String streakLabel(int count);
+
+  /// Generic localized message shown when a move is rejected by game rules.
+  ///
+  /// In en, this message translates to:
+  /// **'That piece cannot be placed there.'**
+  String get rejectionInvalidMove;
+
+  /// Localized rejection message when a placement overflows the board boundary.
+  ///
+  /// In en, this message translates to:
+  /// **'That piece does not fit inside the board.'**
+  String get rejectionOutOfBounds;
+
+  /// Localized rejection message when a placement overlaps an occupied cell.
+  ///
+  /// In en, this message translates to:
+  /// **'Those cells are already occupied.'**
+  String get rejectionCellOccupied;
+
+  /// Localized rejection message when targeting an already-used tray slot.
+  ///
+  /// In en, this message translates to:
+  /// **'That piece slot is already empty.'**
+  String get rejectionEmptySlot;
+
+  /// Localized rejection message when targeting an out-of-range tray slot.
+  ///
+  /// In en, this message translates to:
+  /// **'Please choose a valid piece from the tray.'**
+  String get rejectionInvalidSlot;
+
+  /// Localized rejection message when attempting a move after game over or victory.
+  ///
+  /// In en, this message translates to:
+  /// **'The game has ended. No more moves can be made.'**
+  String get rejectionGameOver;
+
+  /// Localized rejection message when attempting a move while paused.
+  ///
+  /// In en, this message translates to:
+  /// **'The game is paused.'**
+  String get rejectionPaused;
+
+  /// Localized rejection message when attempting a move while resolving.
+  ///
+  /// In en, this message translates to:
+  /// **'Please wait for the current move to finish.'**
+  String get rejectionResolving;
+
+  /// Localized rejection message when time has run out.
+  ///
+  /// In en, this message translates to:
+  /// **'Time has expired.'**
+  String get rejectionTimeExpired;
+
+  /// Generic localized error message shown when an unexpected exception occurs during turn execution.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong while applying your move. Please try again.'**
+  String get unexpectedTurnError;
 }
 
 class _AppLocalizationsDelegate

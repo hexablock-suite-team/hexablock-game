@@ -70,4 +70,44 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get variantUnavailableMessage =>
       'This game variant is not available yet.';
+
+  @override
+  String streakLabel(int count) {
+    return 'Streak x$count';
+  }
+
+  @override
+  String get rejectionInvalidMove => 'That piece cannot be placed there.';
+
+  @override
+  String get rejectionOutOfBounds =>
+      'That piece does not fit inside the board.';
+
+  @override
+  String get rejectionCellOccupied => 'Those cells are already occupied.';
+
+  @override
+  String get rejectionEmptySlot => 'That piece slot is already empty.';
+
+  @override
+  String get rejectionInvalidSlot =>
+      'Please choose a valid piece from the tray.';
+
+  @override
+  String get rejectionGameOver =>
+      'The game has ended. No more moves can be made.';
+
+  @override
+  String get rejectionPaused => 'The game is paused.';
+
+  @override
+  String get rejectionResolving =>
+      'Please wait for the current move to finish.';
+
+  @override
+  String get rejectionTimeExpired => 'Time has expired.';
+
+  @override
+  String get unexpectedTurnError =>
+      'Something went wrong while applying your move. Please try again.';
 }
