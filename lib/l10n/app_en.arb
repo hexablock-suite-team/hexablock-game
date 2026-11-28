@@ -1,0 +1,61 @@
+{
+  "@@locale": "en",
+  "appTitle": "HexaBlock Suite",
+  "@appTitle": {
+    "description": "Application title shown in the app bar and window title."
+  },
+  "homeSubtitle": "Choose a hexagonal puzzle to play",
+  "@homeSubtitle": {
+    "description": "Subtitle displayed on the Home screen header."
+  },
+  "guestModeLabel": "Guest · Offline",
+  "@guestModeLabel": {
+    "description": "Badge indicating the player is in offline guest mode."
+  },
+  "progressLoadWarning": "Could not load saved progress. You can still play normally.",
+  "@progressLoadWarning": {
+    "description": "Non-blocking warning shown on Home when local progress fails to read."
+  },
+  "noRecord": "No record yet",
+  "@noRecord": {
+    "description": "Shown on a variant card when the player has no recorded progress yet."
+  },
+  "bestScoreLabel": "Best score: {score}",
+  "@bestScoreLabel": {
+    "description": "Shown on a variant card when the player has a recorded high score.",
+    "placeholders": {
+      "score": {
+        "type": "int",
+        "example": "1250"
+      }
+    }
+  },
+  "modeEndless": "Endless",
+  "@modeEndless": {
+    "description": "Label for an endless game mode."
+  },
+  "modeLevels": "Levels",
+  "@modeLevels": {
+    "description": "Label for a level-based game mode."
+  },
+  "playAction": "Play",
+  "@playAction": {
+    "description": "Action label inviting the player to start a variant."
+  },
+  "variantHexaLinesTitle": "Hexa Lines",
+  "@variantHexaLinesTitle": {
+    "description": "Display title for the Hexa Lines variant."
+  },
+  "variantHexaLinesDescription": "Place polyhex pieces on the board and clear full lines across all three axes.",
+  "@variantHexaLinesDescription": {
+    "description": "Short description for the Hexa Lines variant."
+  },
+  "variantDefaultDescription": "Play this hexagonal puzzle variant.",
+  "@variantDefaultDescription": {
+    "description": "Fallback description for a dynamically registered variant without custom copy."
+  },
+  "emptyVariantsMessage": "No game variants are currently available.",
+  "@emptyVariantsMessage": {
+    "description": "Message shown if the variant registry has no registered variants."
+  }
+}

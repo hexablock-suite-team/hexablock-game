@@ -1,0 +1,16 @@
+{
+  "@@locale": "es",
+  "appTitle": "HexaBlock Suite",
+  "homeSubtitle": "Elige un rompecabezas hexagonal para jugar",
+  "guestModeLabel": "Invitado · Sin conexión",
+  "progressLoadWarning": "No se pudo cargar el progreso guardado. Puedes seguir jugando con normalidad.",
+  "noRecord": "Sin récord",
+  "bestScoreLabel": "Mejor puntuación: {score}",
+  "modeEndless": "Infinito",
+  "modeLevels": "Niveles",
+  "playAction": "Jugar",
+  "variantHexaLinesTitle": "Hexa Lines",
+  "variantHexaLinesDescription": "Coloca piezas polihexagonales en el tablero y completa líneas en los tres ejes.",
+  "variantDefaultDescription": "Juega esta variante de rompecabezas hexagonal.",
+  "emptyVariantsMessage": "No hay variantes de juego disponibles en este momento."
+}
