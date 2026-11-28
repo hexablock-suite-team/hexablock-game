@@ -28,5 +28,5 @@ doc/api/
 .flutter-plugins
 .flutter-plugins-dependencies
 
-
+coverage/
 node_modules/

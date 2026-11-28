@@ -16,6 +16,7 @@
 | Antigravity             | Gemini 4 Neon (High) | Critically evaluate and redesign the frontend testing architecture across all Clean Architecture layers. |
 | Antigravity             | Gemini 4 Neon        | Design interview (ADRs/glossary/spec) and TDD implementation of the pure-Dart generic domain engine.     |
 | Antigravity             | Gemini 4 Neon        | Design interview, ADR-0007, spec (Issue #2), and TDD implementation of the Hexa Lines domain variant.    |
+| Antigravity             | Gemini 4 Neon        | Plan and implement GitHub Actions CI workflow, Clean Architecture import guards, and coverage reporting. |
 
 ---
 
@@ -103,3 +104,19 @@
 **Team modifications:** Directed invalid move rejections in Hexa Lines to stay generic via `Rejection.invalidMove` rather than adding variant-specific rejection codes, and confirmed the `EngineScenario.assemble` + `GameEngineAssembler` testing seams.
 
 **Lessons learned:** Checking whether a placement completes any line during `HexaLinesRules.apply` allows `LinesState` to reset `streak` cleanly on non-clearing turns without adding hidden internal resolution fields or extra `resolveStep` passes. Designing a radius-2 test board with one isolated empty cell per `q`, `r`, and `s` axis avoids accidental boundary-line clears when testing mid-tray and post-refill defeat detection.
+
+### Entry 006 — Add GitHub Actions CI workflow and Clean Architecture guard scripts
+
+**Task:** Propose, plan, and implement a GitHub Actions CI workflow (`.github/workflows/ci.yml`) and reusable guard/coverage scripts (`tool/check_architecture.py`, `tool/summarize_coverage.py`) to validate pull requests and pushes targeting `develop` and `main`, enforcing Clean Architecture purity (`ADR-0002`, `ADR-0003`), hybrid testing suites with informational coverage (`ADR-0004`), static analysis, and conditional Android APK builds (`ADR-0001`).
+
+**Session Prompts (paraphrase):** "Use `/plan` to propose a CI/CD workflow to protect pushing towards `develop` and later `main`." Approved the plan with the following decisions: commit directly on `feature/generic-engine`, keep conditional Android APK builds on PRs to `develop` (always building on `main`, pushes, and Flutter/Android/CI diffs), omit `dart format` enforcement, and defer the tag-triggered `release.yml` CD workflow until the first game variant is implemented.
+
+**Result obtained:**
+- Created `.github/workflows/ci.yml` targeting `develop` and `main` (PR, push, and `workflow_dispatch`) with 6 jobs: `Architecture Guards`, `Static Analysis` (`flutter analyze --fatal-infos`), `Pure-Dart Tests & Coverage` (`dart test` + informational `$GITHUB_STEP_SUMMARY` table), `Widget Tests` (auto-skips gracefully until Flutter widget tests exist), conditional `Android APK Build` (JDK 17 + Gradle cache + APK artifact upload), and a single `CI Gate` aggregator job for Branch Protection.
+- Created `tool/check_architecture.py` to enforce `lib/domain/**`, `lib/application/**`, `lib/adapters/**`, and `test/domain/**` import boundaries, ban unseeded `Random()` / `DateTime.now()` in `domain/`, and check `should_<result>_when_<condition>` test naming.
+- Created `tool/summarize_coverage.py` to parse Dart VM JSON / LCOV coverage into a layer-grouped Markdown table with no hard percentage gate (`ADR-0004`).
+- Verified locally: YAML structure validation, 9/9 synthetic violation negative tests (0 false positives) + clean repo scan, `flutter analyze --fatal-infos` (0 issues), 72/72 pure-Dart tests passing, and informational coverage table generation (`lib/domain`: 561/742 lines, 75.6%).
+
+**Team modifications:** Directed implementation onto `feature/generic-engine`, omitted `dart format` from CI, kept conditional Android APK builds on PRs to `develop`, and deferred `release.yml` until the first variant exists.
+
+**Lessons learned:** Querying the GitHub rulesets API up front revealed that private repositories on GitHub Free cannot enable server-side Branch Protection Rules (`HTTP 403`), allowing the team to plan switching visibility or activating GitHub Education/Team while still getting automated CI checks immediately via a single `CI Gate` job. Writing negative synthetic tests for the architecture guard script caught an off-by-one line number bug caused by matching a leading newline before `import`.

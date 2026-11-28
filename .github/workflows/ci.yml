@@ -1,0 +1,150 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.50.1'
+  FLUTTER_CHANNEL: 'stable'
+
+permissions:
+  contents: read
+
+jobs:
+  architecture-guards:
+    name: Architecture Guards
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check Clean Architecture imports and test conventions
+        run: python3 tool/check_architecture.py
+
+  analyze:
+    name: Static Analysis
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: ${{ env.FLUTTER_CHANNEL }}
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run static analysis
+        run: flutter analyze --fatal-infos
+
+  test-pure-dart:
+    name: Pure-Dart Tests & Coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: ${{ env.FLUTTER_CHANNEL }}
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run pure-Dart suites with informational coverage
+        run: |
+          set -euo pipefail
+          DIRS=()
+          for d in test/domain test/application test/adapters test/integration test/contracts; do
+            if [ -d "$d" ] && find "$d" -name '*_test.dart' -print -quit | grep -q .; then
+              DIRS+=("$d")
+            fi
+          done
+
+          if [ "${#DIRS[@]}" -eq 0 ]; then
+            echo "No pure-Dart test files found yet — skipped." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          rm -rf coverage
+          dart test --reporter=expanded --coverage=coverage "${DIRS[@]}"
+
+      - name: Summarize informational line coverage (ADR-0004)
+        if: always() && hashFiles('coverage/**') != ''
+        run: python3 tool/summarize_coverage.py coverage >> "$GITHUB_STEP_SUMMARY"
+
+  test-widget:
+    name: Widget Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: ${{ env.FLUTTER_CHANNEL }}
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run Flutter widget suites
+        run: |
+          set -euo pipefail
+          DIRS=()
+          for d in test/widget test/infrastructure test/presentation; do
+            if [ -d "$d" ] && find "$d" -name '*_test.dart' -print -quit | grep -q .; then
+              DIRS+=("$d")
+            fi
+          done
+
+          if [ "${#DIRS[@]}" -eq 0 ]; then
+            echo "No Flutter widget test files found yet — skipped." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          flutter test --reporter=expanded "${DIRS[@]}"
+
+  # NOTE: Android APK build (`flutter build apk`) will be re-enabled alongside
+  # `.github/workflows/release.yml` once the first playable variant and i18n
+  # scaffolding (`flutter: generate: true` + `lib/l10n/*.arb`) are in place.
+  ci-gate:
+    name: CI Gate
+    needs: [architecture-guards, analyze, test-pure-dart, test-widget]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify all required CI jobs succeeded
+        env:
+          ARCH_RESULT: ${{ needs.architecture-guards.result }}
+          ANALYZE_RESULT: ${{ needs.analyze.result }}
+          PURE_TEST_RESULT: ${{ needs.test-pure-dart.result }}
+          WIDGET_TEST_RESULT: ${{ needs.test-widget.result }}
+        run: |
+          set -euo pipefail
+          FAILED=0
+
+          for pair in \
+            "Architecture Guards:$ARCH_RESULT" \
+            "Static Analysis:$ANALYZE_RESULT" \
+            "Pure-Dart Tests & Coverage:$PURE_TEST_RESULT" \
+            "Widget Tests:$WIDGET_TEST_RESULT"; do
+            NAME="${pair%%:*}"
+            STATUS="${pair##*:}"
+            if [ "$STATUS" != "success" ]; then
+              echo "::error::$NAME finished with status '$STATUS' (expected 'success')."
+              FAILED=1
+            fi
+          done
+
+          exit "$FAILED"
