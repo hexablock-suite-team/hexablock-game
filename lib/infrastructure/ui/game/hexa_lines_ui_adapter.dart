@@ -103,14 +103,20 @@ final class HexaLinesUiAdapter extends IVariantUiAdapter {
   /// Default duration of the cleared-line visual highlight window (~250–300ms).
   static const Duration defaultHighlightDuration = Duration(milliseconds: 280);
 
+  /// Default duration of the smooth snap-back animation when a drag is
+  /// cancelled or dropped on an invalid target (`UC-004`).
+  static const Duration defaultSnapBackDuration = Duration(milliseconds: 180);
+
   final HexaLinesFactory _factory;
   final HexaLinesPresenter _presenter;
   final Duration highlightDuration;
+  final Duration snapBackDuration;
 
   HexaLinesUiAdapter({
     HexaLinesFactory? factory,
     this._presenter = const HexaLinesPresenter(),
     this.highlightDuration = defaultHighlightDuration,
+    this.snapBackDuration = defaultSnapBackDuration,
   }) : _factory = factory ?? HexaLinesFactory();
 
   @override
@@ -178,6 +184,7 @@ final class HexaLinesUiAdapter extends IVariantUiAdapter {
       state: state,
       boardView: boardView,
       highlightDuration: highlightDuration,
+      snapBackDuration: snapBackDuration,
       wideBreakpoint: _wideBreakpoint,
     );
   }
@@ -188,6 +195,7 @@ final class _HexaLinesPlayArea extends StatefulWidget {
   final GameViewState<Object?> state;
   final HexaLinesBoardView boardView;
   final Duration highlightDuration;
+  final Duration snapBackDuration;
   final double wideBreakpoint;
 
   const _HexaLinesPlayArea({
@@ -195,6 +203,7 @@ final class _HexaLinesPlayArea extends StatefulWidget {
     required this.state,
     required this.boardView,
     required this.highlightDuration,
+    required this.snapBackDuration,
     required this.wideBreakpoint,
   });
 
@@ -202,12 +211,17 @@ final class _HexaLinesPlayArea extends StatefulWidget {
   State<_HexaLinesPlayArea> createState() => _HexaLinesPlayAreaState();
 }
 
-final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea> {
+final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea>
+    with TickerProviderStateMixin {
   static const double _boardPadding = 8.0;
   static const double _dragOverlayPadding = 4.0;
 
   final GlobalKey _playAreaKey = GlobalKey();
   final GlobalKey _boardKey = GlobalKey();
+  final List<GlobalKey> _traySlotKeys = <GlobalKey>[];
+
+  late final AnimationController _snapBackController;
+  late final Animation<double> _snapBackAnimation;
 
   HexGeometry? _boardGeometry;
   int? _selectedSlot;
@@ -217,6 +231,11 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea> {
   HexaLinesPlacementPreview? _dragPreview;
   bool _isDragOverBoard = false;
 
+  int? _snapBackSlot;
+  Piece<HexColor>? _snapBackPiece;
+  Offset? _snapBackFromAnchorLocal;
+  Offset? _snapBackToSlotCenterLocal;
+
   Set<Coord> _highlightedCoords = const <Coord>{};
   int? _highlightedMoveCount;
   Timer? _highlightTimer;
@@ -224,21 +243,33 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea> {
   @override
   void initState() {
     super.initState();
+    _ensureSlotKeys(widget.boardView.tray.length);
+    _snapBackController =
+        AnimationController(vsync: this, duration: widget.snapBackDuration)
+          ..addListener(_onSnapBackTick)
+          ..addStatusListener(_onSnapBackStatusChanged);
+    _snapBackAnimation = CurvedAnimation(
+      parent: _snapBackController,
+      curve: Curves.easeOutCubic,
+    );
     _syncResolutionHighlight();
   }
 
   @override
   void didUpdateWidget(covariant _HexaLinesPlayArea oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _ensureSlotKeys(widget.boardView.tray.length);
     if (widget.state.moveCount == 0 && oldWidget.state.moveCount != 0) {
       _cancelHighlight();
       _selectedSlot = null;
       _highlightedMoveCount = null;
       _resetDragFields();
+      _cancelSnapBack();
     }
 
     if (widget.state.isResolving) {
       _resetDragFields();
+      _cancelSnapBack();
     }
 
     final selected = _selectedSlot;
@@ -257,6 +288,14 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea> {
       _resetDragFields();
     }
 
+    final snapping = _snapBackSlot;
+    if (snapping != null &&
+        (snapping < 0 ||
+            snapping >= widget.boardView.tray.length ||
+            widget.boardView.tray[snapping] == null)) {
+      _cancelSnapBack();
+    }
+
     _syncResolutionHighlight();
   }
 
@@ -264,7 +303,85 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea> {
   void dispose() {
     _highlightTimer?.cancel();
     _highlightTimer = null;
+    _snapBackController.removeListener(_onSnapBackTick);
+    _snapBackController.removeStatusListener(_onSnapBackStatusChanged);
+    _snapBackController.dispose();
     super.dispose();
+  }
+
+  void _ensureSlotKeys(int count) {
+    while (_traySlotKeys.length < count) {
+      _traySlotKeys.add(GlobalKey());
+    }
+  }
+
+  void _onSnapBackTick() {
+    if (!mounted) return;
+    setState(() {});
+  }
+
+  void _onSnapBackStatusChanged(AnimationStatus status) {
+    if (status == AnimationStatus.completed) {
+      if (!mounted) return;
+      setState(_clearSnapBackFields);
+    }
+  }
+
+  void _clearSnapBackFields() {
+    _snapBackSlot = null;
+    _snapBackPiece = null;
+    _snapBackFromAnchorLocal = null;
+    _snapBackToSlotCenterLocal = null;
+  }
+
+  void _cancelSnapBack() {
+    if (_snapBackController.isAnimating || _snapBackController.value != 0.0) {
+      _snapBackController.stop();
+      _snapBackController.reset();
+    }
+    _clearSnapBackFields();
+  }
+
+  Offset? _slotCenterInPlayArea(int slotIndex, RenderBox playAreaBox) {
+    if (slotIndex < 0 || slotIndex >= _traySlotKeys.length) {
+      return null;
+    }
+    final slotObject = _traySlotKeys[slotIndex].currentContext
+        ?.findRenderObject();
+    if (slotObject is! RenderBox || !slotObject.hasSize) {
+      return null;
+    }
+    final slotCenterGlobal = slotObject.localToGlobal(
+      slotObject.size.center(Offset.zero),
+    );
+    return playAreaBox.globalToLocal(slotCenterGlobal);
+  }
+
+  void _startSnapBack(int slotIndex, Offset pointerGlobal) {
+    if (slotIndex < 0 || slotIndex >= widget.boardView.tray.length) {
+      return;
+    }
+    final piece = widget.boardView.tray[slotIndex];
+    if (piece == null) {
+      return;
+    }
+    final playAreaObject = _playAreaKey.currentContext?.findRenderObject();
+    if (playAreaObject is! RenderBox || !playAreaObject.hasSize) {
+      return;
+    }
+    final toSlotCenterLocal = _slotCenterInPlayArea(slotIndex, playAreaObject);
+    if (toSlotCenterLocal == null) {
+      return;
+    }
+    final fromAnchorLocal = playAreaObject.globalToLocal(
+      pointerGlobal + HexaLinesUiAdapter.dragTouchOffset,
+    );
+
+    _snapBackSlot = slotIndex;
+    _snapBackPiece = piece;
+    _snapBackFromAnchorLocal = fromAnchorLocal;
+    _snapBackToSlotCenterLocal = toSlotCenterLocal;
+    _snapBackController.forward(from: 0.0);
   }
 
   void _resetDragFields() {
@@ -334,6 +451,7 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea> {
       return;
     }
     setState(() {
+      _cancelSnapBack();
       _selectedSlot = null;
       _updateDragState(index, details.globalPosition);
     });
@@ -360,7 +478,22 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea> {
     }
     final targetOrigin = _dragTargetOrigin;
     final wasOverBoard = _isDragOverBoard;
-    setState(_resetDragFields);
+    final wasValid = _dragPreview?.isValid ?? false;
+    final releasePointerGlobal = _dragPointerGlobal;
+    final shouldPlace =
+        !widget.state.isResolving &&
+        wasOverBoard &&
+        targetOrigin != null &&
+        wasValid;
+
+    setState(() {
+      _resetDragFields();
+      if (shouldPlace) {
+        _cancelSnapBack();
+      } else if (releasePointerGlobal != null) {
+        _startSnapBack(index, releasePointerGlobal);
+      }
+    });
 
     if (!widget.state.isResolving && wasOverBoard && targetOrigin != null) {
       unawaited(_submitSlotPlacement(index, targetOrigin));
@@ -371,7 +504,13 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea> {
     if (_draggingSlot != index) {
       return;
     }
-    setState(_resetDragFields);
+    final releasePointerGlobal = _dragPointerGlobal;
+    setState(() {
+      _resetDragFields();
+      if (releasePointerGlobal != null) {
+        _startSnapBack(index, releasePointerGlobal);
+      }
+    });
   }
 
   void _updateDragState(int slotIndex, Offset pointerGlobal) {
@@ -436,46 +575,85 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea> {
   }
 
   Widget? _buildDraggedPieceOverlay(HexaPalette palette) {
-    final slotIndex = _draggingSlot;
-    final pointerGlobal = _dragPointerGlobal;
-    if (slotIndex == null || pointerGlobal == null) {
-      return null;
-    }
-    if (slotIndex < 0 || slotIndex >= widget.boardView.tray.length) {
-      return null;
-    }
-    final piece = widget.boardView.tray[slotIndex];
-    if (piece == null) {
-      return null;
-    }
-
     final playAreaObject = _playAreaKey.currentContext?.findRenderObject();
     if (playAreaObject is! RenderBox || !playAreaObject.hasSize) {
       return null;
     }
 
-    final anchorGlobal = pointerGlobal + HexaLinesUiAdapter.dragTouchOffset;
-    final anchorLocal = playAreaObject.globalToLocal(anchorGlobal);
-    final effectiveHexSize = (_boardGeometry?.hexSize ?? 22.0).clamp(
+    Piece<HexColor>? piece;
+    Offset? topLeft;
+    double effectiveHexSize = (_boardGeometry?.hexSize ?? 22.0).clamp(
       14.0,
       42.0,
     );
-    final overlaySize = HexGeometry.coordsBoundingSize(
-      piece.cells.keys,
-      hexSize: effectiveHexSize,
-      padding: _dragOverlayPadding,
-    );
-    final previewGeometry = HexGeometry.fitCoords(
-      coords: piece.cells.keys,
-      viewportSize: overlaySize,
-      padding: _dragOverlayPadding,
-      maxHexSize: effectiveHexSize,
-    );
-    final anchorInOverlay = previewGeometry.axialToPixel(const Coord(0, 0));
+    Size? overlaySize;
+
+    final slotIndex = _draggingSlot;
+    final pointerGlobal = _dragPointerGlobal;
+    if (slotIndex != null &&
+        pointerGlobal != null &&
+        slotIndex >= 0 &&
+        slotIndex < widget.boardView.tray.length) {
+      piece = widget.boardView.tray[slotIndex];
+      if (piece != null) {
+        overlaySize = HexGeometry.coordsBoundingSize(
+          piece.cells.keys,
+          hexSize: effectiveHexSize,
+          padding: _dragOverlayPadding,
+        );
+        final previewGeometry = HexGeometry.fitCoords(
+          coords: piece.cells.keys,
+          viewportSize: overlaySize,
+          padding: _dragOverlayPadding,
+          maxHexSize: effectiveHexSize,
+        );
+        final anchorInOverlay = previewGeometry.axialToPixel(const Coord(0, 0));
+        final anchorGlobal = pointerGlobal + HexaLinesUiAdapter.dragTouchOffset;
+        final anchorLocal = playAreaObject.globalToLocal(anchorGlobal);
+        topLeft = Offset(
+          anchorLocal.dx - anchorInOverlay.dx,
+          anchorLocal.dy - anchorInOverlay.dy,
+        );
+      }
+    } else if (_snapBackSlot != null &&
+        _snapBackPiece != null &&
+        _snapBackFromAnchorLocal != null &&
+        _snapBackToSlotCenterLocal != null) {
+      piece = _snapBackPiece;
+      overlaySize = HexGeometry.coordsBoundingSize(
+        piece!.cells.keys,
+        hexSize: effectiveHexSize,
+        padding: _dragOverlayPadding,
+      );
+      final previewGeometry = HexGeometry.fitCoords(
+        coords: piece.cells.keys,
+        viewportSize: overlaySize,
+        padding: _dragOverlayPadding,
+        maxHexSize: effectiveHexSize,
+      );
+      final anchorInOverlay = previewGeometry.axialToPixel(const Coord(0, 0));
+      final startTopLeft = Offset(
+        _snapBackFromAnchorLocal!.dx - anchorInOverlay.dx,
+        _snapBackFromAnchorLocal!.dy - anchorInOverlay.dy,
+      );
+      final targetTopLeft = Offset(
+        _snapBackToSlotCenterLocal!.dx - overlaySize.width / 2.0,
+        _snapBackToSlotCenterLocal!.dy - overlaySize.height / 2.0,
+      );
+      topLeft = Offset.lerp(
+        startTopLeft,
+        targetTopLeft,
+        _snapBackAnimation.value,
+      );
+    }
+
+    if (piece == null || overlaySize == null || topLeft == null) {
+      return null;
+    }
 
     return Positioned(
-      left: anchorLocal.dx - anchorInOverlay.dx,
-      top: anchorLocal.dy - anchorInOverlay.dy,
+      left: topLeft.dx,
+      top: topLeft.dy,
       child: IgnorePointer(
         child: Opacity(
           opacity: 0.9,
@@ -558,8 +736,9 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea> {
             final trayPanel = _HexaLinesTray(
               label: l10n.trayLabel,
               tray: boardView.tray,
+              slotKeys: _traySlotKeys,
               selectedSlot: _selectedSlot,
-              draggingSlot: _draggingSlot,
+              draggingSlot: _draggingSlot ?? _snapBackSlot,
               isInputLocked: widget.state.isResolving,
               onSlotTap: _onTraySlotTap,
               onSlotPanStart: _onTrayPanStart,
@@ -606,6 +785,7 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea> {
 final class _HexaLinesTray extends StatelessWidget {
   final String label;
   final List<Piece<HexColor>?> tray;
+  final List<GlobalKey> slotKeys;
   final int? selectedSlot;
   final int? draggingSlot;
   final bool isInputLocked;
@@ -620,6 +800,7 @@ final class _HexaLinesTray extends StatelessWidget {
   const _HexaLinesTray({
     required this.label,
     required this.tray,
+    required this.slotKeys,
     required this.selectedSlot,
     required this.draggingSlot,
     required this.isInputLocked,
@@ -649,50 +830,53 @@ final class _HexaLinesTray extends StatelessWidget {
           ? colors.primaryContainer.withValues(alpha: 0.45)
           : colors.surfaceContainerLow;
 
-      final slotCard = Semantics(
-        selected: isSelected,
-        button: piece != null,
-        child: GestureDetector(
-          key: Key('tray_slot_$index'),
-          behavior: HitTestBehavior.opaque,
-          onPanStart: isInteractive
-              ? (details) => onSlotPanStart(index, details)
-              : null,
-          onPanUpdate: isInteractive
-              ? (details) => onSlotPanUpdate(index, details)
-              : null,
-          onPanEnd: isInteractive
-              ? (details) => onSlotPanEnd(index, details)
-              : null,
-          onPanCancel: isInteractive ? () => onSlotPanCancel(index) : null,
-          child: Material(
-            color: fillColor,
-            elevation: isSelected ? 4 : 0,
-            shadowColor: colors.shadow,
-            borderRadius: BorderRadius.circular(14),
-            child: InkWell(
+      final slotCard = KeyedSubtree(
+        key: index < slotKeys.length ? slotKeys[index] : null,
+        child: Semantics(
+          selected: isSelected,
+          button: piece != null,
+          child: GestureDetector(
+            key: Key('tray_slot_$index'),
+            behavior: HitTestBehavior.opaque,
+            onPanStart: isInteractive
+                ? (details) => onSlotPanStart(index, details)
+                : null,
+            onPanUpdate: isInteractive
+                ? (details) => onSlotPanUpdate(index, details)
+                : null,
+            onPanEnd: isInteractive
+                ? (details) => onSlotPanEnd(index, details)
+                : null,
+            onPanCancel: isInteractive ? () => onSlotPanCancel(index) : null,
+            child: Material(
+              color: fillColor,
+              elevation: isSelected ? 4 : 0,
+              shadowColor: colors.shadow,
               borderRadius: BorderRadius.circular(14),
-              onTap: isInteractive ? () => onSlotTap(index) : null,
-              child: Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: borderColor,
-                    width: (isSelected || isDragging) ? 2.5 : 1.0,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: isInteractive ? () => onSlotTap(index) : null,
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: borderColor,
+                      width: (isSelected || isDragging) ? 2.5 : 1.0,
+                    ),
                   ),
-                ),
-                padding: const EdgeInsets.all(8),
-                child: piece == null
-                    ? const SizedBox.expand()
-                    : Opacity(
-                        opacity: isDragging ? 0.25 : 1.0,
-                        child: HexPiecePreview(
-                          cells: <Coord, Color>{
-                            for (final entry in piece.cells.entries)
-                              entry.key: palette.colorFor(entry.value),
-                          },
+                  padding: const EdgeInsets.all(8),
+                  child: piece == null
+                      ? const SizedBox.expand()
+                      : Opacity(
+                          opacity: isDragging ? 0.25 : 1.0,
+                          child: HexPiecePreview(
+                            cells: <Coord, Color>{
+                              for (final entry in piece.cells.entries)
+                                entry.key: palette.colorFor(entry.value),
+                            },
+                          ),
                         ),
-                      ),
+                ),
               ),
             ),
           ),

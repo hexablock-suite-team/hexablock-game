@@ -103,9 +103,10 @@ void main() {
         expect(board.previewCellColors.keys, <Coord>[targetCoord]);
         expect(board.previewCellColors[targetCoord]!.a, lessThan(1.0));
 
-        // Clean up active pointer gesture
+        // Clean up active pointer gesture and settle snap-back animation
         await gesture.cancel();
-        await tester.pump();
+        await tester.pumpAndSettle();
+        expect(robot.draggedPieceOverlay, findsNothing);
       },
     );
 
@@ -167,7 +168,8 @@ void main() {
         );
 
         await gesture.cancel();
-        await tester.pump();
+        await tester.pumpAndSettle();
+        expect(robot.draggedPieceOverlay, findsNothing);
       },
     );
 
@@ -246,9 +248,22 @@ void main() {
         await robot.dragPieceToBoardCell(0, const Coord(0, 0));
 
         // When — Drag slot 1 onto occupied cell (0, 0) and release
+        final slotCenter = tester.getCenter(robot.traySlot(1));
         await robot.dragPieceToBoardCell(1, const Coord(0, 0));
 
-        // Then — Piece snaps back to tray slot 1, rejection banner shown, state unchanged (UC-004 A1)
+        // Then — Piece animates smoothly back toward tray slot 1 before settling
+        expect(robot.draggedPieceOverlay, findsOneWidget);
+        final startDist =
+            (tester.getCenter(robot.draggedPieceOverlay) - slotCenter).distance;
+        await tester.pump(const Duration(milliseconds: 90));
+        expect(robot.draggedPieceOverlay, findsOneWidget);
+        final midDist =
+            (tester.getCenter(robot.draggedPieceOverlay) - slotCenter).distance;
+        expect(midDist, lessThan(startDist));
+
+        await tester.pumpAndSettle();
+
+        // And — Overlay clears, rejection banner shown, state unchanged (UC-004 A1)
         expect(robot.draggedPieceOverlay, findsNothing);
         expect(robot.readHexBoard().previewCellColors, isEmpty);
         expect(robot.readHexBoard().previewIsValid, isNull);
@@ -280,6 +295,7 @@ void main() {
 
         // When — Drag slot 0 onto right edge (2, 0) where second cell overflows (3, 0)
         await robot.dragPieceToBoardCell(0, const Coord(2, 0));
+        await tester.pumpAndSettle();
 
         // Then — Spanish rejection banner shown, board remains empty, piece stays in slot 0
         expect(robot.draggedPieceOverlay, findsNothing);
@@ -306,6 +322,7 @@ void main() {
           locale: const Locale('en'),
         );
         await robot.openVariantFromHome('hexa_lines');
+        final slotCenter = tester.getCenter(robot.traySlot(0));
 
         // When — Drag slot 0 over the board, then move far outside the board and release
         final gesture = await robot.startDragToBoardCell(0, const Coord(0, 0));
@@ -319,7 +336,18 @@ void main() {
         await gesture.up();
         await tester.pump();
 
-        // Then — Snapped back cleanly with zero state mutation and no rejection banner
+        // Then — Smooth snap-back animates back toward slot 0 and settles cleanly
+        expect(robot.draggedPieceOverlay, findsOneWidget);
+        final startDist =
+            (tester.getCenter(robot.draggedPieceOverlay) - slotCenter).distance;
+        await tester.pump(const Duration(milliseconds: 90));
+        expect(robot.draggedPieceOverlay, findsOneWidget);
+        final midDist =
+            (tester.getCenter(robot.draggedPieceOverlay) - slotCenter).distance;
+        expect(midDist, lessThan(startDist));
+
+        await tester.pumpAndSettle();
+
         expect(robot.draggedPieceOverlay, findsNothing);
         expect(robot.rejectionBanner, findsNothing);
         expect(robot.trayPiecePreview(0), findsOneWidget);
@@ -328,6 +356,44 @@ void main() {
           find.descendant(of: robot.scoreValue, matching: find.text('0')),
           findsOneWidget,
         );
+      },
+    );
+
+    testWidgets(
+      'should_cancel_snap_back_animation_and_start_new_drag_cleanly_when_dragged_mid_flight',
+      (tester) async {
+        // Given
+        final robot = GameRobot(tester);
+        await robot.pumpApp(
+          progressRepository: FakeProgressRepository(),
+          uiRegistry: _catalogUiRegistry(<Piece<HexColor>>[_singleCellPiece]),
+          locale: const Locale('en'),
+        );
+        await robot.openVariantFromHome('hexa_lines');
+
+        // Start a drag of slot 0 outside the board and release so snap-back begins
+        final firstGesture = await robot.startDragToBoardCell(
+          0,
+          const Coord(0, 0),
+        );
+        await firstGesture.moveTo(const Offset(4.0, 4.0));
+        await tester.pump();
+        await firstGesture.up();
+        await tester.pump(const Duration(milliseconds: 60));
+        expect(robot.draggedPieceOverlay, findsOneWidget);
+
+        // When — Immediately drag slot 1 onto valid board cell (0, 0) while slot 0 is mid-snap-back
+        await robot.dragPieceToBoardCell(1, const Coord(0, 0));
+
+        // Then — Previous snap-back cancelled cleanly and slot 1 placed with no lingering overlay
+        expect(robot.draggedPieceOverlay, findsNothing);
+        expect(
+          robot.readHexBoard().cellColors.containsKey(const Coord(0, 0)),
+          isTrue,
+        );
+        expect(robot.trayPiecePreview(0), findsOneWidget);
+        expect(robot.trayPiecePreview(1), findsNothing);
+        expect(tester.takeException(), isNull);
       },
     );
 
