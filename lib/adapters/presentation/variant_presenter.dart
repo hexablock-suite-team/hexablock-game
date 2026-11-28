@@ -5,8 +5,12 @@ import 'package:hexa/domain/domain.dart';
 abstract class IVariantPresenter<TState, TBoardView> {
   const IVariantPresenter();
 
-  /// Projects a domain [state] into an immutable presentation snapshot.
-  TBoardView present(TState state);
+  /// Projects a domain [state] and optional [lastEvents] from the latest turn
+  /// into an immutable presentation snapshot.
+  TBoardView present(
+    TState state, {
+    List<IDomainEvent> lastEvents = const <IDomainEvent>[],
+  });
 
   /// Returns `true` when [events] from an accepted turn require a transient UI
   /// resolution feedback window during which `isResolving` remains locked until

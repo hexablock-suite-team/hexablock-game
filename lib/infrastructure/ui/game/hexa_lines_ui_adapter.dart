@@ -20,7 +20,6 @@ import 'variant_ui_adapter.dart';
 final class HexaLinesSessionController implements IGameSessionController {
   final GameViewModel<HexColor, PlacePiece, LinesState, HexaLinesBoardView>
   viewModel;
-  final HexaLinesPresenter presenter;
   final Map<
     GameSessionStateListener,
     GameStateListener<HexaLinesBoardView>
@@ -28,10 +27,7 @@ final class HexaLinesSessionController implements IGameSessionController {
   _listenerMap =
       <GameSessionStateListener, GameStateListener<HexaLinesBoardView>>{};
 
-  HexaLinesSessionController({
-    required this.viewModel,
-    this.presenter = const HexaLinesPresenter(),
-  });
+  HexaLinesSessionController({required this.viewModel});
 
   @override
   GameViewState<Object?> get state => viewModel.state;
@@ -69,13 +65,13 @@ final class HexaLinesSessionController implements IGameSessionController {
   }
 
   /// Computes a live placement preview for [slotIndex] anchored at [origin]
-  /// through pure-Dart [HexaLinesPresenter] validation (`ADR-0003`).
+  /// from the immutable [HexaLinesBoardView] snapshot (`ADR-0003`).
   HexaLinesPlacementPreview previewPlacement(int slotIndex, Coord origin) {
-    final engine = viewModel.engine;
-    if (engine == null) {
+    final boardView = viewModel.state.boardView;
+    if (boardView == null) {
       return const HexaLinesPlacementPreview.empty();
     }
-    return presenter.previewPlacement(engine.session.state, slotIndex, origin);
+    return boardView.previewPlacement(slotIndex, origin);
   }
 
   @override
@@ -142,10 +138,7 @@ final class HexaLinesUiAdapter implements IVariantUiAdapter {
           submitMoveUseCase: submitMoveUseCase,
           presenter: _presenter,
         );
-    return HexaLinesSessionController(
-      viewModel: viewModel,
-      presenter: _presenter,
-    );
+    return HexaLinesSessionController(viewModel: viewModel);
   }
 
   @override
@@ -275,7 +268,7 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea> {
     if (_highlightedMoveCount == widget.state.moveCount) {
       return;
     }
-    final cleared = _extractClearedCoords(widget.state.lastEvents);
+    final cleared = widget.boardView.lastClearedCoords;
     if (cleared.isEmpty) {
       return;
     }
@@ -293,16 +286,6 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea> {
       _highlightedCoords = const <Coord>{};
     });
     widget.controller.completeResolution();
-  }
-
-  Set<Coord> _extractClearedCoords(List<IDomainEvent> events) {
-    final coords = <Coord>{};
-    for (final event in events) {
-      if (event is LineCleared) {
-        coords.addAll(event.line.coords);
-      }
-    }
-    return coords;
   }
 
   void _onTraySlotTap(int index) {

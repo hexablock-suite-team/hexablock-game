@@ -72,7 +72,10 @@ final class _FakeBoardPresenter
   const _FakeBoardPresenter();
 
   @override
-  Map<Coord, FakeCell> present(FakeState state) => state.board.cells;
+  Map<Coord, FakeCell> present(
+    FakeState state, {
+    List<IDomainEvent> lastEvents = const <IDomainEvent>[],
+  }) => state.board.cells;
 }
 
 final class _DelayedSubmitMoveUseCase<
@@ -147,8 +150,8 @@ void main() {
         expect(boardView.tray.length, 3);
         expect(boardView.tray.every((piece) => piece != null), isTrue);
         expect(boardView.streak, 0);
-        expect(viewModel.runningGame, isNotNull);
-        expect(viewModel.engine, isNotNull);
+        expect(boardView.lastClearedCoords, isEmpty);
+        expect(viewModel.state, state);
         expect(observed, isNotEmpty);
         expect(progressRepo.saveCount, 0);
       },
@@ -339,6 +342,13 @@ void main() {
           <LineAxis>{LineAxis.q, LineAxis.r, LineAxis.s},
         );
         expect(clearedState.boardView!.occupiedCells, isEmpty);
+        expect(
+          clearedState.boardView!.lastClearedCoords,
+          <Coord>{
+            const Coord(0, 0),
+            ...setupCoords,
+          },
+        );
         expect(clearedState.boardView!.streak, 1);
         expect(clearedState.score, 103);
         expect(clearedState.moveCount, 13);
@@ -672,9 +682,15 @@ void main() {
           lostState.persistenceWarningCode,
           GameWarningCodes.progressSaveFailed,
         );
-        expect(viewModel.engine!.session.status, GameStatus.lost);
-        expect(viewModel.engine!.session.score, const Score(4));
+        expect(viewModel.state, lostState);
         expect(lostState.boardView!.occupiedCells.length, 4);
+
+        // Verify engine itself stayed in terminal GameOver phase
+        final postDefeat = await viewModel.submitMove(
+          const PlacePiece(slotIndex: 1, origin: Coord(0, 0)),
+        );
+        expect(postDefeat.status, GameStatus.lost);
+        expect(postDefeat.lastRejection, Rejection.engineGameOver);
       },
     );
 
@@ -719,7 +735,6 @@ void main() {
         expect(restarted.boardView!.occupiedCells, isEmpty);
         expect(restarted.boardView!.tray.length, 3);
         expect(restarted.boardView!.tray.every((piece) => piece != null), isTrue);
-        expect(viewModel.runningGame!.seed, 92);
         expect(seedGenerator.callCount, 2);
       },
     );
@@ -781,20 +796,25 @@ void main() {
         expect(await savedSessionRepo.hasSavedSession('hexa_lines'), isTrue);
 
         // When — A fresh GameViewModel resumes the saved session
+        final resumeSeedGenerator = FakeSeedGenerator(const [999]);
         final resumedVm = _createHexaLinesViewModel(
           progressRepo: progressRepo,
-          seedGenerator: FakeSeedGenerator(const [999]),
+          seedGenerator: resumeSeedGenerator,
           savedSessionRepo: savedSessionRepo,
           factory: factory,
         );
         final resumedState = await resumedVm.start(resume: true);
 
-        // Then — Exact board, tray, streak, score, and moveCount restored
+        // Then — Exact board, tray, streak, score, and moveCount restored without consuming a new seed
         expect(resumedState.score, savedState.score);
         expect(resumedState.moveCount, savedState.moveCount);
         expect(resumedState.status, GameStatus.playing);
         expect(resumedState.boardView, savedState.boardView);
-        expect(resumedVm.runningGame!.seed, 505);
+        expect(resumeSeedGenerator.callCount, 0);
+        expect(
+          (await savedSessionRepo.load<LinesState>('hexa_lines'))!.seed,
+          505,
+        );
       },
     );
 
@@ -828,23 +848,27 @@ void main() {
         expect(fresh.score, 0);
         expect(fresh.moveCount, 0);
         expect(fresh.boardView!.occupiedCells, isEmpty);
-        expect(viewModel.runningGame!.seed, 602);
+        expect(seedGenerator.callCount, 2);
 
-        // Given — Play one move again to save another checkpoint
+        // Given — Play one move again to save another checkpoint with seed 602
         await viewModel.submitMove(
           const PlacePiece(slotIndex: 0, origin: Coord(0, 0)),
         );
         expect(await savedSessionRepo.hasSavedSession('hexa_lines'), isTrue);
+        expect(
+          (await savedSessionRepo.load<LinesState>('hexa_lines'))!.seed,
+          602,
+        );
 
         // When — playAgain() called
         final playedAgain = await viewModel.playAgain();
 
-        // Then — Saved session discarded and fresh game started
+        // Then — Saved session discarded and fresh game started with seed 603
         expect(await savedSessionRepo.hasSavedSession('hexa_lines'), isFalse);
         expect(playedAgain.score, 0);
         expect(playedAgain.moveCount, 0);
         expect(playedAgain.boardView!.occupiedCells, isEmpty);
-        expect(viewModel.runningGame!.seed, 603);
+        expect(seedGenerator.callCount, 3);
       },
     );
 
@@ -871,7 +895,19 @@ void main() {
             gameId: 'hexa_lines',
             seed: 701,
             snapshot: GameSnapshot<LinesState>(
-              session: viewModel.engine!.session,
+              session: GameSession<LinesState>(
+                state: LinesState(
+                  board: HexBoard<HexColor>.hexagon(radius: 1),
+                  tray: <Piece<HexColor>?>[
+                    _radiusOneDefeatPiece,
+                    _radiusOneDefeatPiece,
+                    _radiusOneDefeatPiece,
+                  ],
+                ),
+                score: Score.zero,
+                status: GameStatus.playing,
+                moveCount: 0,
+              ),
             ),
           ),
         );
@@ -923,8 +959,7 @@ void main() {
           GameWarningCodes.sessionSaveFailed,
         );
         expect(afterMove.boardView!.occupiedCells[const Coord(0, 0)], HexColor.cyan);
-        expect(viewModel.engine!.session.moveCount, 1);
-        expect(viewModel.engine!.session.score, const Score(1));
+        expect(viewModel.state, afterMove);
 
         // When — Storage recovers on the next move
         savedSessionRepo.writeError = null;
@@ -932,10 +967,18 @@ void main() {
           const PlacePiece(slotIndex: 1, origin: Coord(1, 0)),
         );
 
-        // Then — Warning clears once checkpoint succeeds
+        // Then — Warning clears once checkpoint succeeds and engine stayed synced
         expect(recovered.moveCount, 2);
+        expect(recovered.score, 2);
         expect(recovered.persistenceWarningCode, isNull);
         expect(await savedSessionRepo.hasSavedSession('hexa_lines'), isTrue);
+        expect(
+          (await savedSessionRepo.load<LinesState>('hexa_lines'))!
+              .snapshot
+              .session
+              .moveCount,
+          2,
+        );
       },
     );
   });

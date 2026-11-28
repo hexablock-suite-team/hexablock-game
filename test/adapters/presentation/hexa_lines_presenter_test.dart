@@ -159,5 +159,53 @@ void main() {
         );
       },
     );
+
+    test(
+      'should_populate_last_cleared_coords_from_line_cleared_events_when_presenting_state',
+      () {
+        // Given
+        final board = BoardBuilder.hex<HexColor>(radius: 2).buildHex();
+        final state = LinesState(
+          board: board,
+          tray: const <Piece<HexColor>?>[null, null, null],
+          streak: 1,
+        );
+        final qLine = Line(
+          axis: LineAxis.q,
+          index: 0,
+          coords: const <Coord>[Coord(0, -1), Coord(0, 0), Coord(0, 1)],
+        );
+        final rLine = Line(
+          axis: LineAxis.r,
+          index: 0,
+          coords: const <Coord>[Coord(-1, 0), Coord(0, 0), Coord(1, 0)],
+        );
+
+        // When
+        final withCleared = presenter.present(
+          state,
+          lastEvents: <IDomainEvent>[
+            const PiecePlaced(slotIndex: 0, origin: Coord(0, 0), cellCount: 1),
+            LineCleared(qLine),
+            LineCleared(rLine),
+          ],
+        );
+        final withoutCleared = presenter.present(state);
+
+        // Then
+        expect(
+          withCleared.lastClearedCoords,
+          <Coord>{
+            const Coord(0, -1),
+            const Coord(0, 0),
+            const Coord(0, 1),
+            const Coord(-1, 0),
+            const Coord(1, 0),
+          },
+        );
+        expect(withoutCleared.lastClearedCoords, isEmpty);
+        expect(withCleared == withoutCleared, isFalse);
+      },
+    );
   });
 }

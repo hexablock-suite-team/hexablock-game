@@ -51,7 +51,7 @@ final class HexaLinesPlacementPreview {
 }
 
 /// Immutable presentation snapshot of the Hexa Lines board, fixed-slot [tray],
-/// and active [streak] (`ADR-0008`).
+/// active [streak], and [lastClearedCoords] from the latest turn (`ADR-0008`).
 ///
 /// Delegates placement preview checks to the domain [Board.canPlace] contract
 /// so Flutter widgets never duplicate game rules.
@@ -61,28 +61,39 @@ final class HexaLinesBoardView {
   final Map<Coord, HexColor> occupiedCells;
   final List<Piece<HexColor>?> tray;
   final int streak;
+  final Set<Coord> lastClearedCoords;
   final Board<HexColor> _board;
 
-  HexaLinesBoardView({
+  HexaLinesBoardView._({
     required this.boardRadius,
+    required this.occupiedCells,
+    required this.tray,
+    required this.streak,
+    required this.lastClearedCoords,
+    required Board<HexColor> board,
+  }) : _board = board,
+       boardCoords = List<Coord>.unmodifiable(board.shape.cells());
+
+  factory HexaLinesBoardView({
+    required int boardRadius,
     required Map<Coord, HexColor> occupiedCells,
     required Iterable<Piece<HexColor>?> tray,
-    required this.streak,
+    required int streak,
+    Iterable<Coord> lastClearedCoords = const <Coord>{},
     Board<HexColor>? board,
-  }) : occupiedCells = Map<Coord, HexColor>.unmodifiable(occupiedCells),
-       tray = List<Piece<HexColor>?>.unmodifiable(tray),
-       _board =
-           board ??
-           HexBoard<HexColor>.hexagon(radius: boardRadius, cells: occupiedCells),
-       boardCoords = List<Coord>.unmodifiable(
-         (board ??
-                 HexBoard<HexColor>.hexagon(
-                   radius: boardRadius,
-                   cells: occupiedCells,
-                 ))
-             .shape
-             .cells(),
-       );
+  }) {
+    final effectiveBoard =
+        board ??
+        HexBoard<HexColor>.hexagon(radius: boardRadius, cells: occupiedCells);
+    return HexaLinesBoardView._(
+      boardRadius: boardRadius,
+      occupiedCells: Map<Coord, HexColor>.unmodifiable(occupiedCells),
+      tray: List<Piece<HexColor>?>.unmodifiable(tray),
+      streak: streak,
+      lastClearedCoords: Set<Coord>.unmodifiable(lastClearedCoords),
+      board: effectiveBoard,
+    );
+  }
 
   /// Returns `true` if the [Piece] in [slotIndex] can legally be placed at
   /// [origin] on the current board according to domain [Board.canPlace] rules.
@@ -135,6 +146,12 @@ final class HexaLinesBoardView {
         return false;
       }
     }
+    if (other.lastClearedCoords.length != lastClearedCoords.length) {
+      return false;
+    }
+    if (!lastClearedCoords.every(other.lastClearedCoords.contains)) {
+      return false;
+    }
     return true;
   }
 
@@ -146,12 +163,14 @@ final class HexaLinesBoardView {
       occupiedCells.entries.map((e) => Object.hash(e.key, e.value)),
     ),
     Object.hashAll(tray),
+    Object.hashAllUnordered(lastClearedCoords),
   );
 
   @override
   String toString() =>
       'HexaLinesBoardView(boardRadius: $boardRadius, '
-      'occupied: ${occupiedCells.length}, tray: ${tray.length}, streak: $streak)';
+      'occupied: ${occupiedCells.length}, tray: ${tray.length}, '
+      'streak: $streak, lastCleared: ${lastClearedCoords.length})';
 }
 
 /// Pure-Dart [IVariantPresenter] projecting [LinesState] into an immutable
@@ -161,16 +180,24 @@ final class HexaLinesPresenter
   const HexaLinesPresenter();
 
   @override
-  HexaLinesBoardView present(LinesState state) {
+  HexaLinesBoardView present(
+    LinesState state, {
+    List<IDomainEvent> lastEvents = const <IDomainEvent>[],
+  }) {
     final shape = state.board.shape;
     final radius = shape is HexagonShape
         ? shape.radius
         : HexaLinesFactory.defaultBoardRadius;
+    final clearedCoords = <Coord>{
+      for (final event in lastEvents)
+        if (event is LineCleared) ...event.line.coords,
+    };
     return HexaLinesBoardView(
       boardRadius: radius,
       occupiedCells: state.board.cells,
       tray: state.tray,
       streak: state.streak,
+      lastClearedCoords: clearedCoords,
       board: state.board,
     );
   }
@@ -179,15 +206,15 @@ final class HexaLinesPresenter
   bool hasResolutionFeedback(List<IDomainEvent> events) =>
       events.any((event) => event is LineCleared);
 
-  /// Pure-Dart placement preview validation delegating directly to domain
-  /// [Board.canPlace] so Flutter widgets never duplicate game rules.
+  /// Pure-Dart placement preview validation delegating directly to
+  /// [HexaLinesBoardView.canPlace] so rules live in one place.
   bool canPlace(LinesState state, int slotIndex, Coord origin) =>
-      previewPlacement(state, slotIndex, origin).isValid;
+      present(state).canPlace(slotIndex, origin);
 
   /// Returns the translated [Coord]s for the piece in [slotIndex] anchored at
   /// [origin], or an empty list when the slot is empty or out of bounds.
   List<Coord> previewCoords(LinesState state, int slotIndex, Coord origin) =>
-      previewPlacement(state, slotIndex, origin).coords;
+      present(state).previewCoords(slotIndex, origin);
 
   /// Computes the pure-Dart [HexaLinesPlacementPreview] for placing the piece
   /// in [slotIndex] anchored at [origin] on [state.board].
@@ -195,19 +222,5 @@ final class HexaLinesPresenter
     LinesState state,
     int slotIndex,
     Coord origin,
-  ) {
-    if (slotIndex < 0 || slotIndex >= state.tray.length) {
-      return const HexaLinesPlacementPreview.empty();
-    }
-    final piece = state.tray[slotIndex];
-    if (piece == null) {
-      return const HexaLinesPlacementPreview.empty();
-    }
-    return HexaLinesPlacementPreview(
-      cells: <Coord, HexColor>{
-        for (final (coord, color) in piece.translate(origin)) coord: color,
-      },
-      isValid: state.board.canPlace(piece, origin),
-    );
-  }
+  ) => present(state).previewPlacement(slotIndex, origin);
 }

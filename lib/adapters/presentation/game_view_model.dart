@@ -46,12 +46,6 @@ final class GameViewModel<
 
   GameViewState<TBoardView> get state => _state;
 
-  /// Active assembled game handle, populated after [start] completes.
-  RunningGame<TCell, TMove, TState>? get runningGame => _runningGame;
-
-  /// Convenience accessor to the active engine for move submission.
-  IGameEngine<TCell, TMove, TState>? get engine => _runningGame?.engine;
-
   void addListener(GameStateListener<TBoardView> listener) {
     _listeners.add(listener);
   }
@@ -96,7 +90,10 @@ final class GameViewModel<
 
     _runningGame = output.runningGame;
     final session = output.runningGame.session;
-    final boardView = _presenter.present(session.state);
+    final boardView = _presenter.present(
+      session.state,
+      lastEvents: const <IDomainEvent>[],
+    );
 
     final nextState = GameViewState<TBoardView>(
       gameId: output.runningGame.gameId,
@@ -176,7 +173,10 @@ final class GameViewModel<
       final result = output.turnResult;
       if (result.accepted) {
         final session = result.session;
-        final boardView = _presenter.present(session.state);
+        final boardView = _presenter.present(
+          session.state,
+          lastEvents: result.events,
+        );
         final needsResolution = _presenter.hasResolutionFeedback(result.events);
         final updatedBestScore =
             output.updatedBestScore ?? previousState.bestScore;
@@ -208,9 +208,14 @@ final class GameViewModel<
           ),
         );
       } else {
+        final boardView = _presenter.present(
+          result.session.state,
+          lastEvents: const <IDomainEvent>[],
+        );
         _setState(
           previousState.copyWith(
             isResolving: false,
+            boardView: boardView,
             lastRejection: result.rejection,
             lastEvents: const <IDomainEvent>[],
             errorCode: null,
