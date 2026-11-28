@@ -10,6 +10,7 @@ import '../../_support/builders/board_builder.dart';
 import '../../_support/fakes/fake_cell.dart';
 import '../../_support/fakes/fake_move.dart';
 import '../../_support/fakes/fake_progress_repository.dart';
+import '../../_support/fakes/fake_saved_session_repository.dart';
 import '../../_support/fakes/fake_seed_generator.dart';
 import '../../_support/fakes/fake_state.dart';
 import '../../_support/fakes/stub_rules.dart';
@@ -33,6 +34,7 @@ GameViewModel<HexColor, PlacePiece, LinesState, HexaLinesBoardView>
 _createHexaLinesViewModel({
   required FakeProgressRepository progressRepo,
   required FakeSeedGenerator seedGenerator,
+  FakeSavedSessionRepository? savedSessionRepo,
   HexaLinesFactory? factory,
   IUseCase<
     SubmitMoveInput<HexColor, PlacePiece, LinesState>,
@@ -41,12 +43,17 @@ _createHexaLinesViewModel({
   submitMoveUseCase,
 }) {
   final effectiveFactory = factory ?? HexaLinesFactory();
+  final persistUseCase = savedSessionRepo == null
+      ? null
+      : PersistSessionUseCase(savedSessionRepository: savedSessionRepo);
   return GameViewModel<HexColor, PlacePiece, LinesState, HexaLinesBoardView>(
     gameId: effectiveFactory.gameId,
     factory: effectiveFactory,
     startGameUseCase: StartGameUseCase<HexColor, PlacePiece, LinesState>(
       progressRepository: progressRepo,
       seedGenerator: seedGenerator,
+      savedSessionRepository: savedSessionRepo,
+      persistSessionUseCase: persistUseCase,
     ),
     submitMoveUseCase:
         submitMoveUseCase ??
@@ -54,6 +61,7 @@ _createHexaLinesViewModel({
           recordGameResultUseCase: RecordGameResultUseCase(
             progressRepository: progressRepo,
           ),
+          persistSessionUseCase: persistUseCase,
         ),
     presenter: const HexaLinesPresenter(),
   );
@@ -713,6 +721,221 @@ void main() {
         expect(restarted.boardView!.tray.every((piece) => piece != null), isTrue);
         expect(viewModel.runningGame!.seed, 92);
         expect(seedGenerator.callCount, 2);
+      },
+    );
+
+    test(
+      'should_not_save_session_when_started_without_making_any_move',
+      () async {
+        // Given
+        final savedSessionRepo = FakeSavedSessionRepository();
+        final viewModel = _createHexaLinesViewModel(
+          progressRepo: FakeProgressRepository(),
+          seedGenerator: FakeSeedGenerator(const [1001]),
+          savedSessionRepo: savedSessionRepo,
+        );
+
+        // When
+        final state = await viewModel.start();
+
+        // Then
+        expect(state.moveCount, 0);
+        expect(savedSessionRepo.saveCount, 0);
+        expect(await savedSessionRepo.hasSavedSession('hexa_lines'), isFalse);
+      },
+    );
+
+    test(
+      'should_auto_save_after_valid_move_and_restore_exact_state_when_resumed',
+      () async {
+        // Given — Play through a line clear so board, tray, streak, score, and moveCount are non-trivial
+        final factory = HexaLinesFactory(
+          boardRadius: 2,
+          catalog: <Piece<HexColor>>[_singleCellPiece],
+        );
+        final progressRepo = FakeProgressRepository();
+        final savedSessionRepo = FakeSavedSessionRepository();
+        final firstVm = _createHexaLinesViewModel(
+          progressRepo: progressRepo,
+          seedGenerator: FakeSeedGenerator(const [505]),
+          savedSessionRepo: savedSessionRepo,
+          factory: factory,
+        );
+        await firstVm.start();
+        await firstVm.submitMove(
+          const PlacePiece(slotIndex: 0, origin: Coord(2, -2)),
+        );
+        await firstVm.submitMove(
+          const PlacePiece(slotIndex: 1, origin: Coord(2, -1)),
+        );
+        // Clear line q=2 to reach streak 1, leaving slot 2 unoccupied on next turn
+        final beforeExit = await firstVm.submitMove(
+          const PlacePiece(slotIndex: 2, origin: Coord(2, 0)),
+        );
+        firstVm.completeResolution();
+        // Place one more piece so board is non-empty and tray slot 0 is null
+        final savedState = await firstVm.submitMove(
+          const PlacePiece(slotIndex: 0, origin: Coord(0, 0)),
+        );
+        expect(beforeExit.boardView!.streak, 1);
+        expect(await savedSessionRepo.hasSavedSession('hexa_lines'), isTrue);
+
+        // When — A fresh GameViewModel resumes the saved session
+        final resumedVm = _createHexaLinesViewModel(
+          progressRepo: progressRepo,
+          seedGenerator: FakeSeedGenerator(const [999]),
+          savedSessionRepo: savedSessionRepo,
+          factory: factory,
+        );
+        final resumedState = await resumedVm.start(resume: true);
+
+        // Then — Exact board, tray, streak, score, and moveCount restored
+        expect(resumedState.score, savedState.score);
+        expect(resumedState.moveCount, savedState.moveCount);
+        expect(resumedState.status, GameStatus.playing);
+        expect(resumedState.boardView, savedState.boardView);
+        expect(resumedVm.runningGame!.seed, 505);
+      },
+    );
+
+    test(
+      'should_discard_saved_session_and_start_fresh_when_start_called_with_resume_false_or_play_again',
+      () async {
+        // Given
+        final factory = HexaLinesFactory(
+          boardRadius: 4,
+          catalog: <Piece<HexColor>>[_singleCellPiece],
+        );
+        final savedSessionRepo = FakeSavedSessionRepository();
+        final seedGenerator = FakeSeedGenerator(const [601, 602, 603]);
+        final viewModel = _createHexaLinesViewModel(
+          progressRepo: FakeProgressRepository(),
+          seedGenerator: seedGenerator,
+          savedSessionRepo: savedSessionRepo,
+          factory: factory,
+        );
+        await viewModel.start();
+        await viewModel.submitMove(
+          const PlacePiece(slotIndex: 0, origin: Coord(0, 0)),
+        );
+        expect(await savedSessionRepo.hasSavedSession('hexa_lines'), isTrue);
+
+        // When — Start fresh with resume: false
+        final fresh = await viewModel.start(resume: false);
+
+        // Then
+        expect(await savedSessionRepo.hasSavedSession('hexa_lines'), isFalse);
+        expect(fresh.score, 0);
+        expect(fresh.moveCount, 0);
+        expect(fresh.boardView!.occupiedCells, isEmpty);
+        expect(viewModel.runningGame!.seed, 602);
+
+        // Given — Play one move again to save another checkpoint
+        await viewModel.submitMove(
+          const PlacePiece(slotIndex: 0, origin: Coord(0, 0)),
+        );
+        expect(await savedSessionRepo.hasSavedSession('hexa_lines'), isTrue);
+
+        // When — playAgain() called
+        final playedAgain = await viewModel.playAgain();
+
+        // Then — Saved session discarded and fresh game started
+        expect(await savedSessionRepo.hasSavedSession('hexa_lines'), isFalse);
+        expect(playedAgain.score, 0);
+        expect(playedAgain.moveCount, 0);
+        expect(playedAgain.boardView!.occupiedCells, isEmpty);
+        expect(viewModel.runningGame!.seed, 603);
+      },
+    );
+
+    test(
+      'should_delete_saved_session_when_session_reaches_defeat',
+      () async {
+        // Given
+        final factory = HexaLinesFactory(
+          boardRadius: 1,
+          catalog: <Piece<HexColor>>[_radiusOneDefeatPiece],
+        );
+        final savedSessionRepo = FakeSavedSessionRepository();
+        final viewModel = _createHexaLinesViewModel(
+          progressRepo: FakeProgressRepository(),
+          seedGenerator: FakeSeedGenerator(const [701]),
+          savedSessionRepo: savedSessionRepo,
+          factory: factory,
+        );
+        await viewModel.start();
+
+        // Pre-seed an existing saved session to confirm terminal defeat deletes it
+        await savedSessionRepo.save<LinesState>(
+          SavedSession<LinesState>(
+            gameId: 'hexa_lines',
+            seed: 701,
+            snapshot: GameSnapshot<LinesState>(
+              session: viewModel.engine!.session,
+            ),
+          ),
+        );
+        expect(await savedSessionRepo.hasSavedSession('hexa_lines'), isTrue);
+
+        // When — Trigger immediate defeat
+        final lost = await viewModel.submitMove(
+          const PlacePiece(slotIndex: 0, origin: Coord(0, 0)),
+        );
+
+        // Then
+        expect(lost.status, GameStatus.lost);
+        expect(await savedSessionRepo.hasSavedSession('hexa_lines'), isFalse);
+        expect(await savedSessionRepo.load<LinesState>('hexa_lines'), isNull);
+      },
+    );
+
+    test(
+      'should_surface_session_save_failed_warning_and_keep_state_synced_when_checkpoint_throws',
+      () async {
+        // Given
+        final factory = HexaLinesFactory(
+          boardRadius: 4,
+          catalog: <Piece<HexColor>>[_singleCellPiece],
+        );
+        final savedSessionRepo = FakeSavedSessionRepository(
+          writeError: StateError('disk full'),
+        );
+        final viewModel = _createHexaLinesViewModel(
+          progressRepo: FakeProgressRepository(),
+          seedGenerator: FakeSeedGenerator(const [801]),
+          savedSessionRepo: savedSessionRepo,
+          factory: factory,
+        );
+        await viewModel.start();
+
+        // When
+        final afterMove = await viewModel.submitMove(
+          const PlacePiece(slotIndex: 0, origin: Coord(0, 0)),
+        );
+
+        // Then — Gameplay continues uninterrupted and synchronized with engine
+        expect(afterMove.moveCount, 1);
+        expect(afterMove.score, 1);
+        expect(afterMove.status, GameStatus.playing);
+        expect(afterMove.errorCode, isNull);
+        expect(
+          afterMove.persistenceWarningCode,
+          GameWarningCodes.sessionSaveFailed,
+        );
+        expect(afterMove.boardView!.occupiedCells[const Coord(0, 0)], HexColor.cyan);
+        expect(viewModel.engine!.session.moveCount, 1);
+        expect(viewModel.engine!.session.score, const Score(1));
+
+        // When — Storage recovers on the next move
+        savedSessionRepo.writeError = null;
+        final recovered = await viewModel.submitMove(
+          const PlacePiece(slotIndex: 1, origin: Coord(1, 0)),
+        );
+
+        // Then — Warning clears once checkpoint succeeds
+        expect(recovered.moveCount, 2);
+        expect(recovered.persistenceWarningCode, isNull);
+        expect(await savedSessionRepo.hasSavedSession('hexa_lines'), isTrue);
       },
     );
   });

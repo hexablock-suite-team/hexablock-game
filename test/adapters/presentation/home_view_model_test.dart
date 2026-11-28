@@ -1,11 +1,12 @@
 import 'package:hexa/adapters/presentation/home_view_model.dart';
 import 'package:hexa/adapters/presentation/home_view_state.dart';
-import 'package:hexa/application/use_cases/load_home_use_case.dart';
+import 'package:hexa/application/application.dart';
 import 'package:hexa/domain/domain.dart';
 import 'package:hexa/domain/variants/hexa_lines/hexa_lines.dart';
 import 'package:test/test.dart';
 
 import '../../_support/fakes/fake_progress_repository.dart';
+import '../../_support/fakes/fake_saved_session_repository.dart';
 
 final class _StubVariant implements IGameVariant {
   @override
@@ -252,6 +253,48 @@ void main() {
         expect(observed, isNotEmpty);
         expect(observed.last.isLoading, isFalse);
         expect(observed.last.variants.single.gameId, 'hexa_lines');
+      },
+    );
+
+    test(
+      'should_expose_has_saved_session_true_when_saved_session_exists_for_variant',
+      () async {
+        // Given
+        final factory = HexaLinesFactory();
+        final registry = GameVariantRegistry()..register(factory);
+        final savedSessionRepo = FakeSavedSessionRepository(
+          initial: <String, SavedSession<Object?>>{
+            'hexa_lines': SavedSession<LinesState>(
+              gameId: 'hexa_lines',
+              seed: 123,
+              snapshot: GameSnapshot<LinesState>(
+                session: GameSession<LinesState>(
+                  state: LinesState(
+                    board: HexBoard<HexColor>.hexagon(radius: 4),
+                    tray: const <Piece<HexColor>?>[null, null, null],
+                  ),
+                  score: const Score(15),
+                  status: GameStatus.playing,
+                  moveCount: 1,
+                ),
+              ),
+            ),
+          },
+        );
+        final viewModel = HomeViewModel(
+          loadHomeUseCase: LoadHomeUseCase(
+            registry: registry,
+            progressRepository: FakeProgressRepository(),
+            savedSessionRepository: savedSessionRepo,
+          ),
+        );
+
+        // When
+        final state = await viewModel.load();
+
+        // Then
+        expect(state.variants.single.hasSavedSession, isTrue);
+        expect(viewModel.selectVariant('hexa_lines')?.hasSavedSession, isTrue);
       },
     );
   });

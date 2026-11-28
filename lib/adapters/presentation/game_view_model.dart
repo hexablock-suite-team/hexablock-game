@@ -64,12 +64,14 @@ final class GameViewModel<
     _listeners.clear();
   }
 
-  /// Starts a fresh deterministically seeded [GameSession] (`UC-003`) and
-  /// projects its initial state into [state].
+  /// Starts a fresh deterministically seeded [GameSession] (`UC-003`) or
+  /// resumes a [SavedSession] when [resume] is `true` (`UC-003 A1`), projecting
+  /// its state into [state].
   Future<GameViewState<TBoardView>> start({
     IGameConfig? config,
     int? seedOverride,
     IClock? clock,
+    bool resume = false,
   }) async {
     _setState(
       _state.copyWith(
@@ -88,6 +90,7 @@ final class GameViewModel<
         config: config,
         seedOverride: seedOverride,
         clock: clock,
+        resume: resume,
       ),
     );
 
@@ -121,12 +124,18 @@ final class GameViewModel<
   }
 
   /// Starts a fresh clean [GameSession] with refreshed [Progress], score `0`,
-  /// cleared transient feedback, and a newly dealt initial state (`UC-004`).
+  /// cleared transient feedback, discarded saved session, and a newly dealt
+  /// initial state (`UC-004`).
   Future<GameViewState<TBoardView>> playAgain({
     IGameConfig? config,
     int? seedOverride,
     IClock? clock,
-  }) => start(config: config, seedOverride: seedOverride, clock: clock);
+  }) => start(
+    config: config,
+    seedOverride: seedOverride,
+    clock: clock,
+    resume: false,
+  );
 
   /// Submits a single [move] through the generic [SubmitMoveUseCase] (`UC-004`).
   ///
@@ -171,6 +180,14 @@ final class GameViewModel<
         final needsResolution = _presenter.hasResolutionFeedback(result.events);
         final updatedBestScore =
             output.updatedBestScore ?? previousState.bestScore;
+        final persistenceWarningCode = output.progressSaveFailed
+            ? GameWarningCodes.progressSaveFailed
+            : output.sessionSaveFailed
+            ? GameWarningCodes.sessionSaveFailed
+            : previousState.persistenceWarningCode ==
+                  GameWarningCodes.sessionSaveFailed
+            ? null
+            : previousState.persistenceWarningCode;
 
         _setState(
           previousState.copyWith(
@@ -184,9 +201,7 @@ final class GameViewModel<
             lastRejection: null,
             lastEvents: result.events,
             errorCode: null,
-            persistenceWarningCode: output.progressSaveFailed
-                ? GameWarningCodes.progressSaveFailed
-                : previousState.persistenceWarningCode,
+            persistenceWarningCode: persistenceWarningCode,
             canUndo: running.undoable?.canUndo ?? false,
             canRedo: running.undoable?.canRedo ?? false,
             elapsed: running.timed?.elapsed(),
