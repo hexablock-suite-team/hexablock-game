@@ -18,6 +18,11 @@ final class GameViewModel<
 > {
   final IGameVariantFactory<TCell, TMove, TState> _factory;
   final StartGameUseCase<TCell, TMove, TState> _startGameUseCase;
+  final IUseCase<
+    SubmitMoveInput<TCell, TMove, TState>,
+    SubmitMoveOutput<TCell, TState>
+  >
+  _submitMoveUseCase;
   final IVariantPresenter<TState, TBoardView> _presenter;
   final List<GameStateListener<TBoardView>> _listeners =
       <GameStateListener<TBoardView>>[];
@@ -29,8 +34,15 @@ final class GameViewModel<
     required String gameId,
     required this._factory,
     required this._startGameUseCase,
+    IUseCase<
+      SubmitMoveInput<TCell, TMove, TState>,
+      SubmitMoveOutput<TCell, TState>
+    >?
+    submitMoveUseCase,
     required this._presenter,
-  }) : _state = GameViewState<TBoardView>.initial(gameId);
+  }) : _submitMoveUseCase =
+           submitMoveUseCase ?? SubmitMoveUseCase<TCell, TMove, TState>(),
+       _state = GameViewState<TBoardView>.initial(gameId);
 
   GameViewState<TBoardView> get state => _state;
 
@@ -104,6 +116,98 @@ final class GameViewModel<
 
     _setState(nextState);
     return _state;
+  }
+
+  /// Submits a single [move] through the generic [SubmitMoveUseCase] (`UC-004`).
+  ///
+  /// - Ignores concurrent calls while [GameViewState.isResolving] is active or
+  ///   when no session is running (`UC-004 A2`).
+  /// - Leaves board, score, move count, and status unchanged on domain
+  ///   [Rejection] (`UC-004 A1`).
+  /// - Preserves the exact prior [GameViewState] and surfaces
+  ///   [GameErrorCodes.unexpectedTurnError] on unexpected exceptions (`UC-004 E1`).
+  Future<GameViewState<TBoardView>> submitMove(TMove move) async {
+    final running = _runningGame;
+    if (running == null || _state.isLoading || _state.isResolving) {
+      return _state;
+    }
+
+    final previousState = _state;
+    _setState(
+      previousState.copyWith(
+        isResolving: true,
+        lastRejection: null,
+        lastEvents: const <IDomainEvent>[],
+        errorCode: null,
+      ),
+    );
+
+    try {
+      final output = await _submitMoveUseCase(
+        SubmitMoveInput<TCell, TMove, TState>(
+          runningGame: running,
+          move: move,
+        ),
+      );
+
+      if (!identical(_runningGame, running)) {
+        return _state;
+      }
+
+      final result = output.turnResult;
+      if (result.accepted) {
+        final session = result.session;
+        final boardView = _presenter.present(session.state);
+        final needsResolution = _presenter.hasResolutionFeedback(result.events);
+
+        _setState(
+          previousState.copyWith(
+            score: session.score.value,
+            moveCount: session.moveCount,
+            status: session.status,
+            isResolving: needsResolution,
+            boardView: boardView,
+            lastRejection: null,
+            lastEvents: result.events,
+            errorCode: null,
+            canUndo: running.undoable?.canUndo ?? false,
+            canRedo: running.undoable?.canRedo ?? false,
+            elapsed: running.timed?.elapsed(),
+          ),
+        );
+      } else {
+        _setState(
+          previousState.copyWith(
+            isResolving: false,
+            lastRejection: result.rejection,
+            lastEvents: const <IDomainEvent>[],
+            errorCode: null,
+          ),
+        );
+      }
+    } catch (_) {
+      if (!identical(_runningGame, running)) {
+        return _state;
+      }
+      _setState(
+        previousState.copyWith(
+          isResolving: false,
+          lastRejection: null,
+          errorCode: GameErrorCodes.unexpectedTurnError,
+        ),
+      );
+    }
+
+    return _state;
+  }
+
+  /// Releases the transient resolution lock (`isResolving`) after the UI
+  /// completes its post-turn feedback window (`UC-004 A2`).
+  void completeResolution() {
+    if (!_state.isResolving) {
+      return;
+    }
+    _setState(_state.copyWith(isResolving: false));
   }
 
   void _setState(GameViewState<TBoardView> next) {

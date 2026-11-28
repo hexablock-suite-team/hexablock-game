@@ -8,6 +8,12 @@ abstract final class GameWarningCodes {
   static const String sessionSaveFailed = 'persistence.session_save_failed';
 }
 
+/// Machine-readable error codes exposed by [GameViewState] for localization in
+/// the UI layer (`UC-004 E1`, `BR-G2`).
+abstract final class GameErrorCodes {
+  static const String unexpectedTurnError = 'turn.unexpected_error';
+}
+
 const Object _sentinel = Object();
 
 /// Variant-agnostic immutable state exposed by [GameViewModel] (`ADR-0003`,

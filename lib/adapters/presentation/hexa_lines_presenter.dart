@@ -110,7 +110,7 @@ final class HexaLinesBoardView {
 /// Pure-Dart [IVariantPresenter] projecting [LinesState] into an immutable
 /// [HexaLinesBoardView] (`ADR-0008`).
 final class HexaLinesPresenter
-    implements IVariantPresenter<LinesState, HexaLinesBoardView> {
+    extends IVariantPresenter<LinesState, HexaLinesBoardView> {
   const HexaLinesPresenter();
 
   @override
@@ -127,6 +127,10 @@ final class HexaLinesPresenter
       board: state.board,
     );
   }
+
+  @override
+  bool hasResolutionFeedback(List<IDomainEvent> events) =>
+      events.any((event) => event is LineCleared);
 
   /// Pure-Dart placement preview validation delegating directly to domain
   /// [Board.canPlace] so Flutter widgets never duplicate game rules.
