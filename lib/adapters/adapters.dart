@@ -1,5 +1,9 @@
 export 'persistence/level_record_dto.dart';
 export 'persistence/progress_dto.dart';
 export 'persistence/progress_mapper.dart';
+export 'presentation/game_view_model.dart';
+export 'presentation/game_view_state.dart';
+export 'presentation/hexa_lines_presenter.dart';
 export 'presentation/home_view_model.dart';
 export 'presentation/home_view_state.dart';
+export 'presentation/variant_presenter.dart';
