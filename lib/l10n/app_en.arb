@@ -159,5 +159,29 @@
   "homeAction": "Home",
   "@homeAction": {
     "description": "Secondary button label in the terminal overlay to return to the Home screen."
+  },
+  "savedSessionBadge": "In progress",
+  "@savedSessionBadge": {
+    "description": "Badge shown on a Home variant card when an unfinished saved session can be resumed."
+  },
+  "resumeSessionTitle": "Resume game?",
+  "@resumeSessionTitle": {
+    "description": "Dialog title asking whether to continue a saved session or start a new game."
+  },
+  "resumeSessionMessage": "You have an unfinished game. Continue where you left off or start a new game?",
+  "@resumeSessionMessage": {
+    "description": "Dialog message explaining the Continue vs. New Game choice."
+  },
+  "continueAction": "Continue",
+  "@continueAction": {
+    "description": "Primary action button to resume a saved game session."
+  },
+  "newGameAction": "New Game",
+  "@newGameAction": {
+    "description": "Secondary action button to discard the saved session and start fresh."
+  },
+  "sessionSaveWarning": "Could not save your current game. You can keep playing normally.",
+  "@sessionSaveWarning": {
+    "description": "Non-blocking warning shown on the Game screen when auto-saving a mid-session checkpoint fails."
   }
 }

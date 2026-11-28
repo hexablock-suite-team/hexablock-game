@@ -36,5 +36,11 @@
   "finalScoreLabel": "Puntuación final",
   "bestScoreTitle": "Mejor puntuación",
   "playAgainAction": "Jugar de nuevo",
-  "homeAction": "Inicio"
+  "homeAction": "Inicio",
+  "savedSessionBadge": "En curso",
+  "resumeSessionTitle": "¿Continuar partida?",
+  "resumeSessionMessage": "Tienes una partida sin terminar. ¿Quieres continuar donde lo dejaste o empezar una nueva partida?",
+  "continueAction": "Continuar",
+  "newGameAction": "Nueva partida",
+  "sessionSaveWarning": "No se pudo guardar la partida en curso. Puedes seguir jugando con normalidad."
 }

@@ -320,6 +320,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Home'**
   String get homeAction;
+
+  /// Badge shown on a Home variant card when an unfinished saved session can be resumed.
+  ///
+  /// In en, this message translates to:
+  /// **'In progress'**
+  String get savedSessionBadge;
+
+  /// Dialog title asking whether to continue a saved session or start a new game.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume game?'**
+  String get resumeSessionTitle;
+
+  /// Dialog message explaining the Continue vs. New Game choice.
+  ///
+  /// In en, this message translates to:
+  /// **'You have an unfinished game. Continue where you left off or start a new game?'**
+  String get resumeSessionMessage;
+
+  /// Primary action button to resume a saved game session.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get continueAction;
+
+  /// Secondary action button to discard the saved session and start fresh.
+  ///
+  /// In en, this message translates to:
+  /// **'New Game'**
+  String get newGameAction;
+
+  /// Non-blocking warning shown on the Game screen when auto-saving a mid-session checkpoint fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save your current game. You can keep playing normally.'**
+  String get sessionSaveWarning;
 }
 
 class _AppLocalizationsDelegate

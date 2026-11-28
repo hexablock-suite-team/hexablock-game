@@ -135,4 +135,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeAction => 'Home';
+
+  @override
+  String get savedSessionBadge => 'In progress';
+
+  @override
+  String get resumeSessionTitle => 'Resume game?';
+
+  @override
+  String get resumeSessionMessage =>
+      'You have an unfinished game. Continue where you left off or start a new game?';
+
+  @override
+  String get continueAction => 'Continue';
+
+  @override
+  String get newGameAction => 'New Game';
+
+  @override
+  String get sessionSaveWarning =>
+      'Could not save your current game. You can keep playing normally.';
 }

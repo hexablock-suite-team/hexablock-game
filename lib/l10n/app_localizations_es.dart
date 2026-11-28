@@ -133,4 +133,24 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get homeAction => 'Inicio';
+
+  @override
+  String get savedSessionBadge => 'En curso';
+
+  @override
+  String get resumeSessionTitle => '¿Continuar partida?';
+
+  @override
+  String get resumeSessionMessage =>
+      'Tienes una partida sin terminar. ¿Quieres continuar donde lo dejaste o empezar una nueva partida?';
+
+  @override
+  String get continueAction => 'Continuar';
+
+  @override
+  String get newGameAction => 'Nueva partida';
+
+  @override
+  String get sessionSaveWarning =>
+      'No se pudo guardar la partida en curso. Puedes seguir jugando con normalidad.';
 }
