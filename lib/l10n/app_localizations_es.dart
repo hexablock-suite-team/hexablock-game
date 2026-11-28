@@ -49,10 +49,6 @@ class AppLocalizationsEs extends AppLocalizations {
       'Coloca piezas polihexagonales en el tablero y completa líneas en los tres ejes.';
 
   @override
-  String get variantDefaultDescription =>
-      'Juega esta variante de rompecabezas hexagonal.';
-
-  @override
   String get emptyVariantsMessage =>
       'No hay variantes de juego disponibles en este momento.';
 
@@ -81,29 +77,11 @@ class AppLocalizationsEs extends AppLocalizations {
   String get rejectionInvalidMove => 'Esa pieza no se puede colocar ahí.';
 
   @override
-  String get rejectionOutOfBounds => 'Esa pieza no cabe dentro del tablero.';
-
-  @override
-  String get rejectionCellOccupied => 'Esas casillas ya están ocupadas.';
-
-  @override
-  String get rejectionEmptySlot => 'Ese espacio de pieza ya está vacío.';
-
-  @override
-  String get rejectionInvalidSlot => 'Elige una pieza válida de la bandeja.';
-
-  @override
   String get rejectionGameOver =>
       'La partida ha terminado. No se pueden hacer más movimientos.';
 
   @override
-  String get rejectionPaused => 'La partida está en pausa.';
-
-  @override
   String get rejectionResolving => 'Espera a que termine el movimiento actual.';
-
-  @override
-  String get rejectionTimeExpired => 'Se acabó el tiempo.';
 
   @override
   String get unexpectedTurnError =>

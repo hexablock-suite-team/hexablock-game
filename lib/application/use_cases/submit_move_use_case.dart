@@ -76,17 +76,19 @@ final class SubmitMoveUseCase<
       return SubmitMoveOutput<TCell, TState>(turnResult: turnResult);
     }
 
+    final session = turnResult.session;
     var sessionSaveFailed = false;
     final persistUseCase = _persistSessionUseCase;
     if (persistUseCase != null) {
       try {
         await persistUseCase(PersistSessionInput.checkpoint(input.runningGame));
       } catch (_) {
-        sessionSaveFailed = true;
+        if (session.status == GameStatus.playing) {
+          sessionSaveFailed = true;
+        }
       }
     }
 
-    final session = turnResult.session;
     final isTerminal =
         session.status == GameStatus.won || session.status == GameStatus.lost;
     final recordUseCase = _recordGameResultUseCase;

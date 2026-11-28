@@ -218,19 +218,18 @@ final class _GameScreenState extends ConsumerState<GameScreen> {
   }
 
   String _localizeRejection(AppLocalizations l10n, Rejection rejection) {
-    return switch (rejection.code) {
-      'rules.invalid_move' => l10n.rejectionInvalidMove,
-      'out_of_bounds' || 'rules.out_of_bounds' => l10n.rejectionOutOfBounds,
-      'cell_occupied' || 'rules.cell_occupied' => l10n.rejectionCellOccupied,
-      'empty_slot' || 'rules.empty_slot' => l10n.rejectionEmptySlot,
-      'invalid_slot' || 'rules.invalid_slot' => l10n.rejectionInvalidSlot,
-      'engine.game_over' || 'game_over' || 'engine.victory' =>
-        l10n.rejectionGameOver,
-      'engine.paused' => l10n.rejectionPaused,
-      'engine.resolving' => l10n.rejectionResolving,
-      'rules.time_expired' => l10n.rejectionTimeExpired,
-      _ => l10n.rejectionInvalidMove,
-    };
+    final code = rejection.code;
+    if (code == Rejection.invalidMove.code) {
+      return l10n.rejectionInvalidMove;
+    }
+    if (code == Rejection.engineGameOver.code ||
+        code == Rejection.engineVictory.code) {
+      return l10n.rejectionGameOver;
+    }
+    if (code == Rejection.engineResolving.code) {
+      return l10n.rejectionResolving;
+    }
+    return l10n.rejectionInvalidMove;
   }
 }
 

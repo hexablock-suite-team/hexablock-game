@@ -379,5 +379,59 @@ void main() {
         expect(output.progressSaveFailed, isFalse);
       },
     );
+
+    test(
+      'should_not_flag_session_save_failed_when_terminal_saved_session_delete_throws',
+      () async {
+        // Given — Losing and winning sessions where deleting saved session fails
+        final losingGame = await _startFakeGame(pointsPerTurn: 45);
+        final progressRepo = FakeProgressRepository();
+        final savedSessionRepo = FakeSavedSessionRepository(
+          deleteError: StateError('delete failed'),
+        );
+        final useCase = SubmitMoveUseCase<FakeCell, FakeMove, FakeState>(
+          recordGameResultUseCase: RecordGameResultUseCase(
+            progressRepository: progressRepo,
+          ),
+          persistSessionUseCase: PersistSessionUseCase(
+            savedSessionRepository: savedSessionRepo,
+          ),
+        );
+
+        // When — Terminal defeat move triggers SavedSession.delete failure
+        final lossOutput = await useCase(
+          SubmitMoveInput<FakeCell, FakeMove, FakeState>(
+            runningGame: losingGame,
+            move: const FakeMove.lose(),
+          ),
+        );
+
+        // Then — Terminal turn & progress recording succeed without sessionSaveFailed warning
+        expect(lossOutput.turnResult.accepted, isTrue);
+        expect(lossOutput.turnResult.session.status, GameStatus.lost);
+        expect(lossOutput.sessionSaveFailed, isFalse);
+        expect(lossOutput.progressSaveFailed, isFalse);
+        expect(lossOutput.updatedBestScore, 45);
+        expect(lossOutput.isNewBest, isTrue);
+
+        // Given — Winning session with same deleteError
+        final winningGame = await _startFakeGame(pointsPerTurn: 80);
+
+        // When
+        final winOutput = await useCase(
+          SubmitMoveInput<FakeCell, FakeMove, FakeState>(
+            runningGame: winningGame,
+            move: const FakeMove.win(),
+          ),
+        );
+
+        // Then
+        expect(winOutput.turnResult.accepted, isTrue);
+        expect(winOutput.turnResult.session.status, GameStatus.won);
+        expect(winOutput.sessionSaveFailed, isFalse);
+        expect(winOutput.progressSaveFailed, isFalse);
+        expect(winOutput.updatedBestScore, 80);
+      },
+    );
   });
 }
