@@ -1,0 +1,183 @@
+import 'package:hexa/application/application.dart';
+import 'package:hexa/domain/domain.dart';
+import 'package:test/test.dart';
+
+import '../_support/fakes/fake_progress_repository.dart';
+
+void main() {
+  group('RecordGameResultUseCase', () {
+    test(
+      'should_persist_new_best_score_and_flag_is_new_best_when_no_prior_progress_exists',
+      () async {
+        // Given
+        final progressRepo = FakeProgressRepository();
+        final IUseCase<RecordGameResultInput, RecordGameResultOutput> useCase =
+            RecordGameResultUseCase(progressRepository: progressRepo);
+
+        // When
+        final output = await useCase(
+          const RecordGameResultInput(
+            gameId: 'hexa_lines',
+            progressModel: HighScoreProgress(),
+            score: Score(320),
+            status: GameStatus.lost,
+            moveCount: 14,
+          ),
+        );
+
+        // Then
+        expect(output.progress, Progress.highScore('hexa_lines', 320));
+        expect(output.isNewBest, isTrue);
+        expect(progressRepo.saveCount, 1);
+        expect(
+          progressRepo.snapshot['hexa_lines'],
+          Progress.highScore('hexa_lines', 320),
+        );
+      },
+    );
+
+    test(
+      'should_update_best_score_and_flag_is_new_best_when_score_beats_stored_best',
+      () async {
+        // Given
+        final progressRepo = FakeProgressRepository(
+          initial: <String, Progress>{
+            'hexa_lines': Progress.highScore('hexa_lines', 500),
+          },
+        );
+        final useCase = RecordGameResultUseCase(
+          progressRepository: progressRepo,
+        );
+
+        // When
+        final output = await useCase(
+          const RecordGameResultInput(
+            gameId: 'hexa_lines',
+            progressModel: HighScoreProgress(),
+            score: Score(750),
+            status: GameStatus.lost,
+            moveCount: 22,
+          ),
+        );
+
+        // Then
+        expect(output.progress.bestScore, 750);
+        expect(output.isNewBest, isTrue);
+        expect(progressRepo.saveCount, 1);
+        expect(progressRepo.snapshot['hexa_lines']!.bestScore, 750);
+      },
+    );
+
+    test(
+      'should_preserve_prior_best_score_and_clear_is_new_best_when_score_is_lower_or_equal',
+      () async {
+        // Given
+        final progressRepo = FakeProgressRepository(
+          initial: <String, Progress>{
+            'hexa_lines': Progress.highScore('hexa_lines', 900),
+          },
+        );
+        final useCase = RecordGameResultUseCase(
+          progressRepository: progressRepo,
+        );
+
+        // When — Lower score
+        final lowerOutput = await useCase(
+          const RecordGameResultInput(
+            gameId: 'hexa_lines',
+            progressModel: HighScoreProgress(),
+            score: Score(400),
+            status: GameStatus.lost,
+            moveCount: 10,
+          ),
+        );
+
+        // When — Equal score
+        final equalOutput = await useCase(
+          const RecordGameResultInput(
+            gameId: 'hexa_lines',
+            progressModel: HighScoreProgress(),
+            score: Score(900),
+            status: GameStatus.lost,
+            moveCount: 25,
+          ),
+        );
+
+        // Then — BR-G3 monotonic: bestScore never decreases and ties are not new records
+        expect(lowerOutput.progress.bestScore, 900);
+        expect(lowerOutput.isNewBest, isFalse);
+        expect(equalOutput.progress.bestScore, 900);
+        expect(equalOutput.isNewBest, isFalse);
+        expect(progressRepo.snapshot['hexa_lines']!.bestScore, 900);
+      },
+    );
+
+    test(
+      'should_remain_monotonic_across_repeated_game_results_when_scores_fluctuate',
+      () async {
+        // Given
+        final progressRepo = FakeProgressRepository();
+        final useCase = RecordGameResultUseCase(
+          progressRepository: progressRepo,
+        );
+        final scores = const <int>[100, 450, 200, 450, 820, 50];
+        final expectedBests = const <int>[100, 450, 450, 450, 820, 820];
+        final expectedNewBestFlags = const <bool>[
+          true,
+          true,
+          false,
+          false,
+          true,
+          false,
+        ];
+
+        // When / Then
+        for (var i = 0; i < scores.length; i++) {
+          final output = await useCase(
+            RecordGameResultInput(
+              gameId: 'hexa_lines',
+              progressModel: const HighScoreProgress(),
+              score: Score(scores[i]),
+              status: GameStatus.lost,
+              moveCount: i + 1,
+            ),
+          );
+          expect(output.progress.bestScore, expectedBests[i]);
+          expect(output.isNewBest, expectedNewBestFlags[i]);
+        }
+        expect(progressRepo.snapshot['hexa_lines']!.bestScore, 820);
+      },
+    );
+
+    test(
+      'should_propagate_exception_when_progress_repository_write_fails',
+      () async {
+        // Given
+        final progressRepo = FakeProgressRepository(
+          initial: <String, Progress>{
+            'hexa_lines': Progress.highScore('hexa_lines', 200),
+          },
+          writeError: StateError('disk full'),
+        );
+        final useCase = RecordGameResultUseCase(
+          progressRepository: progressRepo,
+        );
+
+        // When / Then
+        await expectLater(
+          () => useCase(
+            const RecordGameResultInput(
+              gameId: 'hexa_lines',
+              progressModel: HighScoreProgress(),
+              score: Score(600),
+              status: GameStatus.lost,
+              moveCount: 15,
+            ),
+          ),
+          throwsA(isA<StateError>()),
+        );
+        expect(progressRepo.snapshot['hexa_lines']!.bestScore, 200);
+      },
+    );
+  });
+}

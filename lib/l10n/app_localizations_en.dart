@@ -1,0 +1,135 @@
+// ignore_for_file: deprecated_member_use
+
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for English (`en`).
+class AppLocalizationsEn extends AppLocalizations {
+  AppLocalizationsEn([String locale = 'en']) : super(locale);
+
+  @override
+  String get appTitle => 'HexaBlock Suite';
+
+  @override
+  String get homeSubtitle => 'Choose a hexagonal puzzle to play';
+
+  @override
+  String get guestModeLabel => 'Guest · Offline';
+
+  @override
+  String get progressLoadWarning =>
+      'Could not load saved progress. You can still play normally.';
+
+  @override
+  String get noRecord => 'No record yet';
+
+  @override
+  String bestScoreLabel(int score) {
+    return 'Best score: $score';
+  }
+
+  @override
+  String get modeEndless => 'Endless';
+
+  @override
+  String get modeLevels => 'Levels';
+
+  @override
+  String get playAction => 'Play';
+
+  @override
+  String get variantHexaLinesTitle => 'Hexa Lines';
+
+  @override
+  String get variantHexaLinesDescription =>
+      'Place polyhex pieces on the board and clear full lines across all three axes.';
+
+  @override
+  String get emptyVariantsMessage =>
+      'No game variants are currently available.';
+
+  @override
+  String get scoreLabel => 'Score';
+
+  @override
+  String get bestLabel => 'Best';
+
+  @override
+  String get trayLabel => 'Pieces';
+
+  @override
+  String get backToHomeTooltip => 'Back to Home';
+
+  @override
+  String get variantUnavailableMessage =>
+      'This game variant is not available yet.';
+
+  @override
+  String streakLabel(int count) {
+    return 'Streak x$count';
+  }
+
+  @override
+  String get rejectionInvalidMove => 'That piece cannot be placed there.';
+
+  @override
+  String get rejectionGameOver =>
+      'The game has ended. No more moves can be made.';
+
+  @override
+  String get rejectionResolving =>
+      'Please wait for the current move to finish.';
+
+  @override
+  String get unexpectedTurnError =>
+      'Something went wrong while applying your move. Please try again.';
+
+  @override
+  String get progressSaveWarning =>
+      'Could not save your progress. Your final score is shown below.';
+
+  @override
+  String get gameOverTitle => 'Game Over';
+
+  @override
+  String get victoryTitle => 'Victory!';
+
+  @override
+  String get newRecordBadge => 'New Record!';
+
+  @override
+  String get finalScoreLabel => 'Final Score';
+
+  @override
+  String get bestScoreTitle => 'Best Score';
+
+  @override
+  String get playAgainAction => 'Play Again';
+
+  @override
+  String get homeAction => 'Home';
+
+  @override
+  String get savedSessionBadge => 'In progress';
+
+  @override
+  String get resumeSessionTitle => 'Resume game?';
+
+  @override
+  String get resumeSessionMessage =>
+      'You have an unfinished game. Continue where you left off or start a new game?';
+
+  @override
+  String get continueAction => 'Continue';
+
+  @override
+  String get newGameAction => 'New Game';
+
+  @override
+  String get sessionSaveWarning =>
+      'Could not save your current game. You can keep playing normally.';
+}
