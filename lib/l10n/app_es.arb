@@ -12,5 +12,10 @@
   "variantHexaLinesTitle": "Hexa Lines",
   "variantHexaLinesDescription": "Coloca piezas polihexagonales en el tablero y completa líneas en los tres ejes.",
   "variantDefaultDescription": "Juega esta variante de rompecabezas hexagonal.",
-  "emptyVariantsMessage": "No hay variantes de juego disponibles en este momento."
+  "emptyVariantsMessage": "No hay variantes de juego disponibles en este momento.",
+  "scoreLabel": "Puntuación",
+  "bestLabel": "Mejor",
+  "trayLabel": "Piezas",
+  "backToHomeTooltip": "Volver al inicio",
+  "variantUnavailableMessage": "Esta variante de juego aún no está disponible."
 }

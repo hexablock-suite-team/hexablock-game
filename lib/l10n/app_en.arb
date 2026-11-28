@@ -57,5 +57,25 @@
   "emptyVariantsMessage": "No game variants are currently available.",
   "@emptyVariantsMessage": {
     "description": "Message shown if the variant registry has no registered variants."
+  },
+  "scoreLabel": "Score",
+  "@scoreLabel": {
+    "description": "Label for the current session score in the game HUD."
+  },
+  "bestLabel": "Best",
+  "@bestLabel": {
+    "description": "Label for the player's best score in the game HUD."
+  },
+  "trayLabel": "Pieces",
+  "@trayLabel": {
+    "description": "Label above the 3-slot piece tray."
+  },
+  "backToHomeTooltip": "Back to Home",
+  "@backToHomeTooltip": {
+    "description": "Tooltip for the back navigation button on the Game screen."
+  },
+  "variantUnavailableMessage": "This game variant is not available yet.",
+  "@variantUnavailableMessage": {
+    "description": "Fallback message shown if a variant has no registered UI adapter."
   }
 }

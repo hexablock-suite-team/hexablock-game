@@ -176,6 +176,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No game variants are currently available.'**
   String get emptyVariantsMessage;
+
+  /// Label for the current session score in the game HUD.
+  ///
+  /// In en, this message translates to:
+  /// **'Score'**
+  String get scoreLabel;
+
+  /// Label for the player's best score in the game HUD.
+  ///
+  /// In en, this message translates to:
+  /// **'Best'**
+  String get bestLabel;
+
+  /// Label above the 3-slot piece tray.
+  ///
+  /// In en, this message translates to:
+  /// **'Pieces'**
+  String get trayLabel;
+
+  /// Tooltip for the back navigation button on the Game screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to Home'**
+  String get backToHomeTooltip;
+
+  /// Fallback message shown if a variant has no registered UI adapter.
+  ///
+  /// In en, this message translates to:
+  /// **'This game variant is not available yet.'**
+  String get variantUnavailableMessage;
 }
 
 class _AppLocalizationsDelegate

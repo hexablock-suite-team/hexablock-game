@@ -55,4 +55,20 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get emptyVariantsMessage =>
       'No hay variantes de juego disponibles en este momento.';
+
+  @override
+  String get scoreLabel => 'Puntuación';
+
+  @override
+  String get bestLabel => 'Mejor';
+
+  @override
+  String get trayLabel => 'Piezas';
+
+  @override
+  String get backToHomeTooltip => 'Volver al inicio';
+
+  @override
+  String get variantUnavailableMessage =>
+      'Esta variante de juego aún no está disponible.';
 }
