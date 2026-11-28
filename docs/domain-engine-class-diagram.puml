@@ -360,10 +360,10 @@ package "Abstract Factory: una por variante (unico punto donde se 'elige' varian
   }
   interface "IGameVariantFactory<TCell,TMove,TState>" as IGameVariantFactory <<Port>> {
     +isTimed : bool
-    +createRules(rng) : IGameRules<TCell,TMove,TState>
+    +createRules(rng, pieceSource?) : IGameRules<TCell,TMove,TState>
     +createScoring() : IScoringPolicy<TState>
     +createPieceSource(cfg, rng) : IPieceSource<Piece<TCell>>?
-    +createInitialState(cfg : IGameConfig) : TState
+    +createInitialState(cfg : IGameConfig, rng?, pieceSource?) : TState
     +createProgressModel() : IProgressModel
     +createHistory() : IUndoHistory<TState>?   ' null = sin deshacer
   }
@@ -398,11 +398,23 @@ package "Variantes = INSTANCIACIONES (aqui solo hay clases nuevas, el motor no s
   }
 
   ' ---- Hexa Lines ----
+  enum HexColor <<Variant>> {
+    red
+    orange
+    yellow
+    green
+    cyan
+    blue
+    purple
+  }
   class "HexaLinesRules" as HexaLinesRules <<Variant>>
+  class "HexaLinesScoringPolicy" as HexaLinesScoringPolicy <<Variant>>
   class "HexaLinesFactory" as HexaLinesFactory <<Variant>>
-  class "LinesState\n(board, tray : List<Piece<Color>>)" as LinesState <<Variant>>
-  class "PlacePiece\n(pieceIdx, origin)" as PlacePiece <<Variant>>
+  class "LinesState\n(board : HexBoard<HexColor>,\ntray : List<Piece<HexColor>?>,\nstreak : int)" as LinesState <<Variant>>
+  class "PlacePiece\n(slotIndex : int, origin : Coord)" as PlacePiece <<Variant>>
+  class PiecePlaced <<Variant>>
   class LineCleared <<Variant>>
+  class TrayRefilled <<Variant>>
 
   ' ---- Hexa Fit ----
   class "HexaFitRules" as HexaFitRules <<Variant>>
@@ -516,15 +528,17 @@ IGameVariantFactory ..> IScoringPolicy
 IGameVariantFactory ..> IPieceSource
 IGameVariantFactory ..> IProgressModel
 IGameVariantFactory ..> IUndoHistory
-IGameRules <|.. HexaLinesRules : <<bind>>\n<Color, PlacePiece, LinesState>
+IGameRules <|.. HexaLinesRules : <<bind>>\n<HexColor, PlacePiece, LinesState>
 IGameRules <|.. HexaFitRules   : <<bind>>\n<PieceId, FitMove, FitState>
 IGameRules <|.. HexaSortRules  : <<bind>>\n<ColorStack, PlaceStack, SortState>
 IGameRules <|.. HexaMergeRules : <<bind>>\n<Tile, Slide, MergeState>
-IGameVariantFactory <|.. HexaLinesFactory : <<bind>> <Color,PlacePiece,LinesState>
+IGameVariantFactory <|.. HexaLinesFactory : <<bind>> <HexColor,PlacePiece,LinesState>
 IGameVariantFactory <|.. HexaFitFactory   : <<bind>> <PieceId,FitMove,FitState>
 IGameVariantFactory <|.. HexaSortFactory  : <<bind>> <ColorStack,PlaceStack,SortState>
 IGameVariantFactory <|.. HexaMergeFactory : <<bind>> <Tile,Slide,MergeState>
+IScoringPolicy <|.. HexaLinesScoringPolicy : <<bind>> <LinesState>
 HexaLinesFactory ..> HexaLinesRules : <<create>>
+HexaLinesFactory ..> HexaLinesScoringPolicy : <<create>>
 HexaFitFactory   ..> HexaFitRules   : <<create>>
 HexaSortFactory  ..> HexaSortRules  : <<create>>
 HexaMergeFactory ..> HexaMergeRules : <<create>>
@@ -538,7 +552,9 @@ IMove <|.. PlaceStack
 IMove <|.. Slide
 IMergeable <|.. Tile
 HexaMergeRules ..> IMergeable
+IDomainEvent <|.. PiecePlaced
 IDomainEvent <|.. LineCleared
+IDomainEvent <|.. TrayRefilled
 IDomainEvent <|.. StackMerged
 IDomainEvent <|.. TileMerged
 

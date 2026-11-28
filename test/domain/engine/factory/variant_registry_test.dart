@@ -1,6 +1,12 @@
 import 'package:hexa/domain/engine/factory/game_config.dart';
+import 'package:hexa/domain/engine/factory/game_engine_assembler.dart';
 import 'package:hexa/domain/engine/factory/game_variant.dart';
 import 'package:hexa/domain/engine/factory/game_variant_registry.dart';
+import 'package:hexa/domain/engine/random/fixed_piece_source.dart';
+import 'package:hexa/domain/engine/random/piece_source.dart';
+import 'package:hexa/domain/engine/random/random_source.dart';
+import 'package:hexa/domain/engine/random/seeded_random.dart';
+import 'package:hexa/domain/topology/piece.dart';
 import 'package:test/test.dart';
 
 import '../../../_support/builders/board_builder.dart';
@@ -93,5 +99,117 @@ void main() {
       expect(config.goals, isA<_FakeGoals>());
       expect(() => config.pieces.add(piece), throwsUnsupportedError);
     });
+  });
+
+  group('GameEngineAssembler (ADR-0007)', () {
+    test(
+      'should_share_single_rng_and_piece_source_across_initial_state_and_rules_when_assembled',
+      () {
+        // Given
+        final firstPiece = PieceBuilder<FakeCell>()
+            .cell(0, 0, const FakeCell('A'))
+            .build();
+        final secondPiece = PieceBuilder<FakeCell>()
+            .cell(0, 0, const FakeCell('B'))
+            .build();
+        var pieceSourceCalls = 0;
+        IRandomSource? pieceSourceRng;
+        IRandomSource? rulesRng;
+        IRandomSource? initialStateRng;
+        IPieceSource<Piece<FakeCell>>? createdSource;
+        IPieceSource<Piece<FakeCell>>? rulesSource;
+        IPieceSource<Piece<FakeCell>>? initialStateSource;
+        Piece<FakeCell>? initialDraw;
+
+        final factory = StubVariantFactory<FakeCell, FakeMove, FakeState>(
+          gameId: 'shared_stream_variant',
+          mode: GameMode.endless,
+          pieceSourceBuilder: (_, rng) {
+            pieceSourceCalls++;
+            pieceSourceRng = rng;
+            createdSource = FixedPieceSource<Piece<FakeCell>>([
+              firstPiece,
+              secondPiece,
+            ]);
+            return createdSource;
+          },
+          rulesWithSourceBuilder: (rng, pieceSource) {
+            rulesRng = rng;
+            rulesSource = pieceSource;
+            return StubRules(rng: rng);
+          },
+          scoring: const FixedScoringPolicy(1),
+          initialStateWithContextBuilder: (_, rng, pieceSource) {
+            initialStateRng = rng;
+            initialStateSource = pieceSource;
+            initialDraw = pieceSource?.next();
+            return FakeState(
+              board: BoardBuilder.hex<FakeCell>(radius: 1).build(),
+            );
+          },
+        );
+
+        // When
+        const GameEngineAssembler().assemble(
+          factory,
+          const EndlessConfig(seed: 42),
+        );
+
+        // Then
+        expect(pieceSourceCalls, equals(1));
+        expect(createdSource, isNotNull);
+        expect(rulesSource, same(createdSource));
+        expect(initialStateSource, same(createdSource));
+        expect(pieceSourceRng, isNotNull);
+        expect(rulesRng, same(pieceSourceRng));
+        expect(initialStateRng, same(pieceSourceRng));
+        expect(initialDraw, equals(firstPiece));
+        expect(rulesSource!.next(), equals(secondPiece));
+      },
+    );
+
+    test(
+      'should_pass_injected_rng_override_to_piece_source_initial_state_and_rules_when_assembled',
+      () {
+        // Given
+        final injectedRng = SeededRandom(999);
+        IRandomSource? pieceSourceRng;
+        IRandomSource? rulesRng;
+        IRandomSource? initialStateRng;
+
+        final factory = StubVariantFactory<FakeCell, FakeMove, FakeState>(
+          gameId: 'injected_rng_variant',
+          mode: GameMode.endless,
+          pieceSourceBuilder: (_, rng) {
+            pieceSourceRng = rng;
+            return null;
+          },
+          rulesWithSourceBuilder: (rng, _) {
+            rulesRng = rng;
+            return StubRules(rng: rng);
+          },
+          scoring: const FixedScoringPolicy(1),
+          initialStateWithContextBuilder: (_, rng, _) {
+            initialStateRng = rng;
+            return FakeState(
+              board: BoardBuilder.hex<FakeCell>(radius: 1).build(),
+            );
+          },
+        );
+
+        // When
+        final assembled = const GameEngineAssembler().assemble(
+          factory,
+          const EndlessConfig(seed: 1),
+          rng: injectedRng,
+        );
+
+        // Then
+        expect(pieceSourceRng, same(injectedRng));
+        expect(rulesRng, same(injectedRng));
+        expect(initialStateRng, same(injectedRng));
+        expect(assembled.seeded, same(injectedRng));
+      },
+    );
   });
 }
