@@ -15,6 +15,7 @@
 | OpenCode                | DeepSeek V4.1 Flash Free | Review, rewrite and index the architecture decision records.                                              |
 | Antigravity             | Gemini 4 Neon (High) | Critically evaluate and redesign the frontend testing architecture across all Clean Architecture layers. |
 | Antigravity             | Gemini 4 Neon        | Design interview (ADRs/glossary/spec) and TDD implementation of the pure-Dart generic domain engine.     |
+| Antigravity             | Gemini 4 Neon        | Design interview, ADR-0007, spec (Issue #2), and TDD implementation of the Hexa Lines domain variant.    |
 
 ---
 
@@ -85,3 +86,20 @@
 **Team modifications:** Directed terminal phase policy so `GameOver` and `Victory` strictly disallow undo/redo across all variants (reflected in `UC-005` and `UndoableEngine`) and approved the testing seams before implementation.
 
 **Lessons learned:** Using 16-bit split multiplication in `SeededRandom` (Mulberry32) guarantees identical deterministic output across 64-bit Dart VM and JS/Web runtimes while supporting opaque state snapshots. Returning an explicit `AssembledGame` capability bundle from `GameEngineAssembler` prevents decorator stacking (`TimedEngine(UndoableEngine(GameEngine))`) from hiding inner optional capability interfaces behind `IGameEngine`.
+
+### Entry 005 — Design and implement the Hexa Lines domain variant (Issue #2)
+
+**Task:** Specify and implement the first concrete `IGameVariantFactory` instantiation—**Hexa Lines** (`hexa_lines`)—in the pure-Dart domain layer alongside the ADR-0007 factory/assembler RNG and piece-source wiring refinement, following red-green TDD and keeping `GameEngine`, `Board`, and `lib/domain/domain.dart` completely variant-agnostic.
+
+**Session Prompts (paraphrase):** Run `/grill-with-docs` to design the Hexa Lines variant domain definitions against the project specification; run `/to-spec` to publish Issue #2 (`feat(hexa-lines): add Hexa Lines variant domain definitions`); commit the glossary/ADR-0007 docs; and run `/implement #2` with TDD and code review.
+
+**Result obtained:**
+- Added Hexa Lines terms (**Tray**, **Combo**, **Streak**) to `GLOSSARY.md` and recorded and indexed `docs/adr/0007-factory-rng-and-piece-source-wiring.md`.
+- Refined `IGameVariantFactory` (`createRules`, `createInitialState`) and `GameEngineAssembler.assemble` per ADR-0007 so a single `IRandomSource` and `IPieceSource` instance are shared across initial deal and rule refills, verified by new assembler contract tests in `test/domain/engine/factory/variant_registry_test.dart`.
+- Implemented the pure-Dart `hexa_lines` variant under `lib/domain/variants/hexa_lines/` (`hex_color.dart`, `place_piece.dart`, `lines_state.dart`, `hexa_lines_events.dart`, `hexa_lines_catalog.dart`, `hexa_lines_rules.dart`, `hexa_lines_scoring.dart`, `hexa_lines_factory.dart`, and barrel `hexa_lines.dart`) with a 29-piece 1-to-5-cell connected polyhex catalog, simultaneous multi-axis line clearing, combo/streak scoring (`placedCells + 10 * lines^2 * streak`), fixed-slot tray replenishment, and anchor-independent defeat evaluation.
+- Added catalog, factory, gameplay, scoring, decorator composition, defeat, pause/resume, and deterministic seeded invariant tests under `test/domain/variants/hexa_lines/`.
+- Synced `docs/domain-engine-class-diagram.puml` with ADR-0007 signatures and Hexa Lines domain classes and events.
+
+**Team modifications:** Directed invalid move rejections in Hexa Lines to stay generic via `Rejection.invalidMove` rather than adding variant-specific rejection codes, and confirmed the `EngineScenario.assemble` + `GameEngineAssembler` testing seams.
+
+**Lessons learned:** Checking whether a placement completes any line during `HexaLinesRules.apply` allows `LinesState` to reset `streak` cleanly on non-clearing turns without adding hidden internal resolution fields or extra `resolveStep` passes. Designing a radius-2 test board with one isolated empty cell per `q`, `r`, and `s` axis avoids accidental boundary-line clears when testing mid-tray and post-refill defeat detection.
