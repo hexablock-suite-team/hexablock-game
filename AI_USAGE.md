@@ -14,6 +14,8 @@
 | OpenCode                | DeepSeek V4.1 Flash Free | Split and reorganize the use case specification into per-use-case files.                                  |
 | OpenCode                | DeepSeek V4.1 Flash Free | Review, rewrite and index the architecture decision records.                                              |
 | Antigravity             | Gemini 4 Neon (High) | Critically evaluate and redesign the frontend testing architecture across all Clean Architecture layers. |
+| Antigravity             | Gemini 4 Neon        | Design interview (ADRs/glossary/spec) and TDD implementation of the pure-Dart generic domain engine.     |
+| Antigravity             | Gemini 4 Neon        | Plan and implement GitHub Actions CI workflow, Clean Architecture import guards, and coverage reporting. |
 
 ---
 
@@ -68,3 +70,35 @@
 **Team modifications:** Directed the strategy away from using an in-memory SQLite database (`sqflite_common_ffi`) for persistence and level loading tests in favor of pure in-memory fakes, mapper round-trips, and real JSON level loading.
 
 **Lessons learned:** Importing a backend DDD 3-level testing framework wholesale onto an immutable hexagonal game engine adds ceremony to pure value objects and obscures spatial setups. Matching test abstractions to each layer's real complexity (while keeping the written project spec's AAA, naming, fake-cell, and determinism guarantees) gives higher refactor resistance with less boilerplate.
+
+### Entry 004 — Implement the pure-Dart generic domain engine (Issue #1)
+
+**Task:** Implement the complete variant-agnostic pure-Dart domain engine in `lib/domain/` following Issue #1 (`feat(engine): implement generic pure-Dart domain engine`), `docs/domain-engine-class-diagram.puml`, `ADR-0002`, `ADR-0004`, `ADR-0005`, and `ADR-0006`, using red-green TDD at the agreed testing seams and updating the domain class diagram in sync.
+
+**Session Prompts (paraphrase):** Run `/grill-with-docs` to resolve coordinate, decorator, lifecycle, progress, and factory design details for the generic domain engine; run `/to-spec` to publish Issue #1; then run `/implement` to build the pure-Dart generic engine and its test suite autonomously.
+
+**Result obtained:**
+- Implemented all eight pure-Dart domain packages under `lib/domain/` (`topology/`, `engine/{core,rules,random,events,phases,capabilities,progress,factory}/`) plus barrel export `lib/domain/domain.dart`: pointy-top axial `Coord` / `HexDirection` / `Line` / `HexTopology` / `HexagonShape` / `CustomShape` / `Piece` / `Board` / `HexBoard`; `GameEngine` turn pipeline with `maxResolutionSteps = 100`, deferred pause during `ResolvingPhase`, atomic exception rollback, `restore()`, and `IGamePhase` state hierarchy; segregated `IGameRules`, `RulesDecorator`, `TimedRulesDecorator`, `IScoringPolicy`, and `BonusMultiplierDecorator`; web-safe 32-bit `SeededRandom` with opaque `RandomSnapshot`, `RandomPieceSource`, and `FixedPieceSource`; snapshot-safe `EventPublisher` and engine events (`MovePlayed`, `MoveUndone`, `MoveRedone`, `Victory`, `GameOver`); `UndoableEngine`, `BoundedUndoHistory(limit, allowRedo)`, `MoveCommand`, `IClock`, and `TimedEngine`; monotonic `Progress` / `LevelRecord`, `HighScoreProgress`, and `LevelStarsProgress`; and `IGameConfig`, `IGameVariantFactory`, `AssembledGame`, `GameEngineAssembler`, and `GameVariantRegistry`.
+- Added explicit `test` dev dependency in `pubspec.yaml` and built pure-Dart test support (`test/_support/{fakes,builders,scenarios}/`) and test suites under `test/domain/` using `FakeCell` + `StubRules` and seeded invariant loops.
+- Synced `docs/domain-engine-class-diagram.puml` with ADR-0005 and ADR-0006 contracts.
+- Verified all tests pass via `dart test test/domain/`, zero issues from `dart analyze`, and zero forbidden imports or nondeterministic calls (`Random()`, `DateTime.now()`) in `lib/domain/`.
+
+**Team modifications:** Directed terminal phase policy so `GameOver` and `Victory` strictly disallow undo/redo across all variants (reflected in `UC-005` and `UndoableEngine`) and approved the testing seams before implementation.
+
+**Lessons learned:** Using 16-bit split multiplication in `SeededRandom` (Mulberry32) guarantees identical deterministic output across 64-bit Dart VM and JS/Web runtimes while supporting opaque state snapshots. Returning an explicit `AssembledGame` capability bundle from `GameEngineAssembler` prevents decorator stacking (`TimedEngine(UndoableEngine(GameEngine))`) from hiding inner optional capability interfaces behind `IGameEngine`.
+
+### Entry 005 — Add GitHub Actions CI workflow and Clean Architecture guard scripts
+
+**Task:** Propose, plan, and implement a GitHub Actions CI workflow (`.github/workflows/ci.yml`) and reusable guard/coverage scripts (`tool/check_architecture.py`, `tool/summarize_coverage.py`) to validate pull requests and pushes targeting `develop` and `main`, enforcing Clean Architecture purity (`ADR-0002`, `ADR-0003`), hybrid testing suites with informational coverage (`ADR-0004`), static analysis, and conditional Android APK builds (`ADR-0001`).
+
+**Session Prompts (paraphrase):** "Use `/plan` to propose a CI/CD workflow to protect pushing towards `develop` and later `main`." Approved the plan with the following decisions: commit directly on `feature/generic-engine`, keep conditional Android APK builds on PRs to `develop` (always building on `main`, pushes, and Flutter/Android/CI diffs), omit `dart format` enforcement, and defer the tag-triggered `release.yml` CD workflow until the first game variant is implemented.
+
+**Result obtained:**
+- Created `.github/workflows/ci.yml` targeting `develop` and `main` (PR, push, and `workflow_dispatch`) with 6 jobs: `Architecture Guards`, `Static Analysis` (`flutter analyze --fatal-infos`), `Pure-Dart Tests & Coverage` (`dart test` + informational `$GITHUB_STEP_SUMMARY` table), `Widget Tests` (auto-skips gracefully until Flutter widget tests exist), conditional `Android APK Build` (JDK 17 + Gradle cache + APK artifact upload), and a single `CI Gate` aggregator job for Branch Protection.
+- Created `tool/check_architecture.py` to enforce `lib/domain/**`, `lib/application/**`, `lib/adapters/**`, and `test/domain/**` import boundaries, ban unseeded `Random()` / `DateTime.now()` in `domain/`, and check `should_<result>_when_<condition>` test naming.
+- Created `tool/summarize_coverage.py` to parse Dart VM JSON / LCOV coverage into a layer-grouped Markdown table with no hard percentage gate (`ADR-0004`).
+- Verified locally: YAML structure validation, 9/9 synthetic violation negative tests (0 false positives) + clean repo scan, `flutter analyze --fatal-infos` (0 issues), 72/72 pure-Dart tests passing, and informational coverage table generation (`lib/domain`: 561/742 lines, 75.6%).
+
+**Team modifications:** Directed implementation onto `feature/generic-engine`, omitted `dart format` from CI, kept conditional Android APK builds on PRs to `develop`, and deferred `release.yml` until the first variant exists.
+
+**Lessons learned:** Querying the GitHub rulesets API up front revealed that private repositories on GitHub Free cannot enable server-side Branch Protection Rules (`HTTP 403`), allowing the team to plan switching visibility or activating GitHub Education/Team while still getting automated CI checks immediately via a single `CI Gate` job. Writing negative synthetic tests for the architecture guard script caught an off-by-one line number bug caused by matching a leading newline before `import`.
