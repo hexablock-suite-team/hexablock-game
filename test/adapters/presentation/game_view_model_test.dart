@@ -19,6 +19,16 @@ final Piece<HexColor> _singleCellPiece = Piece<HexColor>(<Coord, HexColor>{
   const Coord(0, 0): HexColor.cyan,
 });
 
+/// 4-cell Y-shaped piece that fits once at (0, 0) on a radius-1 board (7 cells),
+/// completes zero lines, and leaves only 3 empty cells so no remaining 4-cell
+/// tray piece can fit (triggering immediate `GameStatus.lost`).
+final Piece<HexColor> _radiusOneDefeatPiece = Piece<HexColor>(<Coord, HexColor>{
+  const Coord(0, 0): HexColor.red,
+  const Coord(1, -1): HexColor.red,
+  const Coord(0, 1): HexColor.red,
+  const Coord(-1, 0): HexColor.red,
+});
+
 GameViewModel<HexColor, PlacePiece, LinesState, HexaLinesBoardView>
 _createHexaLinesViewModel({
   required FakeProgressRepository progressRepo,
@@ -38,7 +48,13 @@ _createHexaLinesViewModel({
       progressRepository: progressRepo,
       seedGenerator: seedGenerator,
     ),
-    submitMoveUseCase: submitMoveUseCase,
+    submitMoveUseCase:
+        submitMoveUseCase ??
+        SubmitMoveUseCase<HexColor, PlacePiece, LinesState>(
+          recordGameResultUseCase: RecordGameResultUseCase(
+            progressRepository: progressRepo,
+          ),
+        ),
     presenter: const HexaLinesPresenter(),
   );
 }
@@ -545,6 +561,158 @@ void main() {
         expect(afterFailure.status, beforeFailure.status);
         expect(afterFailure.boardView, beforeFailure.boardView);
         expect(afterFailure.lastEvents, beforeFailure.lastEvents);
+      },
+    );
+
+    test(
+      'should_transition_to_lost_and_update_monotonic_progress_when_no_remaining_piece_fits_on_board',
+      () async {
+        // Given — Radius-1 board with 4-cell Y-piece (scores 4, beats prior best 2)
+        final factory = HexaLinesFactory(
+          boardRadius: 1,
+          catalog: <Piece<HexColor>>[_radiusOneDefeatPiece],
+        );
+        final progressRepo = FakeProgressRepository(
+          initial: <String, Progress>{
+            'hexa_lines': Progress.highScore('hexa_lines', 2),
+          },
+        );
+        final viewModel = _createHexaLinesViewModel(
+          progressRepo: progressRepo,
+          seedGenerator: FakeSeedGenerator(const [71]),
+          factory: factory,
+        );
+        await viewModel.start();
+
+        // When — Place piece at (0, 0), leaving 3 empty cells where no 4-cell piece fits
+        final newRecordState = await viewModel.submitMove(
+          const PlacePiece(slotIndex: 0, origin: Coord(0, 0)),
+        );
+
+        // Then — Defeat declared, bestScore updated monotonically to 4, isNewBest flagged
+        expect(newRecordState.status, GameStatus.lost);
+        expect(newRecordState.score, 4);
+        expect(newRecordState.bestScore, 4);
+        expect(newRecordState.isNewBest, isTrue);
+        expect(newRecordState.persistenceWarningCode, isNull);
+        expect(newRecordState.lastEvents.whereType<GameOver>(), hasLength(1));
+        expect(progressRepo.saveCount, 1);
+        expect(progressRepo.snapshot['hexa_lines']!.bestScore, 4);
+
+        // Given — Second session with higher stored best (100 > 4)
+        final higherRepo = FakeProgressRepository(
+          initial: <String, Progress>{
+            'hexa_lines': Progress.highScore('hexa_lines', 100),
+          },
+        );
+        final secondVm = _createHexaLinesViewModel(
+          progressRepo: higherRepo,
+          seedGenerator: FakeSeedGenerator(const [72]),
+          factory: factory,
+        );
+        await secondVm.start();
+
+        // When
+        final lowerScoreState = await secondVm.submitMove(
+          const PlacePiece(slotIndex: 0, origin: Coord(0, 0)),
+        );
+
+        // Then — BR-G3: prior best 100 preserved and isNewBest remains false
+        expect(lowerScoreState.status, GameStatus.lost);
+        expect(lowerScoreState.score, 4);
+        expect(lowerScoreState.bestScore, 100);
+        expect(lowerScoreState.isNewBest, isFalse);
+        expect(lowerScoreState.persistenceWarningCode, isNull);
+        expect(higherRepo.snapshot['hexa_lines']!.bestScore, 100);
+      },
+    );
+
+    test(
+      'should_preserve_terminal_lost_state_and_set_warning_when_progress_save_fails_on_defeat',
+      () async {
+        // Given
+        final factory = HexaLinesFactory(
+          boardRadius: 1,
+          catalog: <Piece<HexColor>>[_radiusOneDefeatPiece],
+        );
+        final progressRepo = FakeProgressRepository(
+          initial: <String, Progress>{
+            'hexa_lines': Progress.highScore('hexa_lines', 2),
+          },
+          writeError: StateError('disk write error'),
+        );
+        final viewModel = _createHexaLinesViewModel(
+          progressRepo: progressRepo,
+          seedGenerator: FakeSeedGenerator(const [81]),
+          factory: factory,
+        );
+        await viewModel.start();
+
+        // When
+        final lostState = await viewModel.submitMove(
+          const PlacePiece(slotIndex: 0, origin: Coord(0, 0)),
+        );
+
+        // Then — Terminal GameSession stays intact and synced with engine, non-blocking warning set
+        expect(lostState.status, GameStatus.lost);
+        expect(lostState.score, 4);
+        expect(lostState.moveCount, 1);
+        expect(lostState.bestScore, 2);
+        expect(lostState.isNewBest, isFalse);
+        expect(lostState.errorCode, isNull);
+        expect(
+          lostState.persistenceWarningCode,
+          GameWarningCodes.progressSaveFailed,
+        );
+        expect(viewModel.engine!.session.status, GameStatus.lost);
+        expect(viewModel.engine!.session.score, const Score(4));
+        expect(lostState.boardView!.occupiedCells.length, 4);
+      },
+    );
+
+    test(
+      'should_reset_to_clean_session_with_refreshed_best_score_and_new_tray_when_play_again_called',
+      () async {
+        // Given — Finish a session that achieves a new record (score 4)
+        final factory = HexaLinesFactory(
+          boardRadius: 1,
+          catalog: <Piece<HexColor>>[_radiusOneDefeatPiece],
+        );
+        final progressRepo = FakeProgressRepository();
+        final seedGenerator = FakeSeedGenerator(const [91, 92]);
+        final viewModel = _createHexaLinesViewModel(
+          progressRepo: progressRepo,
+          seedGenerator: seedGenerator,
+          factory: factory,
+        );
+        await viewModel.start();
+        final endedState = await viewModel.submitMove(
+          const PlacePiece(slotIndex: 0, origin: Coord(0, 0)),
+        );
+        expect(endedState.status, GameStatus.lost);
+        expect(endedState.isNewBest, isTrue);
+        expect(endedState.bestScore, 4);
+
+        // When — Trigger playAgain()
+        final restarted = await viewModel.playAgain();
+
+        // Then — Fresh clean session with refreshed bestScore 4, score 0, and full tray
+        expect(restarted.status, GameStatus.playing);
+        expect(restarted.score, 0);
+        expect(restarted.bestScore, 4);
+        expect(restarted.isNewBest, isFalse);
+        expect(restarted.moveCount, 0);
+        expect(restarted.isLoading, isFalse);
+        expect(restarted.isResolving, isFalse);
+        expect(restarted.lastRejection, isNull);
+        expect(restarted.errorCode, isNull);
+        expect(restarted.persistenceWarningCode, isNull);
+        expect(restarted.lastEvents, isEmpty);
+        expect(restarted.boardView!.occupiedCells, isEmpty);
+        expect(restarted.boardView!.tray.length, 3);
+        expect(restarted.boardView!.tray.every((piece) => piece != null), isTrue);
+        expect(viewModel.runningGame!.seed, 92);
+        expect(seedGenerator.callCount, 2);
       },
     );
   });

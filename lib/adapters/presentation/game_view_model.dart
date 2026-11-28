@@ -74,6 +74,8 @@ final class GameViewModel<
     _setState(
       _state.copyWith(
         isLoading: true,
+        isResolving: false,
+        isNewBest: false,
         lastRejection: null,
         errorCode: null,
         persistenceWarningCode: null,
@@ -118,6 +120,14 @@ final class GameViewModel<
     return _state;
   }
 
+  /// Starts a fresh clean [GameSession] with refreshed [Progress], score `0`,
+  /// cleared transient feedback, and a newly dealt initial state (`UC-004`).
+  Future<GameViewState<TBoardView>> playAgain({
+    IGameConfig? config,
+    int? seedOverride,
+    IClock? clock,
+  }) => start(config: config, seedOverride: seedOverride, clock: clock);
+
   /// Submits a single [move] through the generic [SubmitMoveUseCase] (`UC-004`).
   ///
   /// - Ignores concurrent calls while [GameViewState.isResolving] is active or
@@ -159,10 +169,14 @@ final class GameViewModel<
         final session = result.session;
         final boardView = _presenter.present(session.state);
         final needsResolution = _presenter.hasResolutionFeedback(result.events);
+        final updatedBestScore =
+            output.updatedBestScore ?? previousState.bestScore;
 
         _setState(
           previousState.copyWith(
             score: session.score.value,
+            bestScore: updatedBestScore,
+            isNewBest: output.isNewBest ? true : previousState.isNewBest,
             moveCount: session.moveCount,
             status: session.status,
             isResolving: needsResolution,
@@ -170,6 +184,9 @@ final class GameViewModel<
             lastRejection: null,
             lastEvents: result.events,
             errorCode: null,
+            persistenceWarningCode: output.progressSaveFailed
+                ? GameWarningCodes.progressSaveFailed
+                : previousState.persistenceWarningCode,
             canUndo: running.undoable?.canUndo ?? false,
             canRedo: running.undoable?.canRedo ?? false,
             elapsed: running.timed?.elapsed(),
