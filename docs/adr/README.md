@@ -15,6 +15,7 @@ old one and mark the old one `superseded by ADR-NNNN`.
 | [0004](0004-testing-strategy.md) | Hybrid layered testing strategy without real DB | accepted |
 | [0005](0005-hex-axial-coordinate-convention.md) | Pointy-top axial hex coordinates with screen-down `+r` and clockwise rotation | accepted |
 | [0006](0006-engine-capability-decorators.md) | Engine capability decorators, snapshot restore, and `AssembledGame` facets | accepted |
+| [0007](0007-factory-rng-and-piece-source-wiring.md) | Share `IRandomSource` and `IPieceSource` across factory setup and rules | accepted |
 
 ## Not yet recorded
 

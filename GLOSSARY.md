@@ -82,3 +82,17 @@ _Avoid_: LevelProgress, LevelScore
 A player's cumulative, monotonic record for a **GameVariant** — best score and per-level **LevelRecord** entries — that never degrades on retry or synchronization.
 _Avoid_: SaveData, Stats, Profile
 
+### Hexa Lines
+
+**Tray**:
+The fixed-slot set of currently available **Piece** offerings in `hexa_lines` (default 3 nullable slots) that keep stable indices as pieces are placed and replenish together once all slots are empty.
+_Avoid_: Hand, Deck, Queue, Pool
+
+**Combo**:
+The simultaneous clearing of multiple complete **Line**s within a single **Turn**, scaling that turn's clear bonus.
+_Avoid_: Streak, Cascade (when referring to same-turn simultaneous clears)
+
+**Streak**:
+The count of consecutive **Turn**s in `hexa_lines` that cleared at least one **Line**, resetting to zero on any **Turn** that clears none.
+_Avoid_: Chain, Combo (when referring to multi-turn consecutive clears)
+
