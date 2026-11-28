@@ -15,6 +15,7 @@ final class HexBoardWidget extends StatelessWidget {
   final List<Coord> coords;
   final Map<Coord, Color> cellColors;
   final Map<Coord, Color> previewCellColors;
+  final bool? previewIsValid;
   final Set<Coord> highlightedCoords;
   final double padding;
   final void Function(Coord coord)? onCellTap;
@@ -26,6 +27,7 @@ final class HexBoardWidget extends StatelessWidget {
     Iterable<Coord>? coords,
     required this.cellColors,
     this.previewCellColors = const <Coord, Color>{},
+    this.previewIsValid,
     this.highlightedCoords = const <Coord>{},
     this.padding = 8.0,
     this.onCellTap,
@@ -43,6 +45,11 @@ final class HexBoardWidget extends StatelessWidget {
             ? HexaPalette.dark
             : HexaPalette.light);
     final highlightColor = theme.colorScheme.tertiary;
+    final previewBorderColor = previewIsValid == null
+        ? null
+        : (previewIsValid!
+              ? theme.colorScheme.primary
+              : theme.colorScheme.error);
     final coordSet = coords.toSet();
 
     return LayoutBuilder(
@@ -72,6 +79,7 @@ final class HexBoardWidget extends StatelessWidget {
               coords: coords,
               cellColors: cellColors,
               previewCellColors: previewCellColors,
+              previewBorderColor: previewBorderColor,
               highlightedCoords: highlightedCoords,
               emptyCellFill: palette.emptyCellFill,
               hexOutline: palette.hexOutline,
@@ -89,6 +97,7 @@ final class _HexBoardPainter extends CustomPainter {
   final List<Coord> coords;
   final Map<Coord, Color> cellColors;
   final Map<Coord, Color> previewCellColors;
+  final Color? previewBorderColor;
   final Set<Coord> highlightedCoords;
   final Color emptyCellFill;
   final Color hexOutline;
@@ -99,6 +108,7 @@ final class _HexBoardPainter extends CustomPainter {
     required this.coords,
     required this.cellColors,
     required this.previewCellColors,
+    required this.previewBorderColor,
     required this.highlightedCoords,
     required this.emptyCellFill,
     required this.hexOutline,
@@ -121,6 +131,14 @@ final class _HexBoardPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = strokeWidth
       ..strokeJoin = StrokeJoin.round;
+
+    final previewStrokePaint = previewBorderColor == null
+        ? null
+        : (Paint()
+            ..color = previewBorderColor!
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = (geometry.hexSize * 0.1).clamp(1.6, 2.8)
+            ..strokeJoin = StrokeJoin.round);
 
     for (final coord in coords) {
       final path = geometry.hexPath(coord, inset: inset);
@@ -150,6 +168,9 @@ final class _HexBoardPainter extends CustomPainter {
       }
 
       canvas.drawPath(path, strokePaint);
+      if (previewColor != null && previewStrokePaint != null) {
+        canvas.drawPath(path, previewStrokePaint);
+      }
     }
   }
 
@@ -159,6 +180,7 @@ final class _HexBoardPainter extends CustomPainter {
       oldDelegate.coords != coords ||
       oldDelegate.cellColors != cellColors ||
       oldDelegate.previewCellColors != previewCellColors ||
+      oldDelegate.previewBorderColor != previewBorderColor ||
       oldDelegate.highlightedCoords != highlightedCoords ||
       oldDelegate.emptyCellFill != emptyCellFill ||
       oldDelegate.hexOutline != hexOutline ||
