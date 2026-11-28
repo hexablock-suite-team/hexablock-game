@@ -1,5 +1,6 @@
 import 'package:hexa/domain/domain.dart';
 
+import 'persist_session_use_case.dart';
 import 'record_game_result_use_case.dart';
 import 'running_game.dart';
 import 'use_case.dart';
@@ -17,18 +18,21 @@ final class SubmitMoveInput<
 }
 
 /// Result returned by [SubmitMoveUseCase] wrapping the domain [TurnResult]
-/// along with optional terminal progress recording results (`UC-004`, `BR-G3`).
+/// along with optional post-turn persistence results (`UC-004`, `UC-003 A1`,
+/// `BR-G3`).
 final class SubmitMoveOutput<TCell, TState extends IGameState<TCell>> {
   final TurnResult<TState> turnResult;
   final int? updatedBestScore;
   final bool isNewBest;
   final bool progressSaveFailed;
+  final bool sessionSaveFailed;
 
   const SubmitMoveOutput({
     required this.turnResult,
     this.updatedBestScore,
     this.isNewBest = false,
     this.progressSaveFailed = false,
+    this.sessionSaveFailed = false,
   });
 }
 
@@ -36,13 +40,14 @@ final class SubmitMoveOutput<TCell, TState extends IGameState<TCell>> {
 /// [RunningGame] (`UC-004`, `ADR-0008`).
 ///
 /// Variant-agnostic: delegates validation, resolution, scoring, and outcome
-/// evaluation strictly to [IGameEngine.submit]. On accepted terminal turns
-/// ([GameStatus.won] or [GameStatus.lost]), delegates monotonic [Progress]
-/// recording to [RecordGameResultUseCase] without touching repositories
-/// directly; persistence failures are caught non-blockingly so the accepted
-/// [TurnResult] remains synchronized with [IGameEngine.session]. Unexpected
-/// domain exceptions propagate after the engine rolls back atomically so
-/// callers can handle `UC-004 E1`.
+/// evaluation strictly to [IGameEngine.submit]. After every accepted turn,
+/// delegates checkpointing/cleanup to [PersistSessionUseCase], and on accepted
+/// terminal turns ([GameStatus.won] or [GameStatus.lost]) delegates monotonic
+/// [Progress] recording to [RecordGameResultUseCase] without touching
+/// repositories directly. Persistence failures are caught non-blockingly so
+/// the accepted [TurnResult] remains synchronized with [IGameEngine.session].
+/// Unexpected domain exceptions propagate after the engine rolls back
+/// atomically so callers can handle `UC-004 E1`.
 final class SubmitMoveUseCase<
   TCell,
   TMove extends IMove,
@@ -55,9 +60,11 @@ final class SubmitMoveUseCase<
         > {
   final IUseCase<RecordGameResultInput, RecordGameResultOutput>?
   _recordGameResultUseCase;
+  final IUseCase<PersistSessionInput, void>? _persistSessionUseCase;
 
   const SubmitMoveUseCase({
     this._recordGameResultUseCase,
+    this._persistSessionUseCase,
   });
 
   @override
@@ -69,12 +76,25 @@ final class SubmitMoveUseCase<
       return SubmitMoveOutput<TCell, TState>(turnResult: turnResult);
     }
 
+    var sessionSaveFailed = false;
+    final persistUseCase = _persistSessionUseCase;
+    if (persistUseCase != null) {
+      try {
+        await persistUseCase(PersistSessionInput.checkpoint(input.runningGame));
+      } catch (_) {
+        sessionSaveFailed = true;
+      }
+    }
+
     final session = turnResult.session;
     final isTerminal =
         session.status == GameStatus.won || session.status == GameStatus.lost;
     final recordUseCase = _recordGameResultUseCase;
     if (!isTerminal || recordUseCase == null) {
-      return SubmitMoveOutput<TCell, TState>(turnResult: turnResult);
+      return SubmitMoveOutput<TCell, TState>(
+        turnResult: turnResult,
+        sessionSaveFailed: sessionSaveFailed,
+      );
     }
 
     try {
@@ -93,11 +113,13 @@ final class SubmitMoveUseCase<
         turnResult: turnResult,
         updatedBestScore: recorded.progress.bestScore,
         isNewBest: recorded.isNewBest,
+        sessionSaveFailed: sessionSaveFailed,
       );
     } catch (_) {
       return SubmitMoveOutput<TCell, TState>(
         turnResult: turnResult,
         progressSaveFailed: true,
+        sessionSaveFailed: sessionSaveFailed,
       );
     }
   }

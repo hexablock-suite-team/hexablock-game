@@ -1,5 +1,6 @@
 import 'package:hexa/application/application.dart';
 import 'package:hexa/domain/domain.dart';
+import 'package:hexa/domain/variants/hexa_lines/hexa_lines.dart';
 import 'package:test/test.dart';
 
 import '../_support/builders/board_builder.dart';
@@ -7,6 +8,7 @@ import '../_support/fakes/fake_cell.dart';
 import '../_support/fakes/fake_clock.dart';
 import '../_support/fakes/fake_move.dart';
 import '../_support/fakes/fake_progress_repository.dart';
+import '../_support/fakes/fake_saved_session_repository.dart';
 import '../_support/fakes/fake_seed_generator.dart';
 import '../_support/fakes/fake_state.dart';
 import '../_support/fakes/stub_rules.dart';
@@ -179,6 +181,206 @@ void main() {
         expect(output.runningGame.undoable!.canUndo, isFalse);
         expect(output.runningGame.timed, isNotNull);
         expect(output.runningGame.timed!.elapsed(), Duration.zero);
+      },
+    );
+
+    test(
+      'should_restore_saved_hexa_lines_session_and_refill_identical_tray_when_resume_true',
+      () async {
+        // Given — Two identical Hexa Lines games started with seed 202611
+        final factory = HexaLinesFactory();
+        final savedSessionRepo = FakeSavedSessionRepository();
+        final persistUseCase = PersistSessionUseCase(
+          savedSessionRepository: savedSessionRepo,
+        );
+        final startUseCase =
+            StartGameUseCase<HexColor, PlacePiece, LinesState>(
+              progressRepository: FakeProgressRepository(),
+              seedGenerator: FakeSeedGenerator(const [202611, 202611, 999999]),
+              savedSessionRepository: savedSessionRepo,
+              persistSessionUseCase: persistUseCase,
+            );
+        final submitUseCase =
+            SubmitMoveUseCase<HexColor, PlacePiece, LinesState>(
+              persistSessionUseCase: persistUseCase,
+            );
+
+        // Reference uninterrupted session
+        final uninterrupted = (await startUseCase(
+          StartGameInput(
+            factory: factory,
+            config: const EndlessConfig(seed: 202611),
+          ),
+        )).runningGame;
+
+        // Session to interrupt after 2 moves (leaving 1 tray piece before refill)
+        final original = (await startUseCase(
+          StartGameInput(
+            factory: factory,
+            config: const EndlessConfig(seed: 202611),
+          ),
+        )).runningGame;
+
+        Coord findValidOrigin(LinesState state, int slot) {
+          final piece = state.tray[slot]!;
+          for (final coord in state.board.shape.cells()) {
+            if (state.board.canPlace(piece, coord)) {
+              return coord;
+            }
+          }
+          throw StateError('Expected valid origin for slot $slot');
+        }
+
+        // Play moves 0 and 1 on both sessions (and trigger a first refill + 1 more move
+        // so RNG has definitely advanced past the initial deal!).
+        for (var turn = 0; turn < 4; turn++) {
+          final slot = turn % 3;
+          final origin = findValidOrigin(original.session.state, slot);
+          final move = PlacePiece(slotIndex: slot, origin: origin);
+          final uninterruptedOut = uninterrupted.engine.submit(move);
+          final originalOut = await submitUseCase(
+            SubmitMoveInput(runningGame: original, move: move),
+          );
+          expect(uninterruptedOut.accepted, isTrue);
+          expect(originalOut.turnResult.accepted, isTrue);
+        }
+
+        expect(original.session.moveCount, 4);
+        expect(await savedSessionRepo.hasSavedSession('hexa_lines'), isTrue);
+
+        // When — Resume saved session via StartGameUseCase(resume: true)
+        final resumedOut = await startUseCase(
+          StartGameInput(factory: factory, resume: true),
+        );
+        final resumed = resumedOut.runningGame;
+
+        // Then — Restored state matches exact board, tray, streak, score, moveCount
+        expect(resumed.seed, 202611);
+        expect(resumed.session.moveCount, original.session.moveCount);
+        expect(resumed.session.score, original.session.score);
+        expect(resumed.session.status, GameStatus.playing);
+        expect(
+          resumed.session.state.board.cells,
+          original.session.state.board.cells,
+        );
+        expect(resumed.session.state.tray, original.session.state.tray);
+        expect(resumed.session.state.streak, original.session.state.streak);
+
+        // When — Finish the remaining 2 tray pieces to trigger a full Tray refill
+        for (final slot in const <int>[1, 2]) {
+          final origin = findValidOrigin(resumed.session.state, slot);
+          final move = PlacePiece(slotIndex: slot, origin: origin);
+          final refTurn = uninterrupted.engine.submit(move);
+          final resumedTurn = (await submitUseCase(
+            SubmitMoveInput(runningGame: resumed, move: move),
+          )).turnResult;
+          expect(refTurn.accepted, isTrue);
+          expect(resumedTurn.accepted, isTrue);
+        }
+
+        // Then — Subsequent refilled Tray pieces match uninterrupted session bit-for-bit!
+        expect(
+          resumed.session.state.tray,
+          uninterrupted.session.state.tray,
+        );
+        expect(resumed.session.score, uninterrupted.session.score);
+        expect(resumed.session.moveCount, uninterrupted.session.moveCount);
+      },
+    );
+
+    test(
+      'should_start_fresh_game_when_resume_true_and_no_saved_session_exists',
+      () async {
+        // Given
+        final factory = _makeFakeVariantFactory(gameId: 'empty_resume');
+        final savedSessionRepo = FakeSavedSessionRepository();
+        final useCase = StartGameUseCase<FakeCell, FakeMove, FakeState>(
+          progressRepository: FakeProgressRepository(),
+          seedGenerator: FakeSeedGenerator(const [808]),
+          savedSessionRepository: savedSessionRepo,
+          persistSessionUseCase: PersistSessionUseCase(
+            savedSessionRepository: savedSessionRepo,
+          ),
+        );
+
+        // When
+        final output = await useCase(
+          StartGameInput(factory: factory, resume: true),
+        );
+
+        // Then
+        expect(output.runningGame.seed, 808);
+        expect(output.runningGame.session.moveCount, 0);
+        expect(output.runningGame.session.status, GameStatus.playing);
+      },
+    );
+
+    test(
+      'should_discard_saved_session_and_start_fresh_when_resume_false',
+      () async {
+        // Given
+        final factory = _makeFakeVariantFactory(gameId: 'discard_on_start');
+        final savedSessionRepo = FakeSavedSessionRepository();
+        final persistUseCase = PersistSessionUseCase(
+          savedSessionRepository: savedSessionRepo,
+        );
+        final useCase = StartGameUseCase<FakeCell, FakeMove, FakeState>(
+          progressRepository: FakeProgressRepository(),
+          seedGenerator: FakeSeedGenerator(const [100, 200]),
+          savedSessionRepository: savedSessionRepo,
+          persistSessionUseCase: persistUseCase,
+        );
+        final first = (await useCase(StartGameInput(factory: factory)))
+            .runningGame;
+        first.engine.submit(const FakeMove.place(Coord(0, 0), 'A'));
+        await persistUseCase(PersistSessionInput.checkpoint(first));
+        expect(
+          await savedSessionRepo.hasSavedSession('discard_on_start'),
+          isTrue,
+        );
+
+        // When — Start a fresh game (resume: false)
+        final second = await useCase(
+          StartGameInput(factory: factory, resume: false),
+        );
+
+        // Then — Previous saved session deleted and fresh seed used
+        expect(
+          await savedSessionRepo.hasSavedSession('discard_on_start'),
+          isFalse,
+        );
+        expect(second.runningGame.seed, 200);
+        expect(second.runningGame.session.moveCount, 0);
+        expect(second.runningGame.session.score, Score.zero);
+        expect(second.runningGame.session.state.board.occupiedCount, 0);
+      },
+    );
+
+    test(
+      'should_start_fresh_game_non_blockingly_when_discarding_saved_session_fails',
+      () async {
+        // Given
+        final factory = _makeFakeVariantFactory(gameId: 'faulty_discard');
+        final savedSessionRepo = FakeSavedSessionRepository(
+          deleteError: StateError('cannot delete'),
+        );
+        final useCase = StartGameUseCase<FakeCell, FakeMove, FakeState>(
+          progressRepository: FakeProgressRepository(),
+          seedGenerator: FakeSeedGenerator(const [333]),
+          savedSessionRepository: savedSessionRepo,
+          persistSessionUseCase: PersistSessionUseCase(
+            savedSessionRepository: savedSessionRepo,
+          ),
+        );
+
+        // When
+        final output = await useCase(
+          StartGameInput(factory: factory, resume: false),
+        );
+
+        // Then
+        expect(output.runningGame.seed, 333);
+        expect(output.runningGame.session.status, GameStatus.playing);
       },
     );
   });

@@ -1,7 +1,9 @@
 import 'package:hexa/domain/domain.dart';
 
 import '../ports/progress_repository.dart';
+import '../ports/saved_session_repository.dart';
 import '../ports/seed_generator.dart';
+import 'persist_session_use_case.dart';
 import 'running_game.dart';
 import 'use_case.dart';
 
@@ -15,12 +17,14 @@ final class StartGameInput<
   final IGameConfig? config;
   final int? seedOverride;
   final IClock? clock;
+  final bool resume;
 
   const StartGameInput({
     required this.factory,
     this.config,
     this.seedOverride,
     this.clock,
+    this.resume = false,
   });
 }
 
@@ -34,16 +38,19 @@ final class StartGameOutput<
   final RunningGame<TCell, TMove, TState> runningGame;
   final Progress progress;
   final bool progressLoadFailed;
+  final bool resumed;
 
   const StartGameOutput({
     required this.runningGame,
     required this.progress,
     this.progressLoadFailed = false,
+    this.resumed = false,
   });
 }
 
 /// Generic use case starting a clean, deterministically seeded [GameSession]
-/// for any [IGameVariantFactory] (`UC-003`, `ADR-0008`).
+/// or resuming a [SavedSession] for any [IGameVariantFactory] (`UC-003`,
+/// `UC-003 A1`, `ADR-0008`).
 ///
 /// Reads existing [Progress] without mutating storage (`BR-001-2`). Progress
 /// read failures are non-blocking and surfaced via
@@ -61,37 +68,84 @@ final class StartGameUseCase<
   final IProgressRepository _progressRepository;
   final ISeedGenerator _seedGenerator;
   final GameEngineAssembler _assembler;
+  final ISavedSessionRepository? _savedSessionRepository;
+  final IUseCase<PersistSessionInput, void>? _persistSessionUseCase;
 
   const StartGameUseCase({
     required this._progressRepository,
     required this._seedGenerator,
     this._assembler = const GameEngineAssembler(),
+    this._savedSessionRepository,
+    this._persistSessionUseCase,
   });
 
   @override
   Future<StartGameOutput<TCell, TMove, TState>> call(
     StartGameInput<TCell, TMove, TState> input,
   ) async {
-    final IGameConfig effectiveConfig;
-    final int seed;
-
-    if (input.config != null) {
-      effectiveConfig = input.config!;
-      seed =
-          input.seedOverride ??
-          (effectiveConfig is EndlessConfig ? effectiveConfig.seed : 0);
+    SavedSession<TState>? saved;
+    if (input.resume) {
+      final savedSessionRepo = _savedSessionRepository;
+      if (savedSessionRepo != null) {
+        try {
+          saved = await savedSessionRepo.load<TState>(input.factory.gameId);
+        } catch (_) {
+          saved = null;
+        }
+      }
     } else {
-      seed = input.seedOverride ?? _seedGenerator.nextSeed();
-      effectiveConfig = EndlessConfig(seed: seed);
+      final persistUseCase = _persistSessionUseCase;
+      if (persistUseCase != null) {
+        try {
+          await persistUseCase(
+            PersistSessionInput.discard(input.factory.gameId),
+          );
+        } catch (_) {
+          // Non-blocking: starting a fresh game is never blocked by discard errors.
+        }
+      }
     }
 
-    final rng = SeededRandom(seed);
-    final assembled = _assembler.assemble(
-      input.factory,
-      effectiveConfig,
-      rng: rng,
-      clock: input.clock,
-    );
+    final IGameConfig effectiveConfig;
+    final int seed;
+    final SeededRandom rng;
+    final AssembledGame<TCell, TMove, TState> assembled;
+    final bool resumed;
+
+    if (saved != null) {
+      seed = saved.seed;
+      effectiveConfig = input.config ?? EndlessConfig(seed: seed);
+      rng = SeededRandom(seed);
+      assembled = _assembler.assemble(
+        input.factory,
+        effectiveConfig,
+        rng: rng,
+        clock: input.clock,
+      );
+      if (saved.snapshot.rng != null) {
+        rng.restore(saved.snapshot.rng!);
+      }
+      assembled.engine.restore(saved.snapshot.session);
+      resumed = true;
+    } else {
+      if (input.config != null) {
+        effectiveConfig = input.config!;
+        seed =
+            input.seedOverride ??
+            (effectiveConfig is EndlessConfig ? effectiveConfig.seed : 0);
+      } else {
+        seed = input.seedOverride ?? _seedGenerator.nextSeed();
+        effectiveConfig = EndlessConfig(seed: seed);
+      }
+      rng = SeededRandom(seed);
+      assembled = _assembler.assemble(
+        input.factory,
+        effectiveConfig,
+        rng: rng,
+        clock: input.clock,
+      );
+      resumed = false;
+    }
 
     var progressLoadFailed = false;
     Progress? stored;
@@ -115,6 +169,7 @@ final class StartGameUseCase<
       runningGame: runningGame,
       progress: progress,
       progressLoadFailed: progressLoadFailed,
+      resumed: resumed,
     );
   }
 }

@@ -6,6 +6,7 @@ import '../_support/builders/board_builder.dart';
 import '../_support/fakes/fake_cell.dart';
 import '../_support/fakes/fake_move.dart';
 import '../_support/fakes/fake_progress_repository.dart';
+import '../_support/fakes/fake_saved_session_repository.dart';
 import '../_support/fakes/fake_seed_generator.dart';
 import '../_support/fakes/fake_state.dart';
 import '../_support/fakes/stub_rules.dart';
@@ -254,6 +255,128 @@ void main() {
         expect(output.updatedBestScore, isNull);
         expect(output.isNewBest, isFalse);
         expect(progressRepo.snapshot['fake_variant']!.bestScore, 20);
+      },
+    );
+
+    test(
+      'should_delegate_checkpoint_to_persist_session_use_case_when_move_accepted_and_skip_when_rejected',
+      () async {
+        // Given
+        final runningGame = await _startFakeGame(pointsPerTurn: 20);
+        final savedSessionRepo = FakeSavedSessionRepository();
+        final useCase = SubmitMoveUseCase<FakeCell, FakeMove, FakeState>(
+          persistSessionUseCase: PersistSessionUseCase(
+            savedSessionRepository: savedSessionRepo,
+          ),
+        );
+
+        // When — Rejected move
+        final rejected = await useCase(
+          SubmitMoveInput<FakeCell, FakeMove, FakeState>(
+            runningGame: runningGame,
+            move: const FakeMove.invalid(),
+          ),
+        );
+
+        // Then — Rejected move does not checkpoint
+        expect(rejected.turnResult.accepted, isFalse);
+        expect(rejected.sessionSaveFailed, isFalse);
+        expect(savedSessionRepo.saveCount, 0);
+        expect(await savedSessionRepo.hasSavedSession('fake_variant'), isFalse);
+
+        // When — Accepted non-terminal move
+        final accepted = await useCase(
+          SubmitMoveInput<FakeCell, FakeMove, FakeState>(
+            runningGame: runningGame,
+            move: const FakeMove.place(Coord(0, 0), 'A'),
+          ),
+        );
+
+        // Then — SavedSession checkpointed with moveCount 1
+        expect(accepted.turnResult.accepted, isTrue);
+        expect(accepted.sessionSaveFailed, isFalse);
+        expect(savedSessionRepo.saveCount, 1);
+        final saved = await savedSessionRepo.load<FakeState>('fake_variant');
+        expect(saved, isNotNull);
+        expect(saved!.snapshot.session.moveCount, 1);
+        expect(saved.snapshot.session.score, const Score(20));
+      },
+    );
+
+    test(
+      'should_delete_saved_session_and_record_progress_when_terminal_move_accepted',
+      () async {
+        // Given
+        final runningGame = await _startFakeGame(pointsPerTurn: 50);
+        final progressRepo = FakeProgressRepository();
+        final savedSessionRepo = FakeSavedSessionRepository();
+        final useCase = SubmitMoveUseCase<FakeCell, FakeMove, FakeState>(
+          recordGameResultUseCase: RecordGameResultUseCase(
+            progressRepository: progressRepo,
+          ),
+          persistSessionUseCase: PersistSessionUseCase(
+            savedSessionRepository: savedSessionRepo,
+          ),
+        );
+
+        // Non-terminal move creates saved session
+        await useCase(
+          SubmitMoveInput<FakeCell, FakeMove, FakeState>(
+            runningGame: runningGame,
+            move: const FakeMove.place(Coord(0, 0), 'A'),
+          ),
+        );
+        expect(await savedSessionRepo.hasSavedSession('fake_variant'), isTrue);
+
+        // When — Terminal defeat move
+        final terminal = await useCase(
+          SubmitMoveInput<FakeCell, FakeMove, FakeState>(
+            runningGame: runningGame,
+            move: const FakeMove.lose(),
+          ),
+        );
+
+        // Then — Saved session deleted AND progress recorded
+        expect(terminal.turnResult.accepted, isTrue);
+        expect(terminal.turnResult.session.status, GameStatus.lost);
+        expect(terminal.sessionSaveFailed, isFalse);
+        expect(terminal.progressSaveFailed, isFalse);
+        expect(terminal.updatedBestScore, 100);
+        expect(terminal.isNewBest, isTrue);
+        expect(await savedSessionRepo.hasSavedSession('fake_variant'), isFalse);
+        expect(savedSessionRepo.deleteCount, 1);
+      },
+    );
+
+    test(
+      'should_preserve_accepted_turn_and_flag_session_save_failed_when_checkpoint_throws',
+      () async {
+        // Given
+        final runningGame = await _startFakeGame(pointsPerTurn: 35);
+        final savedSessionRepo = FakeSavedSessionRepository(
+          writeError: StateError('session storage full'),
+        );
+        final useCase = SubmitMoveUseCase<FakeCell, FakeMove, FakeState>(
+          persistSessionUseCase: PersistSessionUseCase(
+            savedSessionRepository: savedSessionRepo,
+          ),
+        );
+
+        // When
+        final output = await useCase(
+          SubmitMoveInput<FakeCell, FakeMove, FakeState>(
+            runningGame: runningGame,
+            move: const FakeMove.place(Coord(0, 0), 'Z'),
+          ),
+        );
+
+        // Then — Accepted turn preserved and synced with engine, warning flagged
+        expect(output.turnResult.accepted, isTrue);
+        expect(output.turnResult.session.score, const Score(35));
+        expect(output.turnResult.session.moveCount, 1);
+        expect(output.turnResult.session, runningGame.session);
+        expect(output.sessionSaveFailed, isTrue);
+        expect(output.progressSaveFailed, isFalse);
       },
     );
   });

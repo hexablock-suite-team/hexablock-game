@@ -1,6 +1,7 @@
 import 'package:hexa/domain/domain.dart';
 
 import '../ports/progress_repository.dart';
+import '../ports/saved_session_repository.dart';
 import 'use_case.dart';
 
 /// Read-only summary of a single registered [IGameVariant] shown on Home.
@@ -79,10 +80,12 @@ final class HomeSummary {
 final class LoadHomeUseCase implements IUseCase<NoParams, HomeSummary> {
   final GameVariantRegistry _registry;
   final IProgressRepository _progressRepository;
+  final ISavedSessionRepository? _savedSessionRepository;
 
   const LoadHomeUseCase({
     required this._registry,
     required this._progressRepository,
+    this._savedSessionRepository,
   });
 
   @override
@@ -96,19 +99,34 @@ final class LoadHomeUseCase implements IUseCase<NoParams, HomeSummary> {
       progressLoadFailed = true;
     }
 
-    final items = _registry.all.map((variant) {
+    final savedSessionRepo = _savedSessionRepository;
+    final items = <VariantHomeItem>[];
+    for (final variant in _registry.all) {
       final progress = progressByGame[variant.gameId];
       final bestScore = progress?.bestScore ?? 0;
       final hasRecord =
           progress != null &&
           (progress.bestScore > 0 || progress.levelRecords.isNotEmpty);
-      return VariantHomeItem(
-        gameId: variant.gameId,
-        mode: variant.mode,
-        bestScore: bestScore,
-        hasRecord: hasRecord,
+      var hasSavedSession = false;
+      if (savedSessionRepo != null) {
+        try {
+          hasSavedSession = await savedSessionRepo.hasSavedSession(
+            variant.gameId,
+          );
+        } catch (_) {
+          hasSavedSession = false;
+        }
+      }
+      items.add(
+        VariantHomeItem(
+          gameId: variant.gameId,
+          mode: variant.mode,
+          bestScore: bestScore,
+          hasRecord: hasRecord,
+          hasSavedSession: hasSavedSession,
+        ),
       );
-    });
+    }
 
     return HomeSummary(
       variants: items,
