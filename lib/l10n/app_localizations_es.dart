@@ -108,4 +108,29 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get unexpectedTurnError =>
       'Ocurrió un error al aplicar tu movimiento. Inténtalo de nuevo.';
+
+  @override
+  String get progressSaveWarning =>
+      'No se pudo guardar tu progreso. Tu puntuación final se muestra abajo.';
+
+  @override
+  String get gameOverTitle => 'Fin de la partida';
+
+  @override
+  String get victoryTitle => '¡Victoria!';
+
+  @override
+  String get newRecordBadge => '¡Nuevo récord!';
+
+  @override
+  String get finalScoreLabel => 'Puntuación final';
+
+  @override
+  String get bestScoreTitle => 'Mejor puntuación';
+
+  @override
+  String get playAgainAction => 'Jugar de nuevo';
+
+  @override
+  String get homeAction => 'Inicio';
 }

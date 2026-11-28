@@ -110,4 +110,29 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get unexpectedTurnError =>
       'Something went wrong while applying your move. Please try again.';
+
+  @override
+  String get progressSaveWarning =>
+      'Could not save your progress. Your final score is shown below.';
+
+  @override
+  String get gameOverTitle => 'Game Over';
+
+  @override
+  String get victoryTitle => 'Victory!';
+
+  @override
+  String get newRecordBadge => 'New Record!';
+
+  @override
+  String get finalScoreLabel => 'Final Score';
+
+  @override
+  String get bestScoreTitle => 'Best Score';
+
+  @override
+  String get playAgainAction => 'Play Again';
+
+  @override
+  String get homeAction => 'Home';
 }

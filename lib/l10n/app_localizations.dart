@@ -272,6 +272,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Something went wrong while applying your move. Please try again.'**
   String get unexpectedTurnError;
+
+  /// Non-blocking warning shown on the Game screen when saving terminal progress fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save your progress. Your final score is shown below.'**
+  String get progressSaveWarning;
+
+  /// Headline displayed in the terminal overlay when the player loses.
+  ///
+  /// In en, this message translates to:
+  /// **'Game Over'**
+  String get gameOverTitle;
+
+  /// Headline displayed in the terminal overlay when the player wins.
+  ///
+  /// In en, this message translates to:
+  /// **'Victory!'**
+  String get victoryTitle;
+
+  /// Badge displayed in the terminal overlay when the player beats their prior best score.
+  ///
+  /// In en, this message translates to:
+  /// **'New Record!'**
+  String get newRecordBadge;
+
+  /// Label for the final score shown in the terminal game overlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Final Score'**
+  String get finalScoreLabel;
+
+  /// Label for the player's best score shown in the terminal game overlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Best Score'**
+  String get bestScoreTitle;
+
+  /// Primary button label in the terminal overlay to start a fresh game session.
+  ///
+  /// In en, this message translates to:
+  /// **'Play Again'**
+  String get playAgainAction;
+
+  /// Secondary button label in the terminal overlay to return to the Home screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get homeAction;
 }
 
 class _AppLocalizationsDelegate

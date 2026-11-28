@@ -127,5 +127,37 @@
   "unexpectedTurnError": "Something went wrong while applying your move. Please try again.",
   "@unexpectedTurnError": {
     "description": "Generic localized error message shown when an unexpected exception occurs during turn execution."
+  },
+  "progressSaveWarning": "Could not save your progress. Your final score is shown below.",
+  "@progressSaveWarning": {
+    "description": "Non-blocking warning shown on the Game screen when saving terminal progress fails."
+  },
+  "gameOverTitle": "Game Over",
+  "@gameOverTitle": {
+    "description": "Headline displayed in the terminal overlay when the player loses."
+  },
+  "victoryTitle": "Victory!",
+  "@victoryTitle": {
+    "description": "Headline displayed in the terminal overlay when the player wins."
+  },
+  "newRecordBadge": "New Record!",
+  "@newRecordBadge": {
+    "description": "Badge displayed in the terminal overlay when the player beats their prior best score."
+  },
+  "finalScoreLabel": "Final Score",
+  "@finalScoreLabel": {
+    "description": "Label for the final score shown in the terminal game overlay."
+  },
+  "bestScoreTitle": "Best Score",
+  "@bestScoreTitle": {
+    "description": "Label for the player's best score shown in the terminal game overlay."
+  },
+  "playAgainAction": "Play Again",
+  "@playAgainAction": {
+    "description": "Primary button label in the terminal overlay to start a fresh game session."
+  },
+  "homeAction": "Home",
+  "@homeAction": {
+    "description": "Secondary button label in the terminal overlay to return to the Home screen."
   }
 }

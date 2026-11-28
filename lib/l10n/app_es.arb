@@ -28,5 +28,13 @@
   "rejectionPaused": "La partida está en pausa.",
   "rejectionResolving": "Espera a que termine el movimiento actual.",
   "rejectionTimeExpired": "Se acabó el tiempo.",
-  "unexpectedTurnError": "Ocurrió un error al aplicar tu movimiento. Inténtalo de nuevo."
+  "unexpectedTurnError": "Ocurrió un error al aplicar tu movimiento. Inténtalo de nuevo.",
+  "progressSaveWarning": "No se pudo guardar tu progreso. Tu puntuación final se muestra abajo.",
+  "gameOverTitle": "Fin de la partida",
+  "victoryTitle": "¡Victoria!",
+  "newRecordBadge": "¡Nuevo récord!",
+  "finalScoreLabel": "Puntuación final",
+  "bestScoreTitle": "Mejor puntuación",
+  "playAgainAction": "Jugar de nuevo",
+  "homeAction": "Inicio"
 }
