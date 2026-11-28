@@ -1,0 +1,67 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hexa/adapters/adapters.dart';
+import 'package:hexa/application/application.dart';
+import 'package:hexa/domain/domain.dart';
+import 'package:hexa/domain/variants/hexa_lines/hexa_lines.dart';
+
+import '../persistence/in_memory_progress_repository.dart';
+
+/// Composition-root registry of enabled [IGameVariant] factories.
+final gameVariantRegistryProvider = Provider<GameVariantRegistry>((ref) {
+  final registry = GameVariantRegistry()..register(HexaLinesFactory());
+  return registry;
+});
+
+/// Root persistence port for player [Progress]. Override in tests.
+final progressRepositoryProvider = Provider<IProgressRepository>((ref) {
+  return InMemoryProgressRepository();
+});
+
+/// Generic use case for loading Home summaries.
+final loadHomeUseCaseProvider = Provider<LoadHomeUseCase>((ref) {
+  return LoadHomeUseCase(
+    registry: ref.watch(gameVariantRegistryProvider),
+    progressRepository: ref.watch(progressRepositoryProvider),
+  );
+});
+
+/// Thin Riverpod 3.x adapter bridging the Flutter-free [HomeViewModel]
+/// (`ADR-0003`).
+final homeControllerProvider =
+    NotifierProvider.autoDispose<HomeNotifier, HomeViewState>(HomeNotifier.new);
+
+final class HomeNotifier extends Notifier<HomeViewState> {
+  late HomeViewModel _viewModel;
+
+  @override
+  HomeViewState build() {
+    final useCase = ref.watch(loadHomeUseCaseProvider);
+    _viewModel = HomeViewModel(loadHomeUseCase: useCase);
+
+    void onStateChanged(HomeViewState next) {
+      if (ref.mounted) {
+        state = next;
+      }
+    }
+
+    _viewModel.addListener(onStateChanged);
+    ref.onDispose(() {
+      _viewModel.removeListener(onStateChanged);
+      _viewModel.dispose();
+    });
+
+    unawaited(Future<void>.microtask(_viewModel.load));
+    return _viewModel.state;
+  }
+
+  /// Reloads registered variants and local [Progress] summaries.
+  Future<void> refresh() async {
+    await _viewModel.load();
+  }
+
+  /// Resolves a variant selection without mutating stored [Progress] (`BR-001-2`).
+  VariantSummaryView? selectVariant(String gameId) =>
+      _viewModel.selectVariant(gameId);
+}
