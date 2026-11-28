@@ -3,6 +3,53 @@ import 'package:hexa/domain/variants/hexa_lines/hexa_lines.dart';
 
 import 'variant_presenter.dart';
 
+/// Pure-Dart placement preview snapshot computed exclusively from domain
+/// [Board.canPlace] and [Piece.translate] rules (`ADR-0003`).
+final class HexaLinesPlacementPreview {
+  final Map<Coord, HexColor> cells;
+  final bool isValid;
+
+  HexaLinesPlacementPreview({
+    required Map<Coord, HexColor> cells,
+    required this.isValid,
+  }) : cells = Map<Coord, HexColor>.unmodifiable(cells);
+
+  const HexaLinesPlacementPreview.empty()
+    : cells = const <Coord, HexColor>{},
+      isValid = false;
+
+  List<Coord> get coords => List<Coord>.unmodifiable(cells.keys);
+
+  bool get isEmpty => cells.isEmpty;
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! HexaLinesPlacementPreview) return false;
+    if (other.isValid != isValid || other.cells.length != cells.length) {
+      return false;
+    }
+    for (final entry in cells.entries) {
+      if (other.cells[entry.key] != entry.value) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    isValid,
+    Object.hashAllUnordered(
+      cells.entries.map((entry) => Object.hash(entry.key, entry.value)),
+    ),
+  );
+
+  @override
+  String toString() =>
+      'HexaLinesPlacementPreview(cells: ${cells.length}, isValid: $isValid)';
+}
+
 /// Immutable presentation snapshot of the Hexa Lines board, fixed-slot [tray],
 /// and active [streak] (`ADR-0008`).
 ///
@@ -39,30 +86,30 @@ final class HexaLinesBoardView {
 
   /// Returns `true` if the [Piece] in [slotIndex] can legally be placed at
   /// [origin] on the current board according to domain [Board.canPlace] rules.
-  bool canPlace(int slotIndex, Coord origin) {
-    if (slotIndex < 0 || slotIndex >= tray.length) {
-      return false;
-    }
-    final piece = tray[slotIndex];
-    if (piece == null) {
-      return false;
-    }
-    return _board.canPlace(piece, origin);
-  }
+  bool canPlace(int slotIndex, Coord origin) =>
+      previewPlacement(slotIndex, origin).isValid;
 
   /// Returns the translated board [Coord]s for the piece in [slotIndex] anchored
   /// at [origin], or an empty list if [slotIndex] is invalid or empty.
-  List<Coord> previewCoords(int slotIndex, Coord origin) {
+  List<Coord> previewCoords(int slotIndex, Coord origin) =>
+      previewPlacement(slotIndex, origin).coords;
+
+  /// Computes the pure-Dart [HexaLinesPlacementPreview] for placing the piece
+  /// in [slotIndex] anchored at [origin].
+  HexaLinesPlacementPreview previewPlacement(int slotIndex, Coord origin) {
     if (slotIndex < 0 || slotIndex >= tray.length) {
-      return const <Coord>[];
+      return const HexaLinesPlacementPreview.empty();
     }
     final piece = tray[slotIndex];
     if (piece == null) {
-      return const <Coord>[];
+      return const HexaLinesPlacementPreview.empty();
     }
-    return <Coord>[
-      for (final (coord, _) in piece.translate(origin)) coord,
-    ];
+    return HexaLinesPlacementPreview(
+      cells: <Coord, HexColor>{
+        for (final (coord, color) in piece.translate(origin)) coord: color,
+      },
+      isValid: _board.canPlace(piece, origin),
+    );
   }
 
   @override
@@ -134,14 +181,33 @@ final class HexaLinesPresenter
 
   /// Pure-Dart placement preview validation delegating directly to domain
   /// [Board.canPlace] so Flutter widgets never duplicate game rules.
-  bool canPlace(LinesState state, int slotIndex, Coord origin) {
+  bool canPlace(LinesState state, int slotIndex, Coord origin) =>
+      previewPlacement(state, slotIndex, origin).isValid;
+
+  /// Returns the translated [Coord]s for the piece in [slotIndex] anchored at
+  /// [origin], or an empty list when the slot is empty or out of bounds.
+  List<Coord> previewCoords(LinesState state, int slotIndex, Coord origin) =>
+      previewPlacement(state, slotIndex, origin).coords;
+
+  /// Computes the pure-Dart [HexaLinesPlacementPreview] for placing the piece
+  /// in [slotIndex] anchored at [origin] on [state.board].
+  HexaLinesPlacementPreview previewPlacement(
+    LinesState state,
+    int slotIndex,
+    Coord origin,
+  ) {
     if (slotIndex < 0 || slotIndex >= state.tray.length) {
-      return false;
+      return const HexaLinesPlacementPreview.empty();
     }
     final piece = state.tray[slotIndex];
     if (piece == null) {
-      return false;
+      return const HexaLinesPlacementPreview.empty();
     }
-    return state.board.canPlace(piece, origin);
+    return HexaLinesPlacementPreview(
+      cells: <Coord, HexColor>{
+        for (final (coord, color) in piece.translate(origin)) coord: color,
+      },
+      isValid: state.board.canPlace(piece, origin),
+    );
   }
 }
