@@ -114,4 +114,32 @@ final class GameRobot {
         tester.widget<HexPiecePreview>(trayPiecePreview(i)).cells,
     ];
   }
+
+  Finder get gameOverOverlay => find.byKey(const Key('game_over_overlay'));
+
+  Finder get gameOverTitle => find.byKey(const Key('game_over_title'));
+
+  Finder get newRecordBadge =>
+      find.byKey(const Key('game_over_new_record_badge'));
+
+  Finder get gameOverFinalScore =>
+      find.byKey(const Key('game_over_final_score'));
+
+  Finder get gameOverBestScore => find.byKey(const Key('game_over_best_score'));
+
+  Finder get playAgainButton =>
+      find.byKey(const Key('game_over_play_again_button'));
+
+  Finder get overlayHomeButton =>
+      find.byKey(const Key('game_over_home_button'));
+
+  Future<void> tapPlayAgain() async {
+    await tester.tap(playAgainButton);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapOverlayHome() async {
+    await tester.tap(overlayHomeButton);
+    await tester.pumpAndSettle();
+  }
 }

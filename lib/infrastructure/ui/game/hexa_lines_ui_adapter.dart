@@ -51,6 +51,11 @@ final class HexaLinesSessionController implements IGameSessionController {
     await viewModel.start();
   }
 
+  @override
+  Future<void> playAgain() async {
+    await viewModel.playAgain();
+  }
+
   /// Submits a [PlacePiece] move for [slotIndex] anchored at axial [origin].
   Future<void> submitPlacePiece(int slotIndex, Coord origin) async {
     await viewModel.submitMove(
@@ -101,8 +106,10 @@ final class HexaLinesUiAdapter implements IVariantUiAdapter {
       progressRepository: ref.read(progressRepositoryProvider),
       seedGenerator: ref.read(seedGeneratorProvider),
     );
-    const submitMoveUseCase =
-        SubmitMoveUseCase<HexColor, PlacePiece, LinesState>();
+    final submitMoveUseCase =
+        SubmitMoveUseCase<HexColor, PlacePiece, LinesState>(
+          recordGameResultUseCase: ref.read(recordGameResultUseCaseProvider),
+        );
     final viewModel =
         GameViewModel<HexColor, PlacePiece, LinesState, HexaLinesBoardView>(
           gameId: _factory.gameId,

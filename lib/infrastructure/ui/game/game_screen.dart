@@ -160,7 +160,26 @@ final class _GameScreenState extends ConsumerState<GameScreen> {
                       Expanded(
                         child: state.isLoading && state.boardView == null
                             ? const Center(child: CircularProgressIndicator())
-                            : adapter.buildPlayArea(context, controller, state),
+                            : Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  adapter.buildPlayArea(
+                                    context,
+                                    controller,
+                                    state,
+                                  ),
+                                  if (_shouldShowTerminalOverlay(state))
+                                    _GameTerminalOverlay(
+                                      status: state.status,
+                                      finalScore: state.score,
+                                      bestScore: state.bestScore,
+                                      isNewBest: state.isNewBest,
+                                      onPlayAgain: () =>
+                                          unawaited(controller.playAgain()),
+                                      onHome: () => Navigator.of(context).pop(),
+                                    ),
+                                ],
+                              ),
                       ),
                     ],
                   ),
@@ -170,9 +189,16 @@ final class _GameScreenState extends ConsumerState<GameScreen> {
     );
   }
 
+  bool _shouldShowTerminalOverlay(GameViewState<Object?> state) {
+    final isTerminal =
+        state.status == GameStatus.lost || state.status == GameStatus.won;
+    return isTerminal && !state.isResolving && !state.isLoading;
+  }
+
   String _localizeWarning(AppLocalizations l10n, String code) {
     return switch (code) {
       GameWarningCodes.progressLoadFailed => l10n.progressLoadWarning,
+      GameWarningCodes.progressSaveFailed => l10n.progressSaveWarning,
       _ => l10n.progressLoadWarning,
     };
   }
@@ -327,6 +353,147 @@ final class _GameFeedbackBanner extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+final class _GameTerminalOverlay extends StatelessWidget {
+  final GameStatus status;
+  final int finalScore;
+  final int bestScore;
+  final bool isNewBest;
+  final VoidCallback onPlayAgain;
+  final VoidCallback onHome;
+
+  const _GameTerminalOverlay({
+    required this.status,
+    required this.finalScore,
+    required this.bestScore,
+    required this.isNewBest,
+    required this.onPlayAgain,
+    required this.onHome,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isVictory = status == GameStatus.won;
+
+    return ColoredBox(
+      key: const Key('game_over_overlay'),
+      color: colors.scrim.withValues(alpha: 0.54),
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: Card(
+              elevation: 6,
+              color: colors.surfaceContainerHigh,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Icon(
+                      isVictory
+                          ? Icons.emoji_events_rounded
+                          : Icons.flag_rounded,
+                      size: 48,
+                      color: isVictory ? colors.tertiary : colors.primary,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      isVictory ? l10n.victoryTitle : l10n.gameOverTitle,
+                      key: const Key('game_over_title'),
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (isNewBest) ...[
+                      const SizedBox(height: 12),
+                      Center(
+                        child: Container(
+                          key: const Key('game_over_new_record_badge'),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colors.tertiaryContainer,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.auto_awesome_rounded,
+                                size: 16,
+                                color: colors.onTertiaryContainer,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                l10n.newRecordBadge,
+                                style: theme.textTheme.labelLarge?.copyWith(
+                                  color: colors.onTertiaryContainer,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 20),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _HudMetricTile(
+                            key: const Key('game_over_final_score'),
+                            label: l10n.finalScoreLabel,
+                            value: '$finalScore',
+                            icon: Icons.stars_rounded,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _HudMetricTile(
+                            key: const Key('game_over_best_score'),
+                            label: l10n.bestScoreTitle,
+                            value: '$bestScore',
+                            icon: Icons.emoji_events_outlined,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                    FilledButton.icon(
+                      key: const Key('game_over_play_again_button'),
+                      onPressed: onPlayAgain,
+                      icon: const Icon(Icons.replay_rounded),
+                      label: Text(l10n.playAgainAction),
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      key: const Key('game_over_home_button'),
+                      onPressed: onHome,
+                      icon: const Icon(Icons.home_outlined),
+                      label: Text(l10n.homeAction),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

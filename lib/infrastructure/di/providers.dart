@@ -43,6 +43,16 @@ final loadHomeUseCaseProvider = Provider<LoadHomeUseCase>((ref) {
   );
 });
 
+/// Generic single-responsibility use case recording terminal [Progress]
+/// monotonically (`BR-G3`, `ADR-0008`).
+final recordGameResultUseCaseProvider = Provider<RecordGameResultUseCase>((
+  ref,
+) {
+  return RecordGameResultUseCase(
+    progressRepository: ref.watch(progressRepositoryProvider),
+  );
+});
+
 /// Thin Riverpod 3.x adapter bridging the Flutter-free [HomeViewModel]
 /// (`ADR-0003`).
 final homeControllerProvider =

@@ -154,6 +154,9 @@ final class HomeScreen extends ConsumerWidget {
         builder: (_) => GameScreen(gameId: selected.gameId),
       ),
     );
+    if (context.mounted) {
+      await ref.read(homeControllerProvider.notifier).refresh();
+    }
   }
 }
 
