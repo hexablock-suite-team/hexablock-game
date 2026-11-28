@@ -322,8 +322,22 @@ void main() {
         // When — Place (0, 2) on consecutive turn to complete r=2 and reach streak 2
         await robot.placePieceByTap(2, const Coord(0, 2));
 
-        // Then — Streak x2 badge is shown and highlight activates for r=2
+        // Then — Streak x2 badge is shown in shared HUD (not tray) and highlight activates for r=2
         expect(robot.streakBadge, findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('game_hud_bar')),
+            matching: robot.streakBadge,
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('hexa_lines_tray')),
+            matching: robot.streakBadge,
+          ),
+          findsNothing,
+        );
         expect(find.text('Streak x2'), findsOneWidget);
         expect(
           find.descendant(of: robot.scoreValue, matching: find.text('36')),

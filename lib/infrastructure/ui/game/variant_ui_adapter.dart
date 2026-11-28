@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hexa/adapters/adapters.dart';
+import 'package:hexa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Listener callback invoked whenever a running session's [GameViewState]
@@ -30,15 +31,30 @@ abstract interface class IGameSessionController {
 }
 
 /// Infrastructure UI adapter binding a concrete variant's typed
-/// [GameViewModel] and board/control widgets to the shared [GameScreen] shell
-/// (`ADR-0008`).
-abstract interface class IVariantUiAdapter {
+/// [GameViewModel], localized copy, optional HUD accessory, and board/control
+/// widgets to the shared [HomeScreen] and [GameScreen] shells (`ADR-0008`).
+abstract class IVariantUiAdapter {
+  const IVariantUiAdapter();
+
   /// Canonical `gameId` matching the registered domain [IGameVariant].
   String get gameId;
+
+  /// Localized display title for this variant (`BR-G2`).
+  String localizedTitle(AppLocalizations l10n);
+
+  /// Localized short description for this variant (`BR-G2`).
+  String localizedDescription(AppLocalizations l10n);
 
   /// Creates a fresh variant-typed [IGameSessionController] wired from root
   /// Riverpod providers.
   IGameSessionController createController(WidgetRef ref);
+
+  /// Optional variant-specific HUD accessory widget rendered inside the shared
+  /// [GameScreen] HUD bar (e.g., active streak badge for Hexa Lines).
+  Widget? buildHudAccessory(
+    BuildContext context,
+    IGameSessionController controller,
+  ) => null;
 
   /// Builds the variant's interactive play area (board canvas + controls) for
   /// the current [state].

@@ -93,7 +93,7 @@ final class HexaLinesSessionController implements IGameSessionController {
 /// snap preview) and tap-to-place controls, line-clear highlight window
 /// coordinated with `isResolving` (`UC-004 A2`), and active [Streak] badge
 /// across responsive mobile and desktop/web viewports.
-final class HexaLinesUiAdapter implements IVariantUiAdapter {
+final class HexaLinesUiAdapter extends IVariantUiAdapter {
   static const double _wideBreakpoint = 680.0;
 
   /// Upward touch offset applied to dragged pieces so the player's finger
@@ -115,6 +115,26 @@ final class HexaLinesUiAdapter implements IVariantUiAdapter {
 
   @override
   String get gameId => _factory.gameId;
+
+  @override
+  String localizedTitle(AppLocalizations l10n) => l10n.variantHexaLinesTitle;
+
+  @override
+  String localizedDescription(AppLocalizations l10n) =>
+      l10n.variantHexaLinesDescription;
+
+  @override
+  Widget? buildHudAccessory(
+    BuildContext context,
+    IGameSessionController controller,
+  ) {
+    final boardView = controller.state.boardView;
+    if (boardView is! HexaLinesBoardView || boardView.streak <= 1) {
+      return null;
+    }
+    final l10n = AppLocalizations.of(context)!;
+    return _StreakBadge(label: l10n.streakLabel(boardView.streak));
+  }
 
   @override
   IGameSessionController createController(WidgetRef ref) {
@@ -537,9 +557,6 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea> {
 
             final trayPanel = _HexaLinesTray(
               label: l10n.trayLabel,
-              streakText: boardView.streak > 1
-                  ? l10n.streakLabel(boardView.streak)
-                  : null,
               tray: boardView.tray,
               selectedSlot: _selectedSlot,
               draggingSlot: _draggingSlot,
@@ -588,7 +605,6 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea> {
 
 final class _HexaLinesTray extends StatelessWidget {
   final String label;
-  final String? streakText;
   final List<Piece<HexColor>?> tray;
   final int? selectedSlot;
   final int? draggingSlot;
@@ -603,7 +619,6 @@ final class _HexaLinesTray extends StatelessWidget {
 
   const _HexaLinesTray({
     required this.label,
-    required this.streakText,
     required this.tray,
     required this.selectedSlot,
     required this.draggingSlot,
@@ -703,22 +718,12 @@ final class _HexaLinesTray extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  label,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-              ),
-              if (streakText != null) ...[
-                const SizedBox(width: 8),
-                _StreakBadge(label: streakText!),
-              ],
-            ],
+          Text(
+            label,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 8),
           Expanded(

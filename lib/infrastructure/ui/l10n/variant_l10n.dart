@@ -1,5 +1,5 @@
 import 'package:hexa/domain/domain.dart';
-import 'package:hexa/domain/variants/hexa_lines/hexa_lines_factory.dart';
+import 'package:hexa/infrastructure/ui/game/variant_ui_registry.dart';
 import 'package:hexa/l10n/app_localizations.dart';
 
 /// Localized display copy for a registered [IGameVariant].
@@ -10,21 +10,22 @@ final class VariantCopy {
   const VariantCopy({required this.title, required this.description});
 }
 
-/// Resolves localized display text for a variant `gameId` and [GameMode]
-/// without embedding UI copy in domain or ViewModels (`BR-G2`).
-VariantCopy localizedVariantCopy(AppLocalizations l10n, String gameId) {
-  switch (gameId) {
-    case HexaLinesFactory.defaultGameId:
-      return VariantCopy(
-        title: l10n.variantHexaLinesTitle,
-        description: l10n.variantHexaLinesDescription,
-      );
-    default:
-      return VariantCopy(
-        title: gameId,
-        description: l10n.variantDefaultDescription,
-      );
+/// Resolves localized display text for a variant `gameId` via
+/// [VariantUiRegistry] without embedding UI copy in domain or ViewModels
+/// (`BR-G2`, `ADR-0008`).
+VariantCopy localizedVariantCopy(
+  AppLocalizations l10n,
+  String gameId,
+  VariantUiRegistry registry,
+) {
+  final adapter = registry.tryGet(gameId);
+  if (adapter != null) {
+    return VariantCopy(
+      title: adapter.localizedTitle(l10n),
+      description: adapter.localizedDescription(l10n),
+    );
   }
+  return VariantCopy(title: gameId, description: '');
 }
 
 /// Resolves a localized label for a [GameMode].

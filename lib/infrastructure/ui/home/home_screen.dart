@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hexa/adapters/adapters.dart';
 import 'package:hexa/infrastructure/di/providers.dart';
 import 'package:hexa/infrastructure/ui/game/game_screen.dart';
+import 'package:hexa/infrastructure/ui/game/variant_ui_registry.dart';
 import 'package:hexa/infrastructure/ui/l10n/variant_l10n.dart';
 import 'package:hexa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,6 +21,7 @@ final class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final state = ref.watch(homeControllerProvider);
+    final uiRegistry = ref.watch(variantUiRegistryProvider);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
 
@@ -105,6 +107,7 @@ final class HomeScreen extends ConsumerWidget {
                                 itemCount: state.variants.length,
                                 itemBuilder: (context, index) => _VariantCard(
                                   variant: state.variants[index],
+                                  uiRegistry: uiRegistry,
                                   onTap: () => _handleVariantTap(
                                     context,
                                     ref,
@@ -118,6 +121,7 @@ final class HomeScreen extends ConsumerWidget {
                                     const SizedBox(height: 16),
                                 itemBuilder: (context, index) => _VariantCard(
                                   variant: state.variants[index],
+                                  uiRegistry: uiRegistry,
                                   onTap: () => _handleVariantTap(
                                     context,
                                     ref,
@@ -229,16 +233,21 @@ final class _ProgressWarningBanner extends StatelessWidget {
 
 final class _VariantCard extends StatelessWidget {
   final VariantSummaryView variant;
+  final VariantUiRegistry uiRegistry;
   final VoidCallback onTap;
 
-  const _VariantCard({required this.variant, required this.onTap});
+  const _VariantCard({
+    required this.variant,
+    required this.uiRegistry,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final copy = localizedVariantCopy(l10n, variant.gameId);
+    final copy = localizedVariantCopy(l10n, variant.gameId, uiRegistry);
     final modeLabel = localizedGameMode(l10n, variant.mode);
     final recordLabel = variant.hasRecord
         ? l10n.bestScoreLabel(variant.bestScore)
@@ -283,17 +292,19 @@ final class _VariantCard extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
-              Flexible(
-                child: Text(
-                  copy.description,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: colors.onSurfaceVariant,
+              if (copy.description.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Flexible(
+                  child: Text(
+                    copy.description,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
                 ),
-              ),
+              ],
               if (variant.hasSavedSession) ...[
                 const SizedBox(height: 10),
                 Container(

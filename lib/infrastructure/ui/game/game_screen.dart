@@ -75,7 +75,8 @@ final class _GameScreenState extends ConsumerState<GameScreen> {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final copy = localizedVariantCopy(l10n, widget.gameId);
+    final uiRegistry = ref.watch(variantUiRegistryProvider);
+    final copy = localizedVariantCopy(l10n, widget.gameId, uiRegistry);
     final adapter = _adapter;
     final controller = _controller;
     final state = _state;
@@ -117,6 +118,10 @@ final class _GameScreenState extends ConsumerState<GameScreen> {
                           score: state.score,
                           bestLabel: l10n.bestLabel,
                           bestScore: state.bestScore,
+                          accessory: adapter.buildHudAccessory(
+                            context,
+                            controller,
+                          ),
                         ),
                       ),
                       if (state.persistenceWarningCode != null)
@@ -234,35 +239,48 @@ final class _GameHudBar extends StatelessWidget {
   final int score;
   final String bestLabel;
   final int bestScore;
+  final Widget? accessory;
 
   const _GameHudBar({
     required this.scoreLabel,
     required this.score,
     required this.bestLabel,
     required this.bestScore,
+    this.accessory,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return Column(
+      key: const Key('game_hud_bar'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Expanded(
-          child: _HudMetricTile(
-            key: const Key('game_hud_score'),
-            label: scoreLabel,
-            value: '$score',
-            icon: Icons.stars_rounded,
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: _HudMetricTile(
+                key: const Key('game_hud_score'),
+                label: scoreLabel,
+                value: '$score',
+                icon: Icons.stars_rounded,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _HudMetricTile(
+                key: const Key('game_hud_best_score'),
+                label: bestLabel,
+                value: '$bestScore',
+                icon: Icons.emoji_events_outlined,
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _HudMetricTile(
-            key: const Key('game_hud_best_score'),
-            label: bestLabel,
-            value: '$bestScore',
-            icon: Icons.emoji_events_outlined,
-          ),
-        ),
+        if (accessory != null) ...[
+          const SizedBox(height: 8),
+          Align(alignment: Alignment.centerRight, child: accessory!),
+        ],
       ],
     );
   }

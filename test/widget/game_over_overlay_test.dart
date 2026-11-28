@@ -6,6 +6,7 @@ import 'package:hexa/domain/variants/hexa_lines/hexa_lines.dart';
 import 'package:hexa/infrastructure/ui/game/hexa_lines_ui_adapter.dart';
 import 'package:hexa/infrastructure/ui/game/variant_ui_adapter.dart';
 import 'package:hexa/infrastructure/ui/game/variant_ui_registry.dart';
+import 'package:hexa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../_support/fakes/fake_progress_repository.dart';
@@ -356,9 +357,16 @@ final class _InstantVictoryController implements IGameSessionController {
   void dispose() => _listeners.clear();
 }
 
-final class _InstantVictoryUiAdapter implements IVariantUiAdapter {
+final class _InstantVictoryUiAdapter extends IVariantUiAdapter {
   @override
   String get gameId => HexaLinesFactory.defaultGameId;
+
+  @override
+  String localizedTitle(AppLocalizations l10n) => l10n.variantHexaLinesTitle;
+
+  @override
+  String localizedDescription(AppLocalizations l10n) =>
+      l10n.variantHexaLinesDescription;
 
   @override
   IGameSessionController createController(WidgetRef ref) =>
