@@ -1,3 +1,3 @@
 # hexa
 
-A new Flutter project.
+HexaBlock Suite.
