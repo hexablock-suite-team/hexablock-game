@@ -16,6 +16,7 @@ old one and mark the old one `superseded by ADR-NNNN`.
 | [0005](0005-hex-axial-coordinate-convention.md) | Pointy-top axial hex coordinates with screen-down `+r` and clockwise rotation | accepted |
 | [0006](0006-engine-capability-decorators.md) | Engine capability decorators, snapshot restore, and `AssembledGame` facets | accepted |
 | [0007](0007-factory-rng-and-piece-source-wiring.md) | Share `IRandomSource` and `IPieceSource` across factory setup and rules | accepted |
+| [0008](0008-variant-agnostic-application-and-presentation-seam.md) | Variant-agnostic application and presentation seam via registered variant adapters | accepted |
 
 ## Not yet recorded
 

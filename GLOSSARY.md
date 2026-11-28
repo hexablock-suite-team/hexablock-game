@@ -61,8 +61,12 @@ A machine-readable domain reason explaining why a **Move** was not accepted, car
 _Avoid_: Error, Exception, FailureMessage
 
 **GameSnapshot**:
-An immutable point-in-time capture of a **GameSession** and its randomness state, used to restore prior state on undo or redo.
+An immutable point-in-time capture of a **GameSession** and its randomness state, used to restore prior state on undo, redo, or session resumption.
 _Avoid_: Checkpoint, SaveState, Memento
+
+**SavedSession**:
+An in-progress resumable **GameSession** stored for an endless **GameVariant** together with its initial seed and **GameSnapshot**, allowing the player to continue or discard it on re-entry.
+_Avoid_: Autosave, SuspendedMatch, ResumeData
 
 ### Progress & Variants
 
