@@ -1,0 +1,957 @@
+import 'package:hexa/domain/domain.dart';
+import 'package:hexa/domain/variants/hexa_merge/hexa_merge.dart';
+import 'package:test/test.dart';
+
+import '../../../_support/builders/board_builder.dart';
+import '../../../_support/scenarios/engine_scenario.dart';
+
+void main() {
+  EngineScenario<Tile, Slide, MergeState<Tile>> stagedScenario({
+    required HexBoard<Tile> board,
+    int boardRadius = 2,
+    Tile? targetTile,
+    int fourSpawnPercent = 20,
+    int undoLimit = 1,
+    IScoringPolicy<MergeState<Tile>>? scoringPolicy,
+    Score score = Score.zero,
+    int moveCount = 0,
+    int seed = 1,
+  }) {
+    final target = targetTile ?? Tile(2048);
+    final scenario = EngineScenario.assemble(
+      factory: HexaMergeFactory(
+        boardRadius: boardRadius,
+        targetTile: target,
+        fourSpawnPercent: fourSpawnPercent,
+        undoLimit: undoLimit,
+        scoringPolicy: scoringPolicy,
+      ),
+      config: EndlessConfig(seed: seed),
+    );
+    scenario.engine.restore(
+      GameSession<MergeState<Tile>>(
+        state: MergeState<Tile>(board: board, target: target),
+        score: score,
+        status: GameStatus.playing,
+        moveCount: moveCount,
+      ),
+    );
+    return scenario;
+  }
+
+  group('Hexa Merge — session initialization & six-direction sliding', () {
+    test(
+      'should_start_radius_2_board_with_two_distinct_2_or_4_tiles_and_zero_score_when_assembled',
+      () {
+        // Given / When
+        final scenario = EngineScenario.assemble(
+          factory: HexaMergeFactory(),
+          config: const EndlessConfig(seed: 101),
+        );
+
+        // Then
+        expect(scenario.session.status, equals(GameStatus.playing));
+        expect(scenario.session.score, equals(Score.zero));
+        expect(scenario.session.moveCount, equals(0));
+        expect(scenario.session.state.board.shape.cells(), hasLength(19));
+        expect(scenario.session.state.board.occupiedCount, equals(2));
+        expect(scenario.session.state.target, equals(Tile(2048)));
+        for (final tile in scenario.session.state.board.cells.values) {
+          expect(tile.value, anyOf(equals(2), equals(4)));
+        }
+      },
+    );
+
+    test(
+      'should_produce_identical_initial_board_and_turns_when_assembled_with_same_seed',
+      () {
+        // Given / When
+        final first = EngineScenario.assemble(
+          factory: HexaMergeFactory(),
+          config: const EndlessConfig(seed: 2026),
+        );
+        final second = EngineScenario.assemble(
+          factory: HexaMergeFactory(),
+          config: const EndlessConfig(seed: 2026),
+        );
+
+        // Then
+        expect(first.session.state, equals(second.session.state));
+
+        // When — perform a valid slide in both sessions
+        Slide? validSlide;
+        for (final dir in HexDirection.values) {
+          final res = first.play(Slide(dir));
+          if (res.accepted) {
+            validSlide = Slide(dir);
+            break;
+          }
+        }
+        expect(validSlide, isNotNull);
+        final secondResult = second.play(validSlide!);
+
+        // Then
+        expect(secondResult.accepted, isTrue);
+        expect(first.session.state, equals(second.session.state));
+        expect(first.session.score, equals(second.session.score));
+      },
+    );
+
+    test(
+      'should_slide_tile_to_leading_board_edge_along_all_six_hex_directions_when_sliding',
+      () {
+        // Given — single Tile(8) at center (0,0) on radius-2 board, sliding
+        // toward each of the 6 HexDirection boundaries.
+        const expectedEdge = <HexDirection, Coord>{
+          HexDirection.e: Coord(2, 0),
+          HexDirection.se: Coord(0, 2),
+          HexDirection.sw: Coord(-2, 2),
+          HexDirection.w: Coord(-2, 0),
+          HexDirection.nw: Coord(0, -2),
+          HexDirection.ne: Coord(2, -2),
+        };
+
+        for (final entry in expectedEdge.entries) {
+          final direction = entry.key;
+          final destination = entry.value;
+          final board = BoardBuilder.hex<Tile>(
+            radius: 2,
+          ).withCell(const Coord(0, 0), Tile(8)).buildHex();
+          final scenario = stagedScenario(board: board, seed: 11);
+
+          // When
+          final result = scenario.play(Slide(direction));
+
+          // Then
+          expect(result.accepted, isTrue);
+          expect(
+            scenario.session.state.board.get(destination),
+            equals(Tile(8)),
+          );
+          expect(scenario.session.state.board.occupiedCount, equals(2));
+
+          final slidEvents = result.events
+              .whereType<TilesSlid<Tile>>()
+              .toList();
+          expect(slidEvents, hasLength(1));
+          expect(slidEvents.single.direction, equals(direction));
+          expect(
+            slidEvents.single.movements,
+            equals([
+              TileMovement<Tile>(
+                from: const Coord(0, 0),
+                to: destination,
+                tile: Tile(8),
+              ),
+            ]),
+          );
+          expect(result.events.whereType<TileMerged<Tile>>(), isEmpty);
+          final spawned = result.events
+              .whereType<TileSpawned<Tile>>()
+              .toList();
+          expect(spawned, hasLength(1));
+          expect(
+            scenario.session.state.board.get(spawned.single.at),
+            equals(spawned.single.tile),
+          );
+        }
+      },
+    );
+
+    test(
+      'should_compact_tiles_across_gaps_preserving_relative_order_when_sliding',
+      () {
+        // Given — row r=0 has tiles at (-2,0)=2, (0,0)=4, (2,0)=8 with gaps at
+        // (-1,0) and (1,0). Sliding East compacts to (0,0)=2, (1,0)=4, (2,0)=8.
+        final board = BoardBuilder.hex<Tile>(radius: 2).withCells({
+          const Coord(-2, 0): Tile(2),
+          const Coord(0, 0): Tile(4),
+          const Coord(2, 0): Tile(8),
+        }).buildHex();
+        final scenario = stagedScenario(board: board, seed: 5);
+
+        // When
+        final result = scenario.play(const Slide(HexDirection.e));
+
+        // Then
+        expect(result.accepted, isTrue);
+        expect(scenario.session.state.board.get(const Coord(2, 0)), equals(Tile(8)));
+        expect(scenario.session.state.board.get(const Coord(1, 0)), equals(Tile(4)));
+        expect(scenario.session.state.board.get(const Coord(0, 0)), equals(Tile(2)));
+        expect(scenario.session.score, equals(Score.zero));
+        final slid = result.events.whereType<TilesSlid<Tile>>().single;
+        expect(
+          slid.movements,
+          equals([
+            TileMovement<Tile>(
+              from: const Coord(0, 0),
+              to: const Coord(1, 0),
+              tile: Tile(4),
+            ),
+            TileMovement<Tile>(
+              from: const Coord(-2, 0),
+              to: const Coord(0, 0),
+              tile: Tile(2),
+            ),
+          ]),
+        );
+      },
+    );
+
+    test(
+      'should_share_single_rng_stream_across_initial_setup_and_first_turn_when_assembled',
+      () {
+        // Given — assemble once with explicit SeededRandom to observe snapshots
+        // and once with default EndlessConfig(seed) to confirm identical stream.
+        final sharedRng = SeededRandom(314);
+        final snapshotBeforeAssembly = sharedRng.snapshot();
+
+        final observed = EngineScenario.assemble(
+          factory: HexaMergeFactory(boardRadius: 2),
+          config: const EndlessConfig(seed: 314),
+          rng: sharedRng,
+        );
+        final snapshotAfterAssembly = sharedRng.snapshot();
+
+        final defaultAssembled = EngineScenario.assemble(
+          factory: HexaMergeFactory(boardRadius: 2),
+          config: const EndlessConfig(seed: 314),
+        );
+
+        // When — perform the first valid slide in both sessions
+        Slide? chosenSlide;
+        TurnResult<MergeState<Tile>>? observedTurn;
+        for (final dir in HexDirection.values) {
+          final attempt = observed.play(Slide(dir));
+          if (attempt.accepted) {
+            chosenSlide = Slide(dir);
+            observedTurn = attempt;
+            break;
+          }
+        }
+        final snapshotAfterFirstTurn = sharedRng.snapshot();
+        final defaultTurn = defaultAssembled.play(chosenSlide!);
+
+        // Then — RNG advanced during setup AND again during turn 1, matching
+        // default assembler wiring bit-for-bit.
+        expect(observedTurn, isNotNull);
+        expect(snapshotAfterAssembly, isNot(equals(snapshotBeforeAssembly)));
+        expect(snapshotAfterFirstTurn, isNot(equals(snapshotAfterAssembly)));
+        expect(defaultAssembled.session.state, equals(observed.session.state));
+        expect(
+          defaultTurn.events.whereType<TileSpawned<Tile>>().single,
+          equals(observedTurn!.events.whereType<TileSpawned<Tile>>().single),
+        );
+      },
+    );
+  });
+
+  group('Hexa Merge — leading-edge merge chains, events & scoring', () {
+    test(
+      'should_merge_each_tile_at_most_once_per_turn_so_2_2_4_becomes_4_4_when_sliding_toward_leading_2',
+      () {
+        // Given — row r=0: (2,0)=2, (1,0)=2, (0,0)=4. Sliding East should merge
+        // (2,0)+(1,0) into (2,0)=4 and slide (0,0)=4 to (1,0)=4 without chaining
+        // into 8.
+        final board = BoardBuilder.hex<Tile>(radius: 2).withCells({
+          const Coord(2, 0): Tile(2),
+          const Coord(1, 0): Tile(2),
+          const Coord(0, 0): Tile(4),
+        }).buildHex();
+        final scenario = stagedScenario(board: board, seed: 3);
+
+        // When
+        final result = scenario.play(const Slide(HexDirection.e));
+
+        // Then
+        expect(result.accepted, isTrue);
+        expect(scenario.session.state.board.get(const Coord(2, 0)), equals(Tile(4)));
+        expect(scenario.session.state.board.get(const Coord(1, 0)), equals(Tile(4)));
+        expect(scenario.session.score, equals(const Score(4)));
+
+        final merges = result.events.whereType<TileMerged<Tile>>().toList();
+        expect(
+          merges,
+          equals([
+            TileMerged<Tile>(
+              at: const Coord(2, 0),
+              result: Tile(4),
+              firstSource: const Coord(2, 0),
+              secondSource: const Coord(1, 0),
+            ),
+          ]),
+        );
+        final slid = result.events.whereType<TilesSlid<Tile>>().single;
+        expect(
+          slid.movements,
+          equals([
+            TileMovement<Tile>(
+              from: const Coord(1, 0),
+              to: const Coord(2, 0),
+              tile: Tile(2),
+            ),
+            TileMovement<Tile>(
+              from: const Coord(0, 0),
+              to: const Coord(1, 0),
+              tile: Tile(4),
+            ),
+          ]),
+        );
+      },
+    );
+
+    test(
+      'should_merge_from_leading_edge_first_so_2_2_2_becomes_4_2_when_sliding_east',
+      () {
+        // Given — row r=0: (1,0)=2, (0,0)=2, (-1,0)=2 with leading edge (2,0)
+        // empty, so both merged sources also shift into (2,0).
+        final board = BoardBuilder.hex<Tile>(radius: 2).withCells({
+          const Coord(1, 0): Tile(2),
+          const Coord(0, 0): Tile(2),
+          const Coord(-1, 0): Tile(2),
+        }).buildHex();
+        final scenario = stagedScenario(board: board, seed: 8);
+
+        // When
+        final result = scenario.play(const Slide(HexDirection.e));
+
+        // Then
+        expect(result.accepted, isTrue);
+        expect(scenario.session.state.board.get(const Coord(2, 0)), equals(Tile(4)));
+        expect(scenario.session.state.board.get(const Coord(1, 0)), equals(Tile(2)));
+        expect(scenario.session.score, equals(const Score(4)));
+
+        final merges = result.events.whereType<TileMerged<Tile>>().toList();
+        expect(
+          merges,
+          equals([
+            TileMerged<Tile>(
+              at: const Coord(2, 0),
+              result: Tile(4),
+              firstSource: const Coord(1, 0),
+              secondSource: const Coord(0, 0),
+            ),
+          ]),
+        );
+        final slid = result.events.whereType<TilesSlid<Tile>>().single;
+        expect(
+          slid.movements,
+          equals([
+            TileMovement<Tile>(
+              from: const Coord(1, 0),
+              to: const Coord(2, 0),
+              tile: Tile(2),
+            ),
+            TileMovement<Tile>(
+              from: const Coord(0, 0),
+              to: const Coord(2, 0),
+              tile: Tile(2),
+            ),
+            TileMovement<Tile>(
+              from: const Coord(-1, 0),
+              to: const Coord(1, 0),
+              tile: Tile(2),
+            ),
+          ]),
+        );
+      },
+    );
+
+    test(
+      'should_merge_four_equal_tiles_into_two_independent_pairs_and_sum_both_scores_when_sliding',
+      () {
+        // Given — row r=0: (-2,0)=2, (-1,0)=2, (0,0)=2, (1,0)=2. Sliding West
+        // merges (-2,0)+(-1,0)->(-2,0)=4 and (0,0)+(1,0)->(-1,0)=4.
+        final board = BoardBuilder.hex<Tile>(radius: 2).withCells({
+          const Coord(-2, 0): Tile(2),
+          const Coord(-1, 0): Tile(2),
+          const Coord(0, 0): Tile(2),
+          const Coord(1, 0): Tile(2),
+        }).buildHex();
+        final scenario = stagedScenario(board: board, seed: 14);
+
+        // When
+        final result = scenario.play(const Slide(HexDirection.w));
+
+        // Then
+        expect(result.accepted, isTrue);
+        expect(scenario.session.state.board.get(const Coord(-2, 0)), equals(Tile(4)));
+        expect(scenario.session.state.board.get(const Coord(-1, 0)), equals(Tile(4)));
+        expect(scenario.session.score, equals(const Score(8)));
+        expect(
+          result.events.whereType<TileMerged<Tile>>().toList(),
+          equals([
+            TileMerged<Tile>(
+              at: const Coord(-2, 0),
+              result: Tile(4),
+              firstSource: const Coord(-2, 0),
+              secondSource: const Coord(-1, 0),
+            ),
+            TileMerged<Tile>(
+              at: const Coord(-1, 0),
+              result: Tile(4),
+              firstSource: const Coord(0, 0),
+              secondSource: const Coord(1, 0),
+            ),
+          ]),
+        );
+      },
+    );
+
+    test(
+      'should_resolve_simultaneous_multi_line_merges_and_sum_all_merged_values_when_sliding',
+      () {
+        // Given — two parallel r-lines: r=-1 has 4+4, r=1 has 8+8.
+        final board = BoardBuilder.hex<Tile>(radius: 2).withCells({
+          const Coord(1, -1): Tile(4),
+          const Coord(2, -1): Tile(4),
+          const Coord(-2, 1): Tile(8),
+          const Coord(-1, 1): Tile(8),
+        }).buildHex();
+        final scenario = stagedScenario(board: board, seed: 17);
+
+        // When
+        final result = scenario.play(const Slide(HexDirection.e));
+
+        // Then — 8 + 16 = 24 points
+        expect(result.accepted, isTrue);
+        expect(scenario.session.state.board.get(const Coord(2, -1)), equals(Tile(8)));
+        expect(scenario.session.state.board.get(const Coord(1, 1)), equals(Tile(16)));
+        expect(scenario.session.score, equals(const Score(24)));
+        expect(result.events.whereType<TileMerged<Tile>>(), hasLength(2));
+      },
+    );
+
+    test(
+      'should_scale_turn_score_when_composed_with_bonus_multiplier_decorator',
+      () {
+        // Given
+        final board = BoardBuilder.hex<Tile>(radius: 2).withCells({
+          const Coord(1, 0): Tile(16),
+          const Coord(2, 0): Tile(16),
+        }).buildHex();
+        final scenario = stagedScenario(
+          board: board,
+          scoringPolicy: BonusMultiplierDecorator<MergeState<Tile>>(
+            inner: const HexaMergeScoringPolicy(),
+            multiplier: 2,
+          ),
+        );
+
+        // When — base merge score = 32, doubled = 64
+        scenario.play(const Slide(HexDirection.e));
+
+        // Then
+        expect(scenario.session.score, equals(const Score(64)));
+      },
+    );
+  });
+
+  group('Hexa Merge — no-op rejection & deterministic 80/20 spawning', () {
+    test(
+      'should_reject_noop_slide_with_invalid_move_and_preserve_session_and_undo_history_when_nothing_changes',
+      () {
+        // Given — make one valid move first so undo history is populated, then
+        // stage a board packed against the East edge with unequal tiles.
+        final scenario = stagedScenario(
+          board: BoardBuilder.hex<Tile>(radius: 2).withCells({
+            const Coord(0, 0): Tile(2),
+          }).buildHex(),
+          seed: 4,
+        );
+        expect(scenario.play(const Slide(HexDirection.w)).accepted, isTrue);
+        expect(scenario.undoable!.canUndo, isTrue);
+
+        // Stage a board where East is a no-op: (2,0)=2, (1,0)=4.
+        scenario.engine.restore(
+          GameSession<MergeState<Tile>>(
+            state: MergeState<Tile>(
+              board: BoardBuilder.hex<Tile>(radius: 2).withCells({
+                const Coord(2, 0): Tile(2),
+                const Coord(1, 0): Tile(4),
+              }).buildHex(),
+              target: Tile(2048),
+            ),
+            score: const Score(12),
+            status: GameStatus.playing,
+            moveCount: 3,
+          ),
+        );
+        final snapshotBefore = scenario.session;
+        final eventsBefore = scenario.events.length;
+
+        // When
+        final rejected = scenario.play(const Slide(HexDirection.e));
+
+        // Then
+        expect(rejected.accepted, isFalse);
+        expect(rejected.rejection, equals(Rejection.invalidMove));
+        expect(rejected.events, isEmpty);
+        expect(scenario.session, equals(snapshotBefore));
+        expect(scenario.events, hasLength(eventsBefore));
+        expect(scenario.undoable!.canUndo, isTrue);
+      },
+    );
+
+    test(
+      'should_spawn_tiles_with_80_20_value_distribution_and_respect_custom_percentages_when_seeded',
+      () {
+        // Given — 1,000 deterministic spawns at default 20% for Tile(4)
+        var twos = 0;
+        var fours = 0;
+        final factory = HexaMergeFactory(initialTileCount: 1);
+        for (var seed = 0; seed < 1000; seed++) {
+          final state = factory.createInitialState(EndlessConfig(seed: seed));
+          final tile = state.board.cells.values.single;
+          if (tile.value == 2) {
+            twos++;
+          } else if (tile.value == 4) {
+            fours++;
+          } else {
+            fail('Unexpected spawned tile: $tile');
+          }
+        }
+
+        // Also check extreme percentages (0% and 100%)
+        final alwaysTwoFactory = HexaMergeFactory(
+          initialTileCount: 10,
+          fourSpawnPercent: 0,
+        );
+        final alwaysFourFactory = HexaMergeFactory(
+          initialTileCount: 10,
+          fourSpawnPercent: 100,
+        );
+
+        // When
+        final onlyTwos = alwaysTwoFactory.createInitialState(
+          const EndlessConfig(seed: 1),
+        );
+        final onlyFours = alwaysFourFactory.createInitialState(
+          const EndlessConfig(seed: 1),
+        );
+
+        // Then — 1,000 samples around 800/200 within generous statistical band
+        expect(twos + fours, equals(1000));
+        expect(fours, inInclusiveRange(150, 250));
+        expect(twos, inInclusiveRange(750, 850));
+        expect(
+          onlyTwos.board.cells.values.every((t) => t == Tile(2)),
+          isTrue,
+        );
+        expect(
+          onlyFours.board.cells.values.every((t) => t == Tile(4)),
+          isTrue,
+        );
+      },
+    );
+  });
+
+  group('Hexa Merge — victory, defeat, pause & resume', () {
+    test(
+      'should_declare_victory_skip_spawn_and_lock_terminal_phase_when_merge_reaches_target_tile',
+      () {
+        // Given — target 2048; two 1024 tiles ready to merge East.
+        final board = BoardBuilder.hex<Tile>(radius: 2).withCells({
+          const Coord(1, 0): Tile(1024),
+          const Coord(2, 0): Tile(1024),
+        }).buildHex();
+        final scenario = stagedScenario(
+          board: board,
+          targetTile: Tile(2048),
+          seed: 9,
+        );
+
+        // When
+        final result = scenario.play(const Slide(HexDirection.e));
+
+        // Then
+        expect(result.accepted, isTrue);
+        expect(scenario.session.status, equals(GameStatus.won));
+        expect(scenario.session.score, equals(const Score(2048)));
+        expect(scenario.session.state.board.occupiedCount, equals(1));
+        expect(
+          scenario.session.state.board.get(const Coord(2, 0)),
+          equals(Tile(2048)),
+        );
+        expect(result.events.whereType<TileSpawned<Tile>>(), isEmpty);
+        expect(result.events.whereType<Victory>(), hasLength(1));
+        expect(result.events.whereType<GameOver>(), isEmpty);
+
+        // Terminal VictoryPhase refuses subsequent moves and undo
+        final afterVictory = scenario.play(const Slide(HexDirection.w));
+        expect(afterVictory.accepted, isFalse);
+        expect(afterVictory.rejection, equals(Rejection.engineVictory));
+        expect(scenario.undoable!.canUndo, isFalse);
+        expect(scenario.undo(), isFalse);
+      },
+    );
+
+    test(
+      'should_prioritize_victory_over_deadlock_and_honor_greater_or_equal_target_when_evaluated',
+      () {
+        // Given — completely full, deadlocked radius-1 board containing Tile(16)
+        // when target is Tile(8) (exceeds target and has zero legal slides).
+        final fullDeadlockedWithTarget = BoardBuilder.hex<Tile>(radius: 1)
+            .withCells({
+              const Coord(0, 0): Tile(16),
+              const Coord(1, 0): Tile(2),
+              const Coord(0, 1): Tile(4),
+              const Coord(-1, 1): Tile(8),
+              const Coord(-1, 0): Tile(32),
+              const Coord(0, -1): Tile(64),
+              const Coord(1, -1): Tile(128),
+            })
+            .buildHex();
+        final rules = HexaMergeFactory(targetTile: Tile(8)).createRules(
+          SeededRandom(1),
+        );
+
+        // When
+        final status = rules.evaluate(
+          MergeState<Tile>(
+            board: fullDeadlockedWithTarget,
+            target: Tile(8),
+          ),
+        );
+
+        // Then
+        expect(status, equals(GameStatus.won));
+      },
+    );
+
+    test(
+      'should_remain_playing_on_full_board_when_adjacent_equal_pair_exists_and_allow_merging_slide',
+      () {
+        // Given — full radius-1 board (7/7 cells) where only (0,0)=2 and (1,0)=2
+        // are adjacent and equal.
+        final fullMergeable = BoardBuilder.hex<Tile>(radius: 1).withCells({
+          const Coord(0, 0): Tile(2),
+          const Coord(1, 0): Tile(2),
+          const Coord(0, 1): Tile(4),
+          const Coord(-1, 1): Tile(8),
+          const Coord(-1, 0): Tile(16),
+          const Coord(0, -1): Tile(32),
+          const Coord(1, -1): Tile(64),
+        }).buildHex();
+        final scenario = stagedScenario(
+          board: fullMergeable,
+          boardRadius: 1,
+          fourSpawnPercent: 0,
+          seed: 2,
+        );
+
+        // When — non-merging direction is rejected; East merges (0,0)+(1,0)
+        final blockedDirection = scenario.play(const Slide(HexDirection.se));
+        final validMerge = scenario.play(const Slide(HexDirection.e));
+
+        // Then
+        expect(blockedDirection.accepted, isFalse);
+        expect(blockedDirection.rejection, equals(Rejection.invalidMove));
+        expect(validMerge.accepted, isTrue);
+        expect(scenario.session.state.board.get(const Coord(1, 0)), equals(Tile(4)));
+        expect(scenario.session.score, equals(const Score(4)));
+        expect(scenario.session.status, equals(GameStatus.playing));
+      },
+    );
+
+    test(
+      'should_declare_game_over_and_lock_terminal_phase_when_spawn_completes_deadlocked_board',
+      () {
+        // Given — radius-1 board with 6 distinct tiles (>=4) and (0,0) empty.
+        // Sliding East shifts (-1,0)=4 to (0,0), leaving (-1,0) as the sole empty
+        // cell; fourSpawnPercent=0 deterministically spawns Tile(2) at (-1,0),
+        // yielding 7 distinct tiles {2,4,8,16,32,64,128} with zero legal moves.
+        final almostDeadlocked = BoardBuilder.hex<Tile>(radius: 1).withCells({
+          const Coord(1, 0): Tile(8),
+          const Coord(0, 1): Tile(16),
+          const Coord(-1, 1): Tile(32),
+          const Coord(-1, 0): Tile(4),
+          const Coord(0, -1): Tile(64),
+          const Coord(1, -1): Tile(128),
+        }).buildHex();
+        final scenario = stagedScenario(
+          board: almostDeadlocked,
+          boardRadius: 1,
+          fourSpawnPercent: 0,
+          seed: 1,
+        );
+
+        // When
+        final result = scenario.play(const Slide(HexDirection.e));
+
+        // Then
+        expect(result.accepted, isTrue);
+        expect(scenario.session.status, equals(GameStatus.lost));
+        expect(result.events.whereType<GameOver>(), hasLength(1));
+        expect(result.events.whereType<Victory>(), isEmpty);
+
+        // Terminal GameOverPhase refuses moves and undo
+        final afterDefeat = scenario.play(const Slide(HexDirection.w));
+        expect(afterDefeat.accepted, isFalse);
+        expect(afterDefeat.rejection, equals(Rejection.engineGameOver));
+        expect(scenario.undoable!.canUndo, isFalse);
+        expect(scenario.undo(), isFalse);
+      },
+    );
+
+    test(
+      'should_reject_moves_and_undo_while_paused_and_accept_when_resumed',
+      () {
+        // Given
+        final scenario = stagedScenario(
+          board: BoardBuilder.hex<Tile>(radius: 2).withCells({
+            const Coord(0, 0): Tile(2),
+          }).buildHex(),
+          seed: 12,
+        );
+        expect(scenario.play(const Slide(HexDirection.e)).accepted, isTrue);
+        expect(scenario.undoable!.canUndo, isTrue);
+
+        // When
+        scenario.pause();
+        final rejectedWhilePaused = scenario.play(const Slide(HexDirection.w));
+        final undoWhilePaused = scenario.undo();
+
+        scenario.resume();
+        final acceptedAfterResume = scenario.play(const Slide(HexDirection.w));
+
+        // Then
+        expect(rejectedWhilePaused.accepted, isFalse);
+        expect(rejectedWhilePaused.rejection, equals(Rejection.enginePaused));
+        expect(undoWhilePaused, isFalse);
+        expect(acceptedAfterResume.accepted, isTrue);
+      },
+    );
+  });
+
+  group('Hexa Merge — single-step undo without redo & RNG snapshot restore', () {
+    test(
+      'should_restore_prior_state_and_rng_snapshot_for_identical_replay_when_undo_is_called',
+      () {
+        // Given
+        final scenario = stagedScenario(
+          board: BoardBuilder.hex<Tile>(radius: 2).withCells({
+            const Coord(1, 0): Tile(2),
+            const Coord(2, 0): Tile(2),
+          }).buildHex(),
+          seed: 77,
+        );
+        final beforeTurn = scenario.session;
+
+        // When — play a slide, record spawn & state, undo, then replay same slide
+        final firstAttempt = scenario.play(const Slide(HexDirection.e));
+        final firstSpawn = firstAttempt.events
+            .whereType<TileSpawned<Tile>>()
+            .single;
+        final stateAfterFirst = scenario.session;
+
+        expect(scenario.undoable!.canUndo, isTrue);
+        expect(scenario.undoable!.canRedo, isFalse);
+        expect(scenario.undo(), isTrue);
+
+        // State restored exactly, undo consumed, redo disabled
+        expect(scenario.session, equals(beforeTurn));
+        expect(scenario.undoable!.canUndo, isFalse);
+        expect(scenario.undoable!.canRedo, isFalse);
+        expect(scenario.undo(), isFalse);
+        expect(scenario.redo(), isFalse);
+        expect(scenario.events.whereType<MoveUndone>(), hasLength(1));
+
+        // Replaying the exact same slide spawns the identical tile & coord
+        final replayAttempt = scenario.play(const Slide(HexDirection.e));
+        final replaySpawn = replayAttempt.events
+            .whereType<TileSpawned<Tile>>()
+            .single;
+
+        // Then
+        expect(replaySpawn, equals(firstSpawn));
+        expect(scenario.session, equals(stateAfterFirst));
+      },
+    );
+
+    test(
+      'should_enforce_undo_limit_of_one_when_two_consecutive_moves_are_played',
+      () {
+        // Given
+        final scenario = stagedScenario(
+          board: BoardBuilder.hex<Tile>(radius: 2).withCells({
+            const Coord(0, 0): Tile(2),
+          }).buildHex(),
+          seed: 21,
+        );
+
+        // When — two consecutive valid moves
+        expect(scenario.play(const Slide(HexDirection.e)).accepted, isTrue);
+        final sessionAfterMove1 = scenario.session;
+        expect(scenario.play(const Slide(HexDirection.w)).accepted, isTrue);
+
+        // First undo reverts to move 1; second undo is unavailable
+        final firstUndo = scenario.undo();
+        final sessionAfterUndo = scenario.session;
+        final secondUndo = scenario.undo();
+
+        // Then
+        expect(firstUndo, isTrue);
+        expect(sessionAfterUndo, equals(sessionAfterMove1));
+        expect(secondUndo, isFalse);
+        expect(scenario.undoable!.canUndo, isFalse);
+        expect(scenario.undoable!.canRedo, isFalse);
+      },
+    );
+  });
+
+  group('Hexa Merge — seeded multi-turn invariants & bounded-generic rules', () {
+    test(
+      'should_preserve_domain_invariants_when_playing_seeded_multi_turn_session',
+      () {
+        // Given — radius-1 board reaches terminal state quickly and cleanly
+        final scenario = EngineScenario.assemble(
+          factory: HexaMergeFactory(boardRadius: 1, targetTile: Tile(2048)),
+          config: const EndlessConfig(seed: 42),
+        );
+        final shape = scenario.session.state.board.shape;
+        var previousScore = Score.zero;
+        var previousMoveCount = 0;
+
+        // When
+        const maxTurns = 300;
+        for (var turn = 0; turn < maxTurns; turn++) {
+          if (scenario.session.status != GameStatus.playing) {
+            break;
+          }
+          final stateBefore = scenario.session.state;
+          final cellsBefore = Map<Coord, Tile>.of(stateBefore.board.cells);
+
+          TurnResult<MergeState<Tile>>? accepted;
+          for (var offset = 0; offset < HexDirection.values.length; offset++) {
+            final dir =
+                HexDirection.values[(turn + offset) % HexDirection.values.length];
+            final result = scenario.play(Slide(dir));
+            if (result.accepted) {
+              accepted = result;
+              break;
+            }
+          }
+
+          // Then — per-turn invariants
+          expect(accepted, isNotNull);
+          expect(stateBefore.board.cells, equals(cellsBefore));
+          expect(
+            scenario.session.score.value,
+            greaterThanOrEqualTo(previousScore.value),
+          );
+          previousScore = scenario.session.score;
+          expect(scenario.session.moveCount, equals(previousMoveCount + 1));
+          previousMoveCount = scenario.session.moveCount;
+
+          for (final entry in scenario.session.state.board.cells.entries) {
+            expect(shape.contains(entry.key), isTrue);
+            final v = entry.value.value;
+            expect(v >= 2 && (v & (v - 1)) == 0, isTrue);
+          }
+        }
+
+        expect(
+          scenario.session.status,
+          anyOf(equals(GameStatus.lost), equals(GameStatus.won)),
+        );
+        if (scenario.session.status == GameStatus.lost) {
+          expect(scenario.events.whereType<GameOver>(), hasLength(1));
+        } else {
+          expect(scenario.events.whereType<Victory>(), hasLength(1));
+        }
+      },
+    );
+
+    test(
+      'should_execute_slides_merges_spawns_and_default_target_victory_when_parameterized_with_fake_mergeable',
+      () {
+        // Given — custom non-Tile IMergeable cell type assembled through
+        // StubVariantFactory + EngineScenario without referencing Tile.
+        final initialBoard = BoardBuilder.hex<_FakeMergeable>(radius: 1)
+            .withCells({
+              const Coord(0, 0): const _FakeMergeable(1),
+              const Coord(1, 0): const _FakeMergeable(1),
+            })
+            .buildHex();
+
+        final factory =
+            StubVariantFactory<
+              _FakeMergeable,
+              Slide,
+              MergeState<_FakeMergeable>
+            >(
+              gameId: 'fake_merge',
+              rulesBuilder: (rng) => HexaMergeRules<_FakeMergeable>(
+                rng: rng,
+                spawnCell: (_) => const _FakeMergeable(1),
+              ),
+              scoring: const _FakeMergeScoring(),
+              initialStateBuilder: (_) => MergeState<_FakeMergeable>(
+                board: initialBoard,
+                target: const _FakeMergeable(2),
+              ),
+            );
+
+        final scenario = EngineScenario.assemble(
+          factory: factory,
+          config: const EndlessConfig(seed: 1),
+        );
+
+        // When — merge rank 1 + rank 1 -> rank 2 (reaches default equality target)
+        final result = scenario.play(const Slide(HexDirection.e));
+
+        // Then
+        expect(result.accepted, isTrue);
+        expect(scenario.session.status, equals(GameStatus.won));
+        expect(
+          scenario.session.state.board.get(const Coord(1, 0)),
+          equals(const _FakeMergeable(2)),
+        );
+        expect(scenario.session.state.board.occupiedCount, equals(1));
+        expect(scenario.session.score, equals(const Score(20)));
+        expect(result.events.whereType<TileMerged<_FakeMergeable>>(), hasLength(1));
+        expect(result.events.whereType<TileSpawned<_FakeMergeable>>(), isEmpty);
+        expect(result.events.whereType<Victory>(), hasLength(1));
+      },
+    );
+  });
+}
+
+final class _FakeMergeable implements IMergeable<_FakeMergeable> {
+  final int rank;
+
+  const _FakeMergeable(this.rank);
+
+  @override
+  bool canMerge(_FakeMergeable other) => rank == other.rank;
+
+  @override
+  _FakeMergeable merge(_FakeMergeable other) => _FakeMergeable(rank + 1);
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) || other is _FakeMergeable && other.rank == rank;
+
+  @override
+  int get hashCode => rank.hashCode;
+
+  @override
+  String toString() => '_FakeMergeable($rank)';
+}
+
+final class _FakeMergeScoring
+    implements IScoringPolicy<MergeState<_FakeMergeable>> {
+  const _FakeMergeScoring();
+
+  @override
+  Score score(MergeState<_FakeMergeable> after, List<IDomainEvent> events) {
+    var total = 0;
+    for (final event in events) {
+      if (event is TileMerged<_FakeMergeable>) {
+        total += event.result.rank * 10;
+      }
+    }
+    return Score(total);
+  }
+}
