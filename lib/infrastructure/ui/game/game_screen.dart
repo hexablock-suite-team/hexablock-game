@@ -1,0 +1,280 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hexa/adapters/adapters.dart';
+import 'package:hexa/infrastructure/di/providers.dart';
+import 'package:hexa/infrastructure/ui/l10n/variant_l10n.dart';
+import 'package:hexa/l10n/app_localizations.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'variant_ui_adapter.dart';
+
+/// Shared variant-agnostic Game screen shell (`ADR-0008`, `UC-003`).
+///
+/// Renders the localized variant title, back navigation, score/best-score HUD,
+/// and non-blocking warnings, while delegating board and control rendering to
+/// the [IVariantUiAdapter] registered for [gameId] in [VariantUiRegistry].
+final class GameScreen extends ConsumerStatefulWidget {
+  static const double _maxContentWidth = 1040.0;
+
+  final String gameId;
+
+  const GameScreen({super.key, required this.gameId});
+
+  @override
+  ConsumerState<GameScreen> createState() => _GameScreenState();
+}
+
+final class _GameScreenState extends ConsumerState<GameScreen> {
+  IVariantUiAdapter? _adapter;
+  IGameSessionController? _controller;
+  GameViewState<Object?>? _state;
+
+  @override
+  void initState() {
+    super.initState();
+    _initController();
+  }
+
+  void _initController() {
+    final adapter = ref.read(variantUiRegistryProvider).tryGet(widget.gameId);
+    _adapter = adapter;
+    if (adapter == null) {
+      return;
+    }
+
+    final controller = adapter.createController(ref);
+    _controller = controller;
+    _state = controller.state;
+    controller.addListener(_onStateChanged);
+    unawaited(controller.startNewGame());
+  }
+
+  void _onStateChanged(GameViewState<Object?> next) {
+    if (!mounted) return;
+    setState(() {
+      _state = next;
+    });
+  }
+
+  @override
+  void dispose() {
+    final controller = _controller;
+    if (controller != null) {
+      controller.removeListener(_onStateChanged);
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final copy = localizedVariantCopy(l10n, widget.gameId);
+    final adapter = _adapter;
+    final controller = _controller;
+    final state = _state;
+
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          key: const Key('game_back_button'),
+          icon: const Icon(Icons.arrow_back),
+          tooltip: l10n.backToHomeTooltip,
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
+        title: Text(copy.title),
+      ),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: GameScreen._maxContentWidth,
+            ),
+            child: adapter == null || controller == null || state == null
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        l10n.variantUnavailableMessage,
+                        style: theme.textTheme.bodyLarge,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                        child: _GameHudBar(
+                          scoreLabel: l10n.scoreLabel,
+                          score: state.score,
+                          bestLabel: l10n.bestLabel,
+                          bestScore: state.bestScore,
+                        ),
+                      ),
+                      if (state.persistenceWarningCode != null)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                          child: _GameWarningBanner(
+                            message: _localizeWarning(
+                              l10n,
+                              state.persistenceWarningCode!,
+                            ),
+                            backgroundColor: colors.errorContainer,
+                            foregroundColor: colors.onErrorContainer,
+                          ),
+                        ),
+                      Expanded(
+                        child: state.isLoading && state.boardView == null
+                            ? const Center(child: CircularProgressIndicator())
+                            : adapter.buildPlayArea(context, controller, state),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _localizeWarning(AppLocalizations l10n, String code) {
+    return switch (code) {
+      GameWarningCodes.progressLoadFailed => l10n.progressLoadWarning,
+      _ => l10n.progressLoadWarning,
+    };
+  }
+}
+
+final class _GameHudBar extends StatelessWidget {
+  final String scoreLabel;
+  final int score;
+  final String bestLabel;
+  final int bestScore;
+
+  const _GameHudBar({
+    required this.scoreLabel,
+    required this.score,
+    required this.bestLabel,
+    required this.bestScore,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: _HudMetricTile(
+            key: const Key('game_hud_score'),
+            label: scoreLabel,
+            value: '$score',
+            icon: Icons.stars_rounded,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: _HudMetricTile(
+            key: const Key('game_hud_best_score'),
+            label: bestLabel,
+            value: '$bestScore',
+            icon: Icons.emoji_events_outlined,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+final class _HudMetricTile extends StatelessWidget {
+  final String label;
+  final String value;
+  final IconData icon;
+
+  const _HudMetricTile({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: colors.primary),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+                Text(
+                  value,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+final class _GameWarningBanner extends StatelessWidget {
+  final String message;
+  final Color backgroundColor;
+  final Color foregroundColor;
+
+  const _GameWarningBanner({
+    required this.message,
+    required this.backgroundColor,
+    required this.foregroundColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      key: const Key('game_warning_banner'),
+      color: backgroundColor,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: foregroundColor, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                message,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: foregroundColor),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

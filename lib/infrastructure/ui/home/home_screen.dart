@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hexa/adapters/adapters.dart';
 import 'package:hexa/infrastructure/di/providers.dart';
+import 'package:hexa/infrastructure/ui/game/game_screen.dart';
 import 'package:hexa/infrastructure/ui/l10n/variant_l10n.dart';
 import 'package:hexa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
@@ -105,6 +106,7 @@ final class HomeScreen extends ConsumerWidget {
                                 itemBuilder: (context, index) => _VariantCard(
                                   variant: state.variants[index],
                                   onTap: () => _handleVariantTap(
+                                    context,
                                     ref,
                                     state.variants[index].gameId,
                                   ),
@@ -117,6 +119,7 @@ final class HomeScreen extends ConsumerWidget {
                                 itemBuilder: (context, index) => _VariantCard(
                                   variant: state.variants[index],
                                   onTap: () => _handleVariantTap(
+                                    context,
                                     ref,
                                     state.variants[index].gameId,
                                   ),
@@ -133,13 +136,24 @@ final class HomeScreen extends ConsumerWidget {
     );
   }
 
-  void _handleVariantTap(WidgetRef ref, String gameId) {
+  Future<void> _handleVariantTap(
+    BuildContext context,
+    WidgetRef ref,
+    String gameId,
+  ) async {
     final selected = ref
         .read(homeControllerProvider.notifier)
         .selectVariant(gameId);
-    if (selected != null) {
-      onSelectVariant?.call(selected);
+    if (selected == null) return;
+    if (onSelectVariant != null) {
+      onSelectVariant!(selected);
+      return;
     }
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => GameScreen(gameId: selected.gameId),
+      ),
+    );
   }
 }
 

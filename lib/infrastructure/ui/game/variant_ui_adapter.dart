@@ -1,0 +1,41 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hexa/adapters/adapters.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Listener callback invoked whenever a running session's [GameViewState]
+/// changes.
+typedef GameSessionStateListener = void Function(GameViewState<Object?> state);
+
+/// Variant-agnostic session controller contract consumed by the shared
+/// [GameScreen] shell (`ADR-0008`).
+abstract interface class IGameSessionController {
+  GameViewState<Object?> get state;
+
+  void addListener(GameSessionStateListener listener);
+
+  void removeListener(GameSessionStateListener listener);
+
+  Future<void> startNewGame();
+
+  void dispose();
+}
+
+/// Infrastructure UI adapter binding a concrete variant's typed
+/// [GameViewModel] and board/control widgets to the shared [GameScreen] shell
+/// (`ADR-0008`).
+abstract interface class IVariantUiAdapter {
+  /// Canonical `gameId` matching the registered domain [IGameVariant].
+  String get gameId;
+
+  /// Creates a fresh variant-typed [IGameSessionController] wired from root
+  /// Riverpod providers.
+  IGameSessionController createController(WidgetRef ref);
+
+  /// Builds the variant's interactive play area (board canvas + controls) for
+  /// the current [state].
+  Widget buildPlayArea(
+    BuildContext context,
+    IGameSessionController controller,
+    GameViewState<Object?> state,
+  );
+}

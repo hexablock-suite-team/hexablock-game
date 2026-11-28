@@ -7,6 +7,9 @@ import 'package:hexa/domain/domain.dart';
 import 'package:hexa/domain/variants/hexa_lines/hexa_lines.dart';
 
 import '../persistence/in_memory_progress_repository.dart';
+import '../random/system_seed_generator.dart';
+import '../ui/game/hexa_lines_ui_adapter.dart';
+import '../ui/game/variant_ui_registry.dart';
 
 /// Composition-root registry of enabled [IGameVariant] factories.
 final gameVariantRegistryProvider = Provider<GameVariantRegistry>((ref) {
@@ -17,6 +20,19 @@ final gameVariantRegistryProvider = Provider<GameVariantRegistry>((ref) {
 /// Root persistence port for player [Progress]. Override in tests.
 final progressRepositoryProvider = Provider<IProgressRepository>((ref) {
   return InMemoryProgressRepository();
+});
+
+/// Root seed generator port for deterministic endless sessions. Override in
+/// tests.
+final seedGeneratorProvider = Provider<ISeedGenerator>((ref) {
+  return SystemSeedGenerator();
+});
+
+/// Composition-root registry of Flutter [IVariantUiAdapter]s keyed by
+/// `gameId` (`ADR-0008`).
+final variantUiRegistryProvider = Provider<VariantUiRegistry>((ref) {
+  final registry = VariantUiRegistry()..register(HexaLinesUiAdapter());
+  return registry;
 });
 
 /// Generic use case for loading Home summaries.
