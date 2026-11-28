@@ -19,6 +19,7 @@
 | Antigravity             | Gemini 4 Neon        | Plan and implement GitHub Actions CI workflow, Clean Architecture import guards, and coverage reporting. |
 | Antigravity             | Gemini 4 Neon        | Design ADR-0008, implement Spec #5 end-to-end match flow (Home, GameScreen, Hexa Lines UI, drag-and-drop, resume), and resolve code-review findings. |
 | Antigravity             | Gemini 4 Neon        | Re-enable conditional Android APK build in `.github/workflows/ci.yml` and add tag-triggered `.github/workflows/release.yml`. |
+| Antigravity             | Gemini 4 Neon        | Design interview, Glossary update, Spec (Issue #15), and TDD implementation of the pure-Dart Hexa Merge domain variant. |
 
 ---
 
@@ -164,3 +165,24 @@
 **Team modifications:** Requested adding `.github/workflows/release.yml` alongside the CI APK build.
 
 **Lessons learned:** Checking `android/settings.gradle.kts` (AGP 9.3.1) and `android/gradle/wrapper/gradle-wrapper.properties` (Gradle 9.5.0) confirmed JDK 17 satisfies the Gradle/AGP 9.x baseline and matches `android/app/build.gradle.kts`. Using `gh release create` with job-scoped `contents: write` avoids third-party release action dependencies while supporting idempotent re-runs via `--clobber` and automatic pre-release detection for hyphenated SemVer tags.
+
+### Entry 009 — Design and implement the Hexa Merge domain variant (Issue #15)
+
+**Task:** Specify and implement Step 1 (pure-Dart Domain Layer) for the **Hexa Merge** (`hexa_merge`) variant following `docs/EXTENSIBILITY.md` and Issue #15 (`feat(hexa-merge): add pure-Dart domain definitions for Hexa Merge variant`), with zero edits to `lib/domain/engine/` or `lib/application/`.
+
+**Session Prompts (paraphrase):** Run `/grill-with-docs` to resolve all design decisions for Hexa Merge in the domain layer following `docs/EXTENSIBILITY.md` (setting spawn probability to 80% `2` / 20% `4` and confirming bounded generics, `Slide(HexDirection)`, leading-edge-first single-merge-per-turn rules, skip-spawn on victory, and single-step undo without redo); publish the spec as Issue #15 via `/to-spec`; then run `/implement` on Issue #15 with TDD and a two-axis code review.
+
+**Result obtained:**
+- Added Hexa Merge domain terms (**Tile**, **Slide**, **Merge**, **Target Tile**) to `GLOSSARY.md` and published GitHub Issue #15.
+- Implemented the pure-Dart `hexa_merge` variant under `lib/domain/variants/hexa_merge/` (`tile.dart`, `slide.dart`, `merge_state.dart`, `hexa_merge_events.dart`, `hexa_merge_rules.dart`, `hexa_merge_scoring.dart`, `hexa_merge_factory.dart`, and barrel `hexa_merge.dart`):
+  - Immutable `Tile` (`IMergeable<Tile>`, `Comparable<Tile>`) enforcing power-of-two values `>= 2`.
+  - Compile-time-safe `Slide(HexDirection)` mapping onto the three hexagonal axes (`q`, `r`, `s` per ADR-0005).
+  - Bounded-generic `MergeState<TCell extends IMergeable<TCell>>` and `HexaMergeRules<TCell extends IMergeable<TCell>>` with six-direction simultaneous sliding, leading-edge-first single-merge-per-turn fusion, no-op rejection (`Rejection.invalidMove`), deterministic post-slide spawning (80% `2` / 20% `4`), skip-spawn on victory, and victory-over-deadlock outcome evaluation.
+  - Generic domain events (`TileMovement<TCell>`, `TilesSlid<TCell>`, `TileMerged<TCell>`, `TileSpawned<TCell>`) and stateless `HexaMergeScoringPolicy`.
+  - `HexaMergeFactory` (`gameId = 'hexa_merge'`, radius-2 board, target `2048`, 2 initial tiles, `HighScoreProgress`, `BoundedUndoHistory(limit: 1, allowRedo: false)`, `createPieceSource() => null`).
+- Added 29 pure-Dart unit, gameplay, undo/RNG-restore, seeded-invariant, and bounded-generic `FakeMergeable` tests under `test/domain/variants/hexa_merge/`.
+- Updated `docs/domain-engine-class-diagram.puml` to reflect `Slide(direction : HexDirection)`, `HexaMergeScoringPolicy`, `TileMovement`, `TilesSlid`, and `TileSpawned`.
+
+**Team modifications:** Specified 80% `Tile(2)` / 20% `Tile(4)` spawn weighting during the design interview and approved the testing seams before implementation.
+
+**Lessons learned:** Parameterizing `HexaMergeRules` and `MergeState` over `IMergeable<TCell>` with an injectable `spawnCell` callback and optional `isTargetReached` predicate proves bounded-generic reuse directly via `StubVariantFactory` while keeping `HexaMergeFactory` thin. Checking a read-only `_canSlide` predicate in `validate` and `evaluate` avoids allocating intermediate boards and event lists across all six directions on every turn while matching `_simulateSlide` semantics identically.

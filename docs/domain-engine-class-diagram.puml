@@ -435,11 +435,15 @@ package "Variantes = INSTANCIACIONES (aqui solo hay clases nuevas, el motor no s
 
   ' ---- Hexa Merge ----
   class "HexaMergeRules<TCell extends IMergeable<TCell>>" as HexaMergeRules <<Variant>>
+  class "HexaMergeScoringPolicy" as HexaMergeScoringPolicy <<Variant>>
   class "HexaMergeFactory" as HexaMergeFactory <<Variant>>
-  class "MergeState\n(board, targetValue)" as MergeState <<Variant>>
-  class "Slide\n(dir : int)" as Slide <<Variant>>
+  class "MergeState<TCell>\n(board : HexBoard<TCell>,\ntarget : TCell)" as MergeState <<Variant>>
+  class "Slide\n(direction : HexDirection)" as Slide <<Variant>>
   class "Tile\n(value : int)" as Tile <<Variant>>
-  class TileMerged <<Variant>>
+  class "TileMovement<TCell>" as TileMovement <<Variant>>
+  class "TilesSlid<TCell>" as TilesSlid <<Variant>>
+  class "TileMerged<TCell>" as TileMerged <<Variant>>
+  class "TileSpawned<TCell>" as TileSpawned <<Variant>>
 }
 
 ' --- bindings genericos (LSP: todas sustituyen a IGameRules) ---
@@ -531,17 +535,19 @@ IGameVariantFactory ..> IUndoHistory
 IGameRules <|.. HexaLinesRules : <<bind>>\n<HexColor, PlacePiece, LinesState>
 IGameRules <|.. HexaFitRules   : <<bind>>\n<PieceId, FitMove, FitState>
 IGameRules <|.. HexaSortRules  : <<bind>>\n<ColorStack, PlaceStack, SortState>
-IGameRules <|.. HexaMergeRules : <<bind>>\n<Tile, Slide, MergeState>
+IGameRules <|.. HexaMergeRules : <<bind>>\n<TCell, Slide, MergeState<TCell>>
 IGameVariantFactory <|.. HexaLinesFactory : <<bind>> <HexColor,PlacePiece,LinesState>
 IGameVariantFactory <|.. HexaFitFactory   : <<bind>> <PieceId,FitMove,FitState>
 IGameVariantFactory <|.. HexaSortFactory  : <<bind>> <ColorStack,PlaceStack,SortState>
-IGameVariantFactory <|.. HexaMergeFactory : <<bind>> <Tile,Slide,MergeState>
+IGameVariantFactory <|.. HexaMergeFactory : <<bind>> <Tile,Slide,MergeState<Tile>>
 IScoringPolicy <|.. HexaLinesScoringPolicy : <<bind>> <LinesState>
+IScoringPolicy <|.. HexaMergeScoringPolicy : <<bind>> <MergeState<Tile>>
 HexaLinesFactory ..> HexaLinesRules : <<create>>
 HexaLinesFactory ..> HexaLinesScoringPolicy : <<create>>
 HexaFitFactory   ..> HexaFitRules   : <<create>>
 HexaSortFactory  ..> HexaSortRules  : <<create>>
 HexaMergeFactory ..> HexaMergeRules : <<create>>
+HexaMergeFactory ..> HexaMergeScoringPolicy : <<create>>
 IGameState <|.. LinesState
 IGameState <|.. FitState
 IGameState <|.. SortState
@@ -550,13 +556,17 @@ IMove <|.. PlacePiece
 IMove <|.. FitMove
 IMove <|.. PlaceStack
 IMove <|.. Slide
+Slide ..> HexDirection
 IMergeable <|.. Tile
 HexaMergeRules ..> IMergeable
 IDomainEvent <|.. PiecePlaced
 IDomainEvent <|.. LineCleared
 IDomainEvent <|.. TrayRefilled
 IDomainEvent <|.. StackMerged
+IDomainEvent <|.. TilesSlid
 IDomainEvent <|.. TileMerged
+IDomainEvent <|.. TileSpawned
+TilesSlid o-- TileMovement
 
 legend right
   |= Color |= Significado |
