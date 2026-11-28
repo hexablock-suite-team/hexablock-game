@@ -90,25 +90,65 @@ class StubVariantFactory<
   @override
   final bool isTimed;
 
-  final IGameRules<TCell, TMove, TState> Function(IRandomSource rng)
-  rulesBuilder;
+  final IGameRules<TCell, TMove, TState> Function(
+    IRandomSource rng,
+    IPieceSource<Piece<TCell>>? pieceSource,
+  )
+  _rulesBuilder;
   final IScoringPolicy<TState> scoring;
-  final TState Function(IGameConfig cfg) initialStateBuilder;
+  final IPieceSource<Piece<TCell>>? Function(
+    IGameConfig cfg,
+    IRandomSource rng,
+  )?
+  pieceSourceBuilder;
+  final TState Function(
+    IGameConfig cfg,
+    IRandomSource? rng,
+    IPieceSource<Piece<TCell>>? pieceSource,
+  )
+  _initialStateBuilder;
   final IUndoHistory<TState>? Function() historyBuilder;
 
   StubVariantFactory({
     this.gameId = 'fake_variant',
     this.mode = GameMode.endless,
     this.isTimed = false,
-    required this.rulesBuilder,
+    IGameRules<TCell, TMove, TState> Function(IRandomSource rng)? rulesBuilder,
+    IGameRules<TCell, TMove, TState> Function(
+      IRandomSource rng,
+      IPieceSource<Piece<TCell>>? pieceSource,
+    )?
+    rulesWithSourceBuilder,
     required this.scoring,
-    required this.initialStateBuilder,
+    this.pieceSourceBuilder,
+    TState Function(IGameConfig cfg)? initialStateBuilder,
+    TState Function(
+      IGameConfig cfg,
+      IRandomSource? rng,
+      IPieceSource<Piece<TCell>>? pieceSource,
+    )?
+    initialStateWithContextBuilder,
     IUndoHistory<TState>? Function()? historyBuilder,
-  }) : historyBuilder = historyBuilder ?? (() => null);
+  }) : assert(
+         rulesBuilder != null || rulesWithSourceBuilder != null,
+         'Either rulesBuilder or rulesWithSourceBuilder must be provided.',
+       ),
+       assert(
+         initialStateBuilder != null || initialStateWithContextBuilder != null,
+         'Either initialStateBuilder or initialStateWithContextBuilder must be provided.',
+       ),
+       _rulesBuilder =
+           rulesWithSourceBuilder ?? ((rng, _) => rulesBuilder!(rng)),
+       _initialStateBuilder =
+           initialStateWithContextBuilder ??
+           ((cfg, _, _) => initialStateBuilder!(cfg)),
+       historyBuilder = historyBuilder ?? (() => null);
 
   @override
-  IGameRules<TCell, TMove, TState> createRules(IRandomSource rng) =>
-      rulesBuilder(rng);
+  IGameRules<TCell, TMove, TState> createRules(
+    IRandomSource rng, {
+    IPieceSource<Piece<TCell>>? pieceSource,
+  }) => _rulesBuilder(rng, pieceSource);
 
   @override
   IScoringPolicy<TState> createScoring() => scoring;
@@ -117,10 +157,14 @@ class StubVariantFactory<
   IPieceSource<Piece<TCell>>? createPieceSource(
     IGameConfig cfg,
     IRandomSource rng,
-  ) => null;
+  ) => pieceSourceBuilder?.call(cfg, rng);
 
   @override
-  TState createInitialState(IGameConfig cfg) => initialStateBuilder(cfg);
+  TState createInitialState(
+    IGameConfig cfg, {
+    IRandomSource? rng,
+    IPieceSource<Piece<TCell>>? pieceSource,
+  }) => _initialStateBuilder(cfg, rng, pieceSource);
 
   @override
   IProgressModel createProgressModel() => const HighScoreProgress();

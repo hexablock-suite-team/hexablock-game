@@ -33,11 +33,12 @@ final class GameEngineAssembler {
   }) {
     final effectiveRng =
         rng ?? SeededRandom(config is EndlessConfig ? config.seed : 0);
+    final pieceSource = factory.createPieceSource(config, effectiveRng);
     final publisher = EventPublisher();
 
     IGameEngine<TCell, TMove, TState> engine =
         GameEngine<TCell, TMove, TState>(
-          rules: factory.createRules(effectiveRng),
+          rules: factory.createRules(effectiveRng, pieceSource: pieceSource),
           scoring: factory.createScoring(),
           publisher: publisher,
         );
@@ -70,7 +71,13 @@ final class GameEngineAssembler {
       timed = wrapped;
     }
 
-    engine.start(factory.createInitialState(config));
+    engine.start(
+      factory.createInitialState(
+        config,
+        rng: effectiveRng,
+        pieceSource: pieceSource,
+      ),
+    );
 
     return AssembledGame<TCell, TMove, TState>(
       engine: engine,

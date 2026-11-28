@@ -30,7 +30,10 @@ abstract class IGameVariantFactory<
     implements IGameVariant {
   bool get isTimed => false;
 
-  IGameRules<TCell, TMove, TState> createRules(IRandomSource rng);
+  IGameRules<TCell, TMove, TState> createRules(
+    IRandomSource rng, {
+    IPieceSource<Piece<TCell>>? pieceSource,
+  });
 
   IScoringPolicy<TState> createScoring();
 
@@ -39,7 +42,11 @@ abstract class IGameVariantFactory<
     IRandomSource rng,
   );
 
-  TState createInitialState(IGameConfig cfg);
+  TState createInitialState(
+    IGameConfig cfg, {
+    IRandomSource? rng,
+    IPieceSource<Piece<TCell>>? pieceSource,
+  });
 
   IProgressModel createProgressModel();
 
