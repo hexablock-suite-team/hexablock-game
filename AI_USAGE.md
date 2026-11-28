@@ -155,9 +155,10 @@
   - Restored `fetch-depth: 0` and the `android-filter` step (`should_build_android` output) in `architecture-guards`, extending the PR-to-`develop` path filter to include `l10n.yaml` alongside `lib/main.dart`, `lib/infrastructure/`, `lib/l10n/`, `android/`, `pubspec.(yaml|lock)`, and `.github/workflows/ci.yml`.
   - Added the `build-android` job (`Android APK Build`) running after `architecture-guards`, `analyze`, `test-pure-dart`, and `test-widget` with JDK 17 (`temurin`), Gradle caching (`gradle/actions/setup-gradle@v4`), Flutter caching, `flutter build apk --release` on `main` / `--debug` on other branches, and APK artifact upload (`retention-days: 7`).
   - Wired `build-android` back into `ci-gate` so required builds must succeed while conditionally skipped builds pass cleanly.
-- Created `.github/workflows/release.yml` triggered on `v*.*.*` git tags:
+- Created `.github/workflows/release.yml` triggered on pushes/PR merges to `main`, `v*.*.*` git tags, and `workflow_dispatch`:
   - Runs a `verify` gate (Clean Architecture guards, `flutter analyze --fatal-infos`, pure-Dart tests, and Flutter widget tests) before building.
-  - Builds a universal release APK (`flutter build apk --release`), packages `dist/hexablock-<tag>.apk` with `SHA256SUMS.txt`, uploads a workflow artifact (14-day retention), and publishes a GitHub Release via `gh release create` (auto-marking pre-releases when the tag contains `-` and using least-privilege `contents: write` scoped only to `release-android`).
+  - Resolves the release tag from `pubspec.yaml` + `github.run_number` (`v<version>-build.<run_number>`) on `main` / manual runs or uses the pushed tag directly.
+  - Builds a universal release APK (`flutter build apk --release`), packages `dist/hexablock-<tag>.apk` with `SHA256SUMS.txt`, uploads a workflow artifact (14-day retention), and publishes a GitHub Release via `gh release create` (using least-privilege `contents: write` scoped only to `release-android`).
 - Verified YAML syntax for both workflows and ran `python3 tool/check_architecture.py` (0 violations).
 
 **Team modifications:** Requested adding `.github/workflows/release.yml` alongside the CI APK build.
