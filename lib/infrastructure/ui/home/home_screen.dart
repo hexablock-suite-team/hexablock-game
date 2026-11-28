@@ -149,14 +149,48 @@ final class HomeScreen extends ConsumerWidget {
       onSelectVariant!(selected);
       return;
     }
+
+    var resume = false;
+    if (selected.hasSavedSession) {
+      final choice = await _showResumeSessionDialog(context);
+      if (choice == null || !context.mounted) {
+        return;
+      }
+      resume = choice;
+    }
+
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder: (_) => GameScreen(gameId: selected.gameId),
+        builder: (_) => GameScreen(gameId: selected.gameId, resume: resume),
       ),
     );
     if (context.mounted) {
       await ref.read(homeControllerProvider.notifier).refresh();
     }
+  }
+
+  Future<bool?> _showResumeSessionDialog(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        key: const Key('resume_session_dialog'),
+        title: Text(l10n.resumeSessionTitle),
+        content: Text(l10n.resumeSessionMessage),
+        actions: [
+          OutlinedButton(
+            key: const Key('resume_new_game_button'),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.newGameAction),
+          ),
+          FilledButton(
+            key: const Key('resume_continue_button'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.continueAction),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -260,6 +294,38 @@ final class _VariantCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
+              if (variant.hasSavedSession) ...[
+                const SizedBox(height: 10),
+                Container(
+                  key: Key('variant_resume_badge_${variant.gameId}'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.tertiaryContainer,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.play_circle_outline_rounded,
+                        size: 16,
+                        color: colors.onTertiaryContainer,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        l10n.savedSessionBadge,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: colors.onTertiaryContainer,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
               Row(
                 children: [

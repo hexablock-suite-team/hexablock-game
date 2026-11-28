@@ -7,6 +7,7 @@ import 'package:hexa/domain/domain.dart';
 import 'package:hexa/domain/variants/hexa_lines/hexa_lines.dart';
 
 import '../persistence/in_memory_progress_repository.dart';
+import '../persistence/in_memory_saved_session_repository.dart';
 import '../random/system_seed_generator.dart';
 import '../ui/game/hexa_lines_ui_adapter.dart';
 import '../ui/game/variant_ui_registry.dart';
@@ -20,6 +21,12 @@ final gameVariantRegistryProvider = Provider<GameVariantRegistry>((ref) {
 /// Root persistence port for player [Progress]. Override in tests.
 final progressRepositoryProvider = Provider<IProgressRepository>((ref) {
   return InMemoryProgressRepository();
+});
+
+/// Root persistence port for mid-session [SavedSession]s (`UC-003 A1`).
+/// Override in tests.
+final savedSessionRepositoryProvider = Provider<ISavedSessionRepository>((ref) {
+  return InMemorySavedSessionRepository();
 });
 
 /// Root seed generator port for deterministic endless sessions. Override in
@@ -40,6 +47,15 @@ final loadHomeUseCaseProvider = Provider<LoadHomeUseCase>((ref) {
   return LoadHomeUseCase(
     registry: ref.watch(gameVariantRegistryProvider),
     progressRepository: ref.watch(progressRepositoryProvider),
+    savedSessionRepository: ref.watch(savedSessionRepositoryProvider),
+  );
+});
+
+/// Generic single-responsibility use case managing the [SavedSession]
+/// checkpoint/discard lifecycle (`UC-003 A1`, `ADR-0008`).
+final persistSessionUseCaseProvider = Provider<PersistSessionUseCase>((ref) {
+  return PersistSessionUseCase(
+    savedSessionRepository: ref.watch(savedSessionRepositoryProvider),
   );
 });
 

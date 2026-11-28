@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hexa/application/ports/saved_session_repository.dart';
 import 'package:hexa/application/ports/seed_generator.dart';
 import 'package:hexa/domain/domain.dart';
 import 'package:hexa/infrastructure/app.dart';
@@ -25,6 +26,7 @@ final class GameRobot {
 
   Future<void> pumpApp({
     required FakeProgressRepository progressRepository,
+    ISavedSessionRepository? savedSessionRepository,
     ISeedGenerator? seedGenerator,
     GameVariantRegistry? registry,
     VariantUiRegistry? uiRegistry,
@@ -35,6 +37,10 @@ final class GameRobot {
       ProviderScope(
         overrides: [
           progressRepositoryProvider.overrideWithValue(progressRepository),
+          if (savedSessionRepository != null)
+            savedSessionRepositoryProvider.overrideWithValue(
+              savedSessionRepository,
+            ),
           seedGeneratorProvider.overrideWithValue(
             seedGenerator ?? FakeSeedGenerator(const [42]),
           ),

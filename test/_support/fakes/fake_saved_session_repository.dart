@@ -41,7 +41,7 @@ final class FakeSavedSessionRepository implements ISavedSessionRepository {
         seed: stored.seed,
         snapshot: GameSnapshot<TState>(
           session: GameSession<TState>(
-            state: state as TState,
+            state: state,
             score: stored.snapshot.session.score,
             status: stored.snapshot.session.status,
             moveCount: stored.snapshot.session.moveCount,

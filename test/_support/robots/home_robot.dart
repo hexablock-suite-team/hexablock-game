@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hexa/adapters/presentation/home_view_state.dart';
+import 'package:hexa/application/ports/saved_session_repository.dart';
 import 'package:hexa/domain/domain.dart';
 import 'package:hexa/infrastructure/app.dart';
 import 'package:hexa/infrastructure/di/providers.dart';
@@ -16,6 +17,7 @@ final class HomeRobot {
 
   Future<void> pumpApp({
     required FakeProgressRepository progressRepository,
+    ISavedSessionRepository? savedSessionRepository,
     GameVariantRegistry? registry,
     Locale? locale,
     ThemeMode themeMode = ThemeMode.system,
@@ -25,6 +27,10 @@ final class HomeRobot {
       ProviderScope(
         overrides: [
           progressRepositoryProvider.overrideWithValue(progressRepository),
+          if (savedSessionRepository != null)
+            savedSessionRepositoryProvider.overrideWithValue(
+              savedSessionRepository,
+            ),
           if (registry != null)
             gameVariantRegistryProvider.overrideWithValue(registry),
         ],
@@ -48,8 +54,27 @@ final class HomeRobot {
   Finder variantRecord(String gameId) =>
       find.byKey(Key('variant_record_$gameId'));
 
+  Finder variantResumeBadge(String gameId) =>
+      find.byKey(Key('variant_resume_badge_$gameId'));
+
+  Finder get resumeDialog => find.byKey(const Key('resume_session_dialog'));
+
+  Finder get continueButton => find.byKey(const Key('resume_continue_button'));
+
+  Finder get newGameButton => find.byKey(const Key('resume_new_game_button'));
+
   Future<void> tapVariant(String gameId) async {
     await tester.tap(variantCard(gameId));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapContinue() async {
+    await tester.tap(continueButton);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapNewGame() async {
+    await tester.tap(newGameButton);
     await tester.pumpAndSettle();
   }
 }

@@ -52,8 +52,8 @@ final class HexaLinesSessionController implements IGameSessionController {
   }
 
   @override
-  Future<void> startNewGame() async {
-    await viewModel.start();
+  Future<void> start({bool resume = false}) async {
+    await viewModel.start(resume: resume);
   }
 
   @override
@@ -122,13 +122,17 @@ final class HexaLinesUiAdapter implements IVariantUiAdapter {
 
   @override
   IGameSessionController createController(WidgetRef ref) {
+    final persistSessionUseCase = ref.read(persistSessionUseCaseProvider);
     final startGameUseCase = StartGameUseCase<HexColor, PlacePiece, LinesState>(
       progressRepository: ref.read(progressRepositoryProvider),
       seedGenerator: ref.read(seedGeneratorProvider),
+      savedSessionRepository: ref.read(savedSessionRepositoryProvider),
+      persistSessionUseCase: persistSessionUseCase,
     );
     final submitMoveUseCase =
         SubmitMoveUseCase<HexColor, PlacePiece, LinesState>(
           recordGameResultUseCase: ref.read(recordGameResultUseCaseProvider),
+          persistSessionUseCase: persistSessionUseCase,
         );
     final viewModel =
         GameViewModel<HexColor, PlacePiece, LinesState, HexaLinesBoardView>(

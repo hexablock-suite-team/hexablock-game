@@ -331,7 +331,7 @@ final class _InstantVictoryController implements IGameSessionController {
       _listeners.remove(listener);
 
   @override
-  Future<void> startNewGame() async {
+  Future<void> start({bool resume = false}) async {
     _state = GameViewState<Object?>(
       gameId: HexaLinesFactory.defaultGameId,
       score: 500,
@@ -347,7 +347,7 @@ final class _InstantVictoryController implements IGameSessionController {
   }
 
   @override
-  Future<void> playAgain() => startNewGame();
+  Future<void> playAgain() => start(resume: false);
 
   @override
   void completeResolution() {}

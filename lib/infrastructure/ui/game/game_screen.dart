@@ -20,8 +20,9 @@ final class GameScreen extends ConsumerStatefulWidget {
   static const double _maxContentWidth = 1040.0;
 
   final String gameId;
+  final bool resume;
 
-  const GameScreen({super.key, required this.gameId});
+  const GameScreen({super.key, required this.gameId, this.resume = false});
 
   @override
   ConsumerState<GameScreen> createState() => _GameScreenState();
@@ -49,7 +50,7 @@ final class _GameScreenState extends ConsumerState<GameScreen> {
     _controller = controller;
     _state = controller.state;
     controller.addListener(_onStateChanged);
-    unawaited(controller.startNewGame());
+    unawaited(controller.start(resume: widget.resume));
   }
 
   void _onStateChanged(GameViewState<Object?> next) {
@@ -199,6 +200,7 @@ final class _GameScreenState extends ConsumerState<GameScreen> {
     return switch (code) {
       GameWarningCodes.progressLoadFailed => l10n.progressLoadWarning,
       GameWarningCodes.progressSaveFailed => l10n.progressSaveWarning,
+      GameWarningCodes.sessionSaveFailed => l10n.sessionSaveWarning,
       _ => l10n.progressLoadWarning,
     };
   }
