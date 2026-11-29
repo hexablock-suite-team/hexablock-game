@@ -15,7 +15,7 @@ import 'merge_state.dart';
 import 'slide.dart';
 
 /// Bounded-generic rule strategy implementing six-direction hexagonal sliding,
-/// leading-edge-first single-merge-per-turn fusion, deterministic post-slide
+/// leading-edge-first single-merge-per-turn rules, deterministic post-slide
 /// spawning, and victory/defeat evaluation over any [IMergeable] cell type.
 final class HexaMergeRules<TCell extends IMergeable<TCell>>
     implements IGameRules<TCell, Slide, MergeState<TCell>> {
@@ -87,10 +87,7 @@ final class HexaMergeRules<TCell extends IMergeable<TCell>>
       board.cells.values.any((cell) => _isTargetReached(cell, target));
 
   bool _canSlide(HexBoard<TCell> board, HexDirection direction) {
-    final (axis, reversed) = _axisFor(direction);
-    for (final line in board.lines()) {
-      if (line.axis != axis) continue;
-      final coords = reversed ? line.coords.reversed : line.coords;
+    for (final coords in _orderedLines(board, direction)) {
       var seenEmpty = false;
       TCell? previous;
       for (final coord in coords) {
@@ -111,16 +108,14 @@ final class HexaMergeRules<TCell extends IMergeable<TCell>>
     HexBoard<TCell> board,
     HexDirection direction,
   ) {
-    final (axis, reversed) = _axisFor(direction);
     final nextCells = <Coord, TCell>{};
     final movements = <TileMovement<TCell>>[];
     final merges = <TileMerged<TCell>>[];
 
-    for (final line in board.lines()) {
-      if (line.axis != axis) continue;
-      final orderedCoords = reversed
-          ? line.coords.reversed.toList(growable: false)
-          : line.coords;
+    for (final lineCoords in _orderedLines(board, direction)) {
+      final orderedCoords = lineCoords is List<Coord>
+          ? lineCoords
+          : lineCoords.toList(growable: false);
       final occupied = <(Coord, TCell)>[];
       for (final coord in orderedCoords) {
         final cell = board.get(coord);
@@ -135,21 +130,22 @@ final class HexaMergeRules<TCell extends IMergeable<TCell>>
         final (firstCoord, firstCell) = occupied[readIndex];
         final destination = orderedCoords[writeIndex];
 
+        if (firstCoord != destination) {
+          movements.add(
+            TileMovement<TCell>(
+              from: firstCoord,
+              to: destination,
+              tile: firstCell,
+            ),
+          );
+        }
+
         if (readIndex + 1 < occupied.length &&
             firstCell.canMerge(occupied[readIndex + 1].$2)) {
           final (secondCoord, secondCell) = occupied[readIndex + 1];
           final merged = firstCell.merge(secondCell);
           nextCells[destination] = merged;
 
-          if (firstCoord != destination) {
-            movements.add(
-              TileMovement<TCell>(
-                from: firstCoord,
-                to: destination,
-                tile: firstCell,
-              ),
-            );
-          }
           movements.add(
             TileMovement<TCell>(
               from: secondCoord,
@@ -167,21 +163,11 @@ final class HexaMergeRules<TCell extends IMergeable<TCell>>
           );
 
           readIndex += 2;
-          writeIndex += 1;
         } else {
           nextCells[destination] = firstCell;
-          if (firstCoord != destination) {
-            movements.add(
-              TileMovement<TCell>(
-                from: firstCoord,
-                to: destination,
-                tile: firstCell,
-              ),
-            );
-          }
           readIndex += 1;
-          writeIndex += 1;
         }
+        writeIndex += 1;
       }
     }
 
@@ -190,6 +176,17 @@ final class HexaMergeRules<TCell extends IMergeable<TCell>>
       movements: movements,
       merges: merges,
     );
+  }
+
+  Iterable<Iterable<Coord>> _orderedLines(
+    HexBoard<TCell> board,
+    HexDirection direction,
+  ) sync* {
+    final (axis, reversed) = _axisFor(direction);
+    for (final line in board.lines()) {
+      if (line.axis != axis) continue;
+      yield reversed ? line.coords.reversed : line.coords;
+    }
   }
 
   /// Maps each [HexDirection] to its constant-coordinate [LineAxis] and whether

@@ -62,7 +62,7 @@ final class TilesSlid<TCell> implements IDomainEvent {
       'TilesSlid(direction: ${direction.name}, movements: $movements)';
 }
 
-/// Emitted once per fusion produced during a slide turn, capturing destination
+/// Emitted once per merge produced during a slide turn, capturing destination
 /// [at], merged [result], and both source coordinates ([firstSource] leading,
 /// [secondSource] trailing).
 final class TileMerged<TCell> implements IDomainEvent {

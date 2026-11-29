@@ -140,5 +140,5 @@ final class HexaMergeFactory
       rng.nextInt(100) < fourSpawnPercent ? Tile(4) : Tile(2);
 
   static bool _isTargetTileReached(Tile cell, Tile target) =>
-      cell.value >= target.value;
+      cell.compareTo(target) >= 0;
 }

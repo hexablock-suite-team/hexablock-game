@@ -161,7 +161,7 @@ void main() {
     test(
       'should_compact_tiles_across_gaps_preserving_relative_order_when_sliding',
       () {
-        // Given — row r=0 has tiles at (-2,0)=2, (0,0)=4, (2,0)=8 with gaps at
+        // Given — line r=0 has tiles at (-2,0)=2, (0,0)=4, (2,0)=8 with gaps at
         // (-1,0) and (1,0). Sliding East compacts to (0,0)=2, (1,0)=4, (2,0)=8.
         final board = BoardBuilder.hex<Tile>(radius: 2).withCells({
           const Coord(-2, 0): Tile(2),
@@ -250,7 +250,7 @@ void main() {
     test(
       'should_merge_each_tile_at_most_once_per_turn_so_2_2_4_becomes_4_4_when_sliding_toward_leading_2',
       () {
-        // Given — row r=0: (2,0)=2, (1,0)=2, (0,0)=4. Sliding East should merge
+        // Given — line r=0: (2,0)=2, (1,0)=2, (0,0)=4. Sliding East should merge
         // (2,0)+(1,0) into (2,0)=4 and slide (0,0)=4 to (1,0)=4 without chaining
         // into 8.
         final board = BoardBuilder.hex<Tile>(radius: 2).withCells({
@@ -303,7 +303,7 @@ void main() {
     test(
       'should_merge_from_leading_edge_first_so_2_2_2_becomes_4_2_when_sliding_east',
       () {
-        // Given — row r=0: (1,0)=2, (0,0)=2, (-1,0)=2 with leading edge (2,0)
+        // Given — line r=0: (1,0)=2, (0,0)=2, (-1,0)=2 with leading edge (2,0)
         // empty, so both merged sources also shift into (2,0).
         final board = BoardBuilder.hex<Tile>(radius: 2).withCells({
           const Coord(1, 0): Tile(2),
@@ -360,7 +360,7 @@ void main() {
     test(
       'should_merge_four_equal_tiles_into_two_independent_pairs_and_sum_both_scores_when_sliding',
       () {
-        // Given — row r=0: (-2,0)=2, (-1,0)=2, (0,0)=2, (1,0)=2. Sliding West
+        // Given — line r=0: (-2,0)=2, (-1,0)=2, (0,0)=2, (1,0)=2. Sliding West
         // merges (-2,0)+(-1,0)->(-2,0)=4 and (0,0)+(1,0)->(-1,0)=4.
         final board = BoardBuilder.hex<Tile>(radius: 2).withCells({
           const Coord(-2, 0): Tile(2),
@@ -496,23 +496,8 @@ void main() {
     test(
       'should_spawn_tiles_with_80_20_value_distribution_and_respect_custom_percentages_when_seeded',
       () {
-        // Given — 1,000 deterministic spawns at default 20% for Tile(4)
-        var twos = 0;
-        var fours = 0;
+        // Given — default 20% Tile(4) factory plus extreme 0% and 100% configs
         final factory = HexaMergeFactory(initialTileCount: 1);
-        for (var seed = 0; seed < 1000; seed++) {
-          final state = factory.createInitialState(EndlessConfig(seed: seed));
-          final tile = state.board.cells.values.single;
-          if (tile.value == 2) {
-            twos++;
-          } else if (tile.value == 4) {
-            fours++;
-          } else {
-            fail('Unexpected spawned tile: $tile');
-          }
-        }
-
-        // Also check extreme percentages (0% and 100%)
         final alwaysTwoFactory = HexaMergeFactory(
           initialTileCount: 10,
           fourSpawnPercent: 0,
@@ -523,6 +508,17 @@ void main() {
         );
 
         // When
+        var twos = 0;
+        var fours = 0;
+        for (var seed = 0; seed < 1000; seed++) {
+          final state = factory.createInitialState(EndlessConfig(seed: seed));
+          final tile = state.board.cells.values.single;
+          if (tile.value == 2) {
+            twos++;
+          } else if (tile.value == 4) {
+            fours++;
+          }
+        }
         final onlyTwos = alwaysTwoFactory.createInitialState(
           const EndlessConfig(seed: 1),
         );
@@ -695,6 +691,33 @@ void main() {
     );
 
     test(
+      'should_evaluate_empty_board_as_lost_and_reject_all_slides_when_board_has_no_tiles',
+      () {
+        // Given
+        final emptyBoard = BoardBuilder.hex<Tile>(radius: 2).buildHex();
+        final emptyState = MergeState<Tile>(
+          board: emptyBoard,
+          target: Tile(2048),
+        );
+        final rules = HexaMergeFactory().createRules(SeededRandom(1));
+
+        // When
+        final status = rules.evaluate(emptyState);
+        final validations = [
+          for (final direction in HexDirection.values)
+            rules.validate(emptyState, Slide(direction)),
+        ];
+
+        // Then
+        expect(status, equals(GameStatus.lost));
+        for (final validation in validations) {
+          expect(validation.ok, isFalse);
+          expect(validation.reason, equals(Rejection.invalidMove));
+        }
+      },
+    );
+
+    test(
       'should_reject_moves_and_undo_while_paused_and_accept_when_resumed',
       () {
         // Given
@@ -738,32 +761,40 @@ void main() {
         );
         final beforeTurn = scenario.session;
 
-        // When — play a slide, record spawn & state, undo, then replay same slide
+        // When — play a slide, undo it, try second undo/redo, then replay
         final firstAttempt = scenario.play(const Slide(HexDirection.e));
         final firstSpawn = firstAttempt.events
             .whereType<TileSpawned<Tile>>()
             .single;
         final stateAfterFirst = scenario.session;
+        final canUndoBeforeUndo = scenario.undoable!.canUndo;
+        final canRedoBeforeUndo = scenario.undoable!.canRedo;
 
-        expect(scenario.undoable!.canUndo, isTrue);
-        expect(scenario.undoable!.canRedo, isFalse);
-        expect(scenario.undo(), isTrue);
+        final undone = scenario.undo();
+        final sessionAfterUndo = scenario.session;
+        final canUndoAfterUndo = scenario.undoable!.canUndo;
+        final canRedoAfterUndo = scenario.undoable!.canRedo;
+        final secondUndo = scenario.undo();
+        final redoResult = scenario.redo();
+        final undoEventsAfterUndo = scenario.events
+            .whereType<MoveUndone>()
+            .toList();
 
-        // State restored exactly, undo consumed, redo disabled
-        expect(scenario.session, equals(beforeTurn));
-        expect(scenario.undoable!.canUndo, isFalse);
-        expect(scenario.undoable!.canRedo, isFalse);
-        expect(scenario.undo(), isFalse);
-        expect(scenario.redo(), isFalse);
-        expect(scenario.events.whereType<MoveUndone>(), hasLength(1));
-
-        // Replaying the exact same slide spawns the identical tile & coord
         final replayAttempt = scenario.play(const Slide(HexDirection.e));
         final replaySpawn = replayAttempt.events
             .whereType<TileSpawned<Tile>>()
             .single;
 
         // Then
+        expect(canUndoBeforeUndo, isTrue);
+        expect(canRedoBeforeUndo, isFalse);
+        expect(undone, isTrue);
+        expect(sessionAfterUndo, equals(beforeTurn));
+        expect(canUndoAfterUndo, isFalse);
+        expect(canRedoAfterUndo, isFalse);
+        expect(secondUndo, isFalse);
+        expect(redoResult, isFalse);
+        expect(undoEventsAfterUndo, hasLength(1));
         expect(replaySpawn, equals(firstSpawn));
         expect(scenario.session, equals(stateAfterFirst));
       },
@@ -780,17 +811,18 @@ void main() {
           seed: 21,
         );
 
-        // When — two consecutive valid moves
-        expect(scenario.play(const Slide(HexDirection.e)).accepted, isTrue);
+        // When — two consecutive valid moves followed by two undo attempts
+        final firstMove = scenario.play(const Slide(HexDirection.e));
         final sessionAfterMove1 = scenario.session;
-        expect(scenario.play(const Slide(HexDirection.w)).accepted, isTrue);
+        final secondMove = scenario.play(const Slide(HexDirection.w));
 
-        // First undo reverts to move 1; second undo is unavailable
         final firstUndo = scenario.undo();
         final sessionAfterUndo = scenario.session;
         final secondUndo = scenario.undo();
 
         // Then
+        expect(firstMove.accepted, isTrue);
+        expect(secondMove.accepted, isTrue);
         expect(firstUndo, isTrue);
         expect(sessionAfterUndo, equals(sessionAfterMove1));
         expect(secondUndo, isFalse);

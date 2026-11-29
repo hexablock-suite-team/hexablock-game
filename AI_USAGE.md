@@ -180,8 +180,9 @@
   - Bounded-generic `MergeState<TCell extends IMergeable<TCell>>` and `HexaMergeRules<TCell extends IMergeable<TCell>>` with six-direction simultaneous sliding, leading-edge-first single-merge-per-turn fusion, no-op rejection (`Rejection.invalidMove`), deterministic post-slide spawning (80% `2` / 20% `4`), skip-spawn on victory, and victory-over-deadlock outcome evaluation.
   - Generic domain events (`TileMovement<TCell>`, `TilesSlid<TCell>`, `TileMerged<TCell>`, `TileSpawned<TCell>`) and stateless `HexaMergeScoringPolicy`.
   - `HexaMergeFactory` (`gameId = 'hexa_merge'`, radius-2 board, target `2048`, 2 initial tiles, `HighScoreProgress`, `BoundedUndoHistory(limit: 1, allowRedo: false)`, `createPieceSource() => null`).
-- Added 29 pure-Dart unit, gameplay, undo/RNG-restore, seeded-invariant, and bounded-generic `FakeMergeable` tests under `test/domain/variants/hexa_merge/`.
+- Added 30 pure-Dart unit, gameplay, empty-board, undo/RNG-restore, seeded-invariant, and bounded-generic `FakeMergeable` tests under `test/domain/variants/hexa_merge/`.
 - Updated `docs/domain-engine-class-diagram.puml` to reflect `Slide(direction : HexDirection)`, `HexaMergeScoringPolicy`, `TileMovement`, `TilesSlid`, and `TileSpawned`.
+- Resolved all two-axis Standards + Spec code-review findings (extracted `_orderedLines` and hoisted `TileMovement` recording in `HexaMergeRules`, used `Tile.compareTo` in `HexaMergeFactory`, tightened `Given`/`When`/`Then` separation and glossary terminology, and added explicit empty-board evaluation coverage).
 
 **Team modifications:** Specified 80% `Tile(2)` / 20% `Tile(4)` spawn weighting during the design interview and approved the testing seams before implementation.
 
