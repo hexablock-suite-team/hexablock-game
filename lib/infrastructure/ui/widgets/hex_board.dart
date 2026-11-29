@@ -3,6 +3,7 @@ import 'package:hexa/infrastructure/ui/theme/app_theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'hex_geometry.dart';
+import 'hex_paint_helpers.dart';
 
 /// Reusable, variant-agnostic pointy-top hexagonal board widget (`ADR-0005`,
 /// `ADR-0008`).
@@ -137,8 +138,8 @@ final class _HexBoardPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (geometry.hexSize <= 0.0) return;
 
-    final inset = (geometry.hexSize * 0.06).clamp(1.0, 2.5);
-    final strokeWidth = (geometry.hexSize * 0.07).clamp(1.1, 2.2);
+    final inset = hexCellInset(geometry.hexSize);
+    final strokeWidth = hexCellStrokeWidth(geometry.hexSize);
 
     final emptyFillPaint = Paint()
       ..color = emptyCellFill
@@ -192,48 +193,16 @@ final class _HexBoardPainter extends CustomPainter {
 
       final label = cellLabels[coord];
       if (label != null && label.isNotEmpty) {
-        _paintCellLabel(
+        paintHexCellLabel(
           canvas: canvas,
-          coord: coord,
+          center: geometry.axialToPixel(coord),
+          hexSize: geometry.hexSize,
           label: label,
           color: cellLabelColors[coord] ?? defaultLabelColor,
+          textDirection: textDirection,
         );
       }
     }
-  }
-
-  void _paintCellLabel({
-    required Canvas canvas,
-    required Coord coord,
-    required String label,
-    required Color color,
-  }) {
-    final scaleFactor = switch (label.length) {
-      <= 2 => 0.62,
-      3 => 0.50,
-      _ => 0.40,
-    };
-    final fontSize = (geometry.hexSize * scaleFactor).clamp(8.0, 48.0);
-    final painter = TextPainter(
-      text: TextSpan(
-        text: label,
-        style: TextStyle(
-          color: color,
-          fontSize: fontSize,
-          fontWeight: FontWeight.w700,
-          height: 1.0,
-        ),
-      ),
-      textAlign: TextAlign.center,
-      textDirection: textDirection,
-      maxLines: 1,
-    )..layout(maxWidth: geometry.hexSize * 1.65);
-
-    final center = geometry.axialToPixel(coord);
-    painter.paint(
-      canvas,
-      Offset(center.dx - painter.width / 2, center.dy - painter.height / 2),
-    );
   }
 
   @override

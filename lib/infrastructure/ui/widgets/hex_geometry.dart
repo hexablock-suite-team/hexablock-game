@@ -110,11 +110,10 @@ final class HexGeometry {
     return Coord(rq, rr);
   }
 
-  /// Returns the 6 pointy-top polygon vertices for [coord], optionally shrunk
-  /// radially by [inset] pixels.
-  List<Offset> hexVertices(Coord coord, {double inset = 0.0}) {
-    final center = axialToPixel(coord);
-    final r = math.max(0.0, hexSize - inset);
+  /// Returns the 6 pointy-top polygon vertices for a hexagon centered at
+  /// [center] with circumradius [radius].
+  static List<Offset> hexVerticesAt(Offset center, double radius) {
+    final r = math.max(0.0, radius);
     return List<Offset>.generate(6, (i) {
       final angle = (math.pi / 180.0) * (60.0 * i - 30.0);
       return Offset(
@@ -124,9 +123,10 @@ final class HexGeometry {
     }, growable: false);
   }
 
-  /// Builds a closed pointy-top hexagon [Path] for [coord].
-  Path hexPath(Coord coord, {double inset = 0.0}) {
-    final vertices = hexVertices(coord, inset: inset);
+  /// Builds a closed pointy-top hexagon [Path] centered at [center] with
+  /// circumradius [radius].
+  static Path hexPathAt(Offset center, double radius) {
+    final vertices = hexVerticesAt(center, radius);
     final path = Path()..moveTo(vertices[0].dx, vertices[0].dy);
     for (var i = 1; i < vertices.length; i++) {
       path.lineTo(vertices[i].dx, vertices[i].dy);
@@ -134,6 +134,15 @@ final class HexGeometry {
     path.close();
     return path;
   }
+
+  /// Returns the 6 pointy-top polygon vertices for [coord], optionally shrunk
+  /// radially by [inset] pixels.
+  List<Offset> hexVertices(Coord coord, {double inset = 0.0}) =>
+      hexVerticesAt(axialToPixel(coord), hexSize - inset);
+
+  /// Builds a closed pointy-top hexagon [Path] for [coord].
+  Path hexPath(Coord coord, {double inset = 0.0}) =>
+      hexPathAt(axialToPixel(coord), hexSize - inset);
 
   /// Total bounding [Size] of a regular `HexagonShape(radius)` at [hexSize].
   Size boardBoundingSize(int radius) =>
