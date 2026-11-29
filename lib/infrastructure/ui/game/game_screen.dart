@@ -233,6 +233,10 @@ final class _GameScreenState extends ConsumerState<GameScreen> {
   }
 
   String _localizeRejection(AppLocalizations l10n, Rejection rejection) {
+    final custom = _adapter?.localizeRejection(l10n, rejection);
+    if (custom != null) {
+      return custom;
+    }
     final code = rejection.code;
     if (code == Rejection.invalidMove.code) {
       return l10n.rejectionInvalidMove;

@@ -89,7 +89,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get rejectionInvalidMove => 'That piece cannot be placed there.';
+  String get rejectionInvalidMove => 'That move is not valid.';
+
+  @override
+  String get rejectionHexaLinesInvalidMove =>
+      'That piece cannot be placed there.';
+
+  @override
+  String get rejectionHexaMergeBlockedSlide =>
+      'No tiles can slide in that direction.';
 
   @override
   String get rejectionGameOver =>
@@ -147,4 +155,25 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get sessionSaveWarning =>
       'Could not save your current game. You can keep playing normally.';
+
+  @override
+  String get slidePadLabel => 'Slide';
+
+  @override
+  String get slideDirectionEast => 'Slide east';
+
+  @override
+  String get slideDirectionSouthEast => 'Slide southeast';
+
+  @override
+  String get slideDirectionSouthWest => 'Slide southwest';
+
+  @override
+  String get slideDirectionWest => 'Slide west';
+
+  @override
+  String get slideDirectionNorthWest => 'Slide northwest';
+
+  @override
+  String get slideDirectionNorthEast => 'Slide northeast';
 }

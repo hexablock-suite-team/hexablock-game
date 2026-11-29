@@ -135,6 +135,14 @@ final class HexaLinesUiAdapter extends IVariantUiAdapter {
       l10n.variantHexaLinesDescription;
 
   @override
+  String? localizeRejection(AppLocalizations l10n, Rejection rejection) {
+    if (rejection.code == Rejection.invalidMove.code) {
+      return l10n.rejectionHexaLinesInvalidMove;
+    }
+    return null;
+  }
+
+  @override
   Widget? buildHudAccessory(
     BuildContext context,
     IGameSessionController controller,

@@ -106,9 +106,17 @@
       }
     }
   },
-  "rejectionInvalidMove": "That piece cannot be placed there.",
+  "rejectionInvalidMove": "That move is not valid.",
   "@rejectionInvalidMove": {
-    "description": "Generic localized message shown when a move is rejected by game rules."
+    "description": "Variant-neutral localized fallback message shown when a move is rejected by game rules."
+  },
+  "rejectionHexaLinesInvalidMove": "That piece cannot be placed there.",
+  "@rejectionHexaLinesInvalidMove": {
+    "description": "Hexa Lines localized message shown when a piece placement is rejected by game rules."
+  },
+  "rejectionHexaMergeBlockedSlide": "No tiles can slide in that direction.",
+  "@rejectionHexaMergeBlockedSlide": {
+    "description": "Hexa Merge localized message shown when a slide direction moves or merges no tiles."
   },
   "rejectionGameOver": "The game has ended. No more moves can be made.",
   "@rejectionGameOver": {
@@ -177,5 +185,33 @@
   "sessionSaveWarning": "Could not save your current game. You can keep playing normally.",
   "@sessionSaveWarning": {
     "description": "Non-blocking warning shown on the Game screen when auto-saving a mid-session checkpoint fails."
+  },
+  "slidePadLabel": "Slide",
+  "@slidePadLabel": {
+    "description": "Header and semantic group label for the Hexa Merge 6-direction control pad."
+  },
+  "slideDirectionEast": "Slide east",
+  "@slideDirectionEast": {
+    "description": "Tooltip and accessibility label for sliding Hexa Merge tiles east."
+  },
+  "slideDirectionSouthEast": "Slide southeast",
+  "@slideDirectionSouthEast": {
+    "description": "Tooltip and accessibility label for sliding Hexa Merge tiles southeast."
+  },
+  "slideDirectionSouthWest": "Slide southwest",
+  "@slideDirectionSouthWest": {
+    "description": "Tooltip and accessibility label for sliding Hexa Merge tiles southwest."
+  },
+  "slideDirectionWest": "Slide west",
+  "@slideDirectionWest": {
+    "description": "Tooltip and accessibility label for sliding Hexa Merge tiles west."
+  },
+  "slideDirectionNorthWest": "Slide northwest",
+  "@slideDirectionNorthWest": {
+    "description": "Tooltip and accessibility label for sliding Hexa Merge tiles northwest."
+  },
+  "slideDirectionNorthEast": "Slide northeast",
+  "@slideDirectionNorthEast": {
+    "description": "Tooltip and accessibility label for sliding Hexa Merge tiles northeast."
   }
 }

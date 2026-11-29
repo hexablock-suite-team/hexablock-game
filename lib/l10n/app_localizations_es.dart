@@ -89,7 +89,15 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get rejectionInvalidMove => 'Esa pieza no se puede colocar ahí.';
+  String get rejectionInvalidMove => 'Ese movimiento no es válido.';
+
+  @override
+  String get rejectionHexaLinesInvalidMove =>
+      'Esa pieza no se puede colocar ahí.';
+
+  @override
+  String get rejectionHexaMergeBlockedSlide =>
+      'Ninguna ficha puede deslizarse en esa dirección.';
 
   @override
   String get rejectionGameOver =>
@@ -146,4 +154,25 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get sessionSaveWarning =>
       'No se pudo guardar la partida en curso. Puedes seguir jugando con normalidad.';
+
+  @override
+  String get slidePadLabel => 'Deslizar';
+
+  @override
+  String get slideDirectionEast => 'Deslizar al este';
+
+  @override
+  String get slideDirectionSouthEast => 'Deslizar al sureste';
+
+  @override
+  String get slideDirectionSouthWest => 'Deslizar al suroeste';
+
+  @override
+  String get slideDirectionWest => 'Deslizar al oeste';
+
+  @override
+  String get slideDirectionNorthWest => 'Deslizar al noroeste';
+
+  @override
+  String get slideDirectionNorthEast => 'Deslizar al noreste';
 }

@@ -231,11 +231,23 @@ abstract class AppLocalizations {
   /// **'Target: {value}'**
   String targetTileLabel(int value);
 
-  /// Generic localized message shown when a move is rejected by game rules.
+  /// Variant-neutral localized fallback message shown when a move is rejected by game rules.
+  ///
+  /// In en, this message translates to:
+  /// **'That move is not valid.'**
+  String get rejectionInvalidMove;
+
+  /// Hexa Lines localized message shown when a piece placement is rejected by game rules.
   ///
   /// In en, this message translates to:
   /// **'That piece cannot be placed there.'**
-  String get rejectionInvalidMove;
+  String get rejectionHexaLinesInvalidMove;
+
+  /// Hexa Merge localized message shown when a slide direction moves or merges no tiles.
+  ///
+  /// In en, this message translates to:
+  /// **'No tiles can slide in that direction.'**
+  String get rejectionHexaMergeBlockedSlide;
 
   /// Localized rejection message when attempting a move after game over or victory.
   ///
@@ -338,6 +350,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not save your current game. You can keep playing normally.'**
   String get sessionSaveWarning;
+
+  /// Header and semantic group label for the Hexa Merge 6-direction control pad.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide'**
+  String get slidePadLabel;
+
+  /// Tooltip and accessibility label for sliding Hexa Merge tiles east.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide east'**
+  String get slideDirectionEast;
+
+  /// Tooltip and accessibility label for sliding Hexa Merge tiles southeast.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide southeast'**
+  String get slideDirectionSouthEast;
+
+  /// Tooltip and accessibility label for sliding Hexa Merge tiles southwest.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide southwest'**
+  String get slideDirectionSouthWest;
+
+  /// Tooltip and accessibility label for sliding Hexa Merge tiles west.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide west'**
+  String get slideDirectionWest;
+
+  /// Tooltip and accessibility label for sliding Hexa Merge tiles northwest.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide northwest'**
+  String get slideDirectionNorthWest;
+
+  /// Tooltip and accessibility label for sliding Hexa Merge tiles northeast.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide northeast'**
+  String get slideDirectionNorthEast;
 }
 
 class _AppLocalizationsDelegate

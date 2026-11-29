@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hexa/adapters/adapters.dart';
+import 'package:hexa/domain/domain.dart';
 import 'package:hexa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -52,6 +53,11 @@ abstract class IVariantUiAdapter {
   /// Creates a fresh variant-typed [IGameSessionController] wired from root
   /// Riverpod providers.
   IGameSessionController createController(WidgetRef ref);
+
+  /// Optional variant-specific localization for domain [Rejection]s.
+  ///
+  /// Returning `null` falls back to the variant-neutral copy in [GameScreen].
+  String? localizeRejection(AppLocalizations l10n, Rejection rejection) => null;
 
   /// Optional variant-specific HUD accessory widget rendered inside the shared
   /// [GameScreen] HUD bar (e.g., active streak badge for Hexa Lines).
