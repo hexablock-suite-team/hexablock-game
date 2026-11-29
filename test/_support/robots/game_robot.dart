@@ -110,6 +110,9 @@ final class GameRobot {
 
   Finder get streakBadge => find.byKey(const Key('hexa_lines_streak_badge'));
 
+  Finder get targetTileBadge =>
+      find.byKey(const Key('hexa_merge_target_badge'));
+
   Finder get hexBoard => find.byType(HexBoardWidget);
 
   Finder traySlot(int index) => find.byKey(Key('tray_slot_$index'));

@@ -71,7 +71,10 @@ void main() {
           findsOneWidget,
         );
         expect(
-          find.descendant(of: robot.gameOverBestScore, matching: find.text('4')),
+          find.descendant(
+            of: robot.gameOverBestScore,
+            matching: find.text('4'),
+          ),
           findsOneWidget,
         );
         expect(find.text('Play Again'), findsOneWidget);
@@ -210,7 +213,11 @@ void main() {
           uiRegistry: _defeatUiRegistry(),
           locale: const Locale('en'),
         );
-        expect(find.text('No record yet'), findsOneWidget);
+        final linesCard = robot.home.variantCard('hexa_lines');
+        expect(
+          find.descendant(of: linesCard, matching: find.text('No record yet')),
+          findsOneWidget,
+        );
 
         await robot.openVariantFromHome('hexa_lines');
         await robot.placePieceByTap(0, const Coord(0, 0));
@@ -222,9 +229,15 @@ void main() {
 
         // Then — Back on HomeScreen with refreshed Best score: 4 on the variant card
         expect(robot.gameScreen, findsNothing);
-        expect(robot.home.variantCard('hexa_lines'), findsOneWidget);
-        expect(find.text('Best score: 4'), findsOneWidget);
-        expect(find.text('No record yet'), findsNothing);
+        expect(linesCard, findsOneWidget);
+        expect(
+          find.descendant(of: linesCard, matching: find.text('Best score: 4')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: linesCard, matching: find.text('No record yet')),
+          findsNothing,
+        );
       },
     );
 
@@ -268,7 +281,10 @@ void main() {
           findsOneWidget,
         );
         expect(
-          find.descendant(of: robot.gameOverBestScore, matching: find.text('2')),
+          find.descendant(
+            of: robot.gameOverBestScore,
+            matching: find.text('2'),
+          ),
           findsOneWidget,
         );
       },

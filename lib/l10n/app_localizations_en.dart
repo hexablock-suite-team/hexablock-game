@@ -49,6 +49,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Place polyhex pieces on the board and clear full lines across all three axes.';
 
   @override
+  String get variantHexaMergeTitle => 'Hexa Merge';
+
+  @override
+  String get variantHexaMergeDescription =>
+      'Slide and merge matching numbered tiles across six directions to reach 2048.';
+
+  @override
   String get emptyVariantsMessage =>
       'No game variants are currently available.';
 
@@ -74,6 +81,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String streakLabel(int count) {
     return 'Streak x$count';
+  }
+
+  @override
+  String targetTileLabel(int value) {
+    return 'Target: $value';
   }
 
   @override

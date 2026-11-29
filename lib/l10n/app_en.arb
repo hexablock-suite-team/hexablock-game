@@ -50,6 +50,14 @@
   "@variantHexaLinesDescription": {
     "description": "Short description for the Hexa Lines variant."
   },
+  "variantHexaMergeTitle": "Hexa Merge",
+  "@variantHexaMergeTitle": {
+    "description": "Display title for the Hexa Merge variant."
+  },
+  "variantHexaMergeDescription": "Slide and merge matching numbered tiles across six directions to reach 2048.",
+  "@variantHexaMergeDescription": {
+    "description": "Short description for the Hexa Merge variant."
+  },
   "emptyVariantsMessage": "No game variants are currently available.",
   "@emptyVariantsMessage": {
     "description": "Message shown if the variant registry has no registered variants."
@@ -85,6 +93,16 @@
       "count": {
         "type": "int",
         "example": "2"
+      }
+    }
+  },
+  "targetTileLabel": "Target: {value}",
+  "@targetTileLabel": {
+    "description": "Compact HUD badge displaying the Hexa Merge target tile value.",
+    "placeholders": {
+      "value": {
+        "type": "int",
+        "example": "2048"
       }
     }
   },

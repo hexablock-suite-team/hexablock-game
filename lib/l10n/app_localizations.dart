@@ -165,6 +165,18 @@ abstract class AppLocalizations {
   /// **'Place polyhex pieces on the board and clear full lines across all three axes.'**
   String get variantHexaLinesDescription;
 
+  /// Display title for the Hexa Merge variant.
+  ///
+  /// In en, this message translates to:
+  /// **'Hexa Merge'**
+  String get variantHexaMergeTitle;
+
+  /// Short description for the Hexa Merge variant.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide and merge matching numbered tiles across six directions to reach 2048.'**
+  String get variantHexaMergeDescription;
+
   /// Message shown if the variant registry has no registered variants.
   ///
   /// In en, this message translates to:
@@ -212,6 +224,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Streak x{count}'**
   String streakLabel(int count);
+
+  /// Compact HUD badge displaying the Hexa Merge target tile value.
+  ///
+  /// In en, this message translates to:
+  /// **'Target: {value}'**
+  String targetTileLabel(int value);
 
   /// Generic localized message shown when a move is rejected by game rules.
   ///

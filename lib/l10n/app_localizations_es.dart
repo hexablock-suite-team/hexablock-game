@@ -49,6 +49,13 @@ class AppLocalizationsEs extends AppLocalizations {
       'Coloca piezas polihexagonales en el tablero y completa líneas en los tres ejes.';
 
   @override
+  String get variantHexaMergeTitle => 'Hexa Merge';
+
+  @override
+  String get variantHexaMergeDescription =>
+      'Desliza y fusiona fichas numeradas iguales en seis direcciones para alcanzar 2048.';
+
+  @override
   String get emptyVariantsMessage =>
       'No hay variantes de juego disponibles en este momento.';
 
@@ -74,6 +81,11 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String streakLabel(int count) {
     return 'Racha x$count';
+  }
+
+  @override
+  String targetTileLabel(int value) {
+    return 'Objetivo: $value';
   }
 
   @override
