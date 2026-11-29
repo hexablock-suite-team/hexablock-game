@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'hexa_merge_board_surface.dart';
 import 'hexa_merge_direction_pad.dart';
+import 'hexa_merge_input.dart';
 import 'variant_ui_adapter.dart';
 
 /// Strongly-typed session controller bridging the generic [GameViewModel] for
@@ -188,6 +189,9 @@ final class _HexaMergePlayArea extends StatelessWidget {
       state.isLoading ||
       state.status != GameStatus.playing;
 
+  bool get _canTriggerUndo =>
+      state.supportsUndo && state.canUndo && !_isInputLocked;
+
   void _onDirectionSelected(HexDirection direction) {
     if (_isInputLocked) {
       return;
@@ -195,49 +199,63 @@ final class _HexaMergePlayArea extends StatelessWidget {
     unawaited(controller.submitSlide(direction));
   }
 
+  void _onUndoRequested() {
+    if (!_canTriggerUndo) {
+      return;
+    }
+    unawaited(controller.undo());
+  }
+
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isWide =
-            constraints.maxWidth > wideBreakpoint &&
-            constraints.maxWidth > constraints.maxHeight;
+    return HexaMergeKeyboardHandler(
+      slideEnabled: !_isInputLocked,
+      undoEnabled: _canTriggerUndo,
+      onSlide: _onDirectionSelected,
+      onUndo: _onUndoRequested,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isWide =
+              constraints.maxWidth > wideBreakpoint &&
+              constraints.maxWidth > constraints.maxHeight;
 
-        final boardSurface = HexaMergeBoardSurface(boardView: boardView);
-        final directionPad = HexaMergeDirectionPad(
-          enabled: !_isInputLocked,
-          onDirectionSelected: _onDirectionSelected,
-        );
+          final boardSurface = HexaMergeSwipeDetector(
+            enabled: !_isInputLocked,
+            onSwipeDirection: _onDirectionSelected,
+            child: HexaMergeBoardSurface(boardView: boardView),
+          );
+          final directionPad = HexaMergeDirectionPad(
+            enabled: !_isInputLocked,
+            onDirectionSelected: _onDirectionSelected,
+          );
 
-        if (isWide) {
+          if (isWide) {
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(flex: 3, child: boardSurface),
+                  const SizedBox(width: 20),
+                  SizedBox(width: 240, child: Center(child: directionPad)),
+                ],
+              ),
+            );
+          }
+
           return Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-            child: Row(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(flex: 3, child: boardSurface),
-                const SizedBox(width: 20),
-                SizedBox(
-                  width: 240,
-                  child: Center(child: directionPad),
-                ),
+                Expanded(child: boardSurface),
+                const SizedBox(height: 12),
+                SizedBox(height: 184, child: directionPad),
               ],
             ),
           );
-        }
-
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(child: boardSurface),
-              const SizedBox(height: 12),
-              SizedBox(height: 184, child: directionPad),
-            ],
-          ),
-        );
-      },
+        },
+      ),
     );
   }
 }
