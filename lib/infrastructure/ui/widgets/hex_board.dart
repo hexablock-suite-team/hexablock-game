@@ -14,6 +14,8 @@ final class HexBoardWidget extends StatelessWidget {
   final int radius;
   final List<Coord> coords;
   final Map<Coord, Color> cellColors;
+  final Map<Coord, String> cellLabels;
+  final Map<Coord, Color> cellLabelColors;
   final Map<Coord, Color> previewCellColors;
   final bool? previewIsValid;
   final Set<Coord> highlightedCoords;
@@ -26,6 +28,8 @@ final class HexBoardWidget extends StatelessWidget {
     required this.radius,
     Iterable<Coord>? coords,
     required this.cellColors,
+    this.cellLabels = const <Coord, String>{},
+    this.cellLabelColors = const <Coord, Color>{},
     this.previewCellColors = const <Coord, Color>{},
     this.previewIsValid,
     this.highlightedCoords = const <Coord>{},
@@ -45,6 +49,8 @@ final class HexBoardWidget extends StatelessWidget {
             ? HexaPalette.dark
             : HexaPalette.light);
     final highlightColor = theme.colorScheme.tertiary;
+    final defaultLabelColor = theme.colorScheme.onSurface;
+    final textDirection = Directionality.of(context);
     final previewBorderColor = previewIsValid == null
         ? null
         : (previewIsValid!
@@ -78,6 +84,10 @@ final class HexBoardWidget extends StatelessWidget {
               geometry: geometry,
               coords: coords,
               cellColors: cellColors,
+              cellLabels: cellLabels,
+              cellLabelColors: cellLabelColors,
+              defaultLabelColor: defaultLabelColor,
+              textDirection: textDirection,
               previewCellColors: previewCellColors,
               previewBorderColor: previewBorderColor,
               highlightedCoords: highlightedCoords,
@@ -96,6 +106,10 @@ final class _HexBoardPainter extends CustomPainter {
   final HexGeometry geometry;
   final List<Coord> coords;
   final Map<Coord, Color> cellColors;
+  final Map<Coord, String> cellLabels;
+  final Map<Coord, Color> cellLabelColors;
+  final Color defaultLabelColor;
+  final TextDirection textDirection;
   final Map<Coord, Color> previewCellColors;
   final Color? previewBorderColor;
   final Set<Coord> highlightedCoords;
@@ -107,6 +121,10 @@ final class _HexBoardPainter extends CustomPainter {
     required this.geometry,
     required this.coords,
     required this.cellColors,
+    required this.cellLabels,
+    required this.cellLabelColors,
+    required this.defaultLabelColor,
+    required this.textDirection,
     required this.previewCellColors,
     required this.previewBorderColor,
     required this.highlightedCoords,
@@ -171,7 +189,51 @@ final class _HexBoardPainter extends CustomPainter {
       if (previewColor != null && previewStrokePaint != null) {
         canvas.drawPath(path, previewStrokePaint);
       }
+
+      final label = cellLabels[coord];
+      if (label != null && label.isNotEmpty) {
+        _paintCellLabel(
+          canvas: canvas,
+          coord: coord,
+          label: label,
+          color: cellLabelColors[coord] ?? defaultLabelColor,
+        );
+      }
     }
+  }
+
+  void _paintCellLabel({
+    required Canvas canvas,
+    required Coord coord,
+    required String label,
+    required Color color,
+  }) {
+    final scaleFactor = switch (label.length) {
+      <= 2 => 0.62,
+      3 => 0.50,
+      _ => 0.40,
+    };
+    final fontSize = (geometry.hexSize * scaleFactor).clamp(8.0, 48.0);
+    final painter = TextPainter(
+      text: TextSpan(
+        text: label,
+        style: TextStyle(
+          color: color,
+          fontSize: fontSize,
+          fontWeight: FontWeight.w700,
+          height: 1.0,
+        ),
+      ),
+      textAlign: TextAlign.center,
+      textDirection: textDirection,
+      maxLines: 1,
+    )..layout(maxWidth: geometry.hexSize * 1.65);
+
+    final center = geometry.axialToPixel(coord);
+    painter.paint(
+      canvas,
+      Offset(center.dx - painter.width / 2, center.dy - painter.height / 2),
+    );
   }
 
   @override
@@ -179,6 +241,10 @@ final class _HexBoardPainter extends CustomPainter {
       oldDelegate.geometry != geometry ||
       oldDelegate.coords != coords ||
       oldDelegate.cellColors != cellColors ||
+      oldDelegate.cellLabels != cellLabels ||
+      oldDelegate.cellLabelColors != cellLabelColors ||
+      oldDelegate.defaultLabelColor != defaultLabelColor ||
+      oldDelegate.textDirection != textDirection ||
       oldDelegate.previewCellColors != previewCellColors ||
       oldDelegate.previewBorderColor != previewBorderColor ||
       oldDelegate.highlightedCoords != highlightedCoords ||
