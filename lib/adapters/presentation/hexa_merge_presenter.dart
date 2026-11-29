@@ -134,4 +134,10 @@ final class HexaMergePresenter
       lastSpawnedCoord: spawnedCoord,
     );
   }
+
+  @override
+  bool hasResolutionFeedback(List<IDomainEvent> events) => events.any(
+    (event) =>
+        event is TilesSlid || event is TileMerged || event is TileSpawned,
+  );
 }

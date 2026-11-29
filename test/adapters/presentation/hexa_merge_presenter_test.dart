@@ -162,5 +162,53 @@ void main() {
         throwsUnsupportedError,
       );
     });
+
+    test(
+      'should_report_resolution_feedback_true_when_events_contain_slide_merge_or_spawn',
+      () {
+        // Given
+        final slideOnly = <IDomainEvent>[
+          TilesSlid<Tile>(
+            direction: HexDirection.e,
+            movements: <TileMovement<Tile>>[
+              TileMovement<Tile>(
+                from: const Coord(0, 0),
+                to: const Coord(2, 0),
+                tile: Tile(2),
+              ),
+            ],
+          ),
+        ];
+        final mergeOnly = <IDomainEvent>[
+          TileMerged<Tile>(
+            at: const Coord(2, 0),
+            result: Tile(4),
+            firstSource: const Coord(2, 0),
+            secondSource: const Coord(1, 0),
+          ),
+        ];
+        final spawnOnly = <IDomainEvent>[
+          TileSpawned<Tile>(at: const Coord(-1, 0), tile: Tile(2)),
+        ];
+
+        // When / Then
+        expect(presenter.hasResolutionFeedback(slideOnly), isTrue);
+        expect(presenter.hasResolutionFeedback(mergeOnly), isTrue);
+        expect(presenter.hasResolutionFeedback(spawnOnly), isTrue);
+      },
+    );
+
+    test(
+      'should_report_resolution_feedback_false_when_events_are_empty_or_unrelated',
+      () {
+        // Given
+        const emptyEvents = <IDomainEvent>[];
+        const unrelatedEvents = <IDomainEvent>[MoveUndone()];
+
+        // When / Then
+        expect(presenter.hasResolutionFeedback(emptyEvents), isFalse);
+        expect(presenter.hasResolutionFeedback(unrelatedEvents), isFalse);
+      },
+    );
   });
 }

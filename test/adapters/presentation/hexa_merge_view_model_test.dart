@@ -101,6 +101,7 @@ void main() {
 
         // Then — Tile 4 at (2,0), 1 new tile spawned (2 total), score +4, checkpoint updated
         expect(afterSlide.status, GameStatus.playing);
+        expect(afterSlide.isResolving, isTrue);
         expect(afterSlide.score, 4);
         expect(afterSlide.moveCount, 2);
         expect(afterSlide.lastRejection, isNull);
@@ -118,6 +119,22 @@ void main() {
         );
         expect(saved!.snapshot.session.score.value, 4);
         expect(saved.snapshot.session.moveCount, 2);
+
+        // Concurrent slide and undo are ignored while isResolving is active (UC-004 A2)
+        final ignoredSlide = await viewModel.submitMove(
+          const Slide(HexDirection.w),
+        );
+        final ignoredUndo = await viewModel.undo();
+        expect(ignoredSlide.moveCount, 2);
+        expect(ignoredSlide.isResolving, isTrue);
+        expect(ignoredUndo.moveCount, 2);
+        expect(ignoredUndo.isResolving, isTrue);
+
+        // When — UI completes resolution window
+        viewModel.completeResolution();
+
+        // Then — Resolution lock released
+        expect(viewModel.state.isResolving, isFalse);
       },
     );
 
@@ -181,6 +198,7 @@ void main() {
           }
         }
         expect(chosenDirection, isNotNull);
+        expect(afterFirstSlide.isResolving, isTrue);
         expect(afterFirstSlide.canUndo, isTrue);
         expect(await savedSessionRepo.hasSavedSession('hexa_merge'), isTrue);
         final firstSpawnCoord = afterFirstSlide.boardView!.lastSpawnedCoord!;
@@ -188,6 +206,9 @@ void main() {
           afterFirstSlide.boardView!.tiles,
         );
         final firstScore = afterFirstSlide.score;
+
+        // Release resolution window before Undo
+        viewModel.completeResolution();
 
         // When — Undo move 1
         final afterUndo = await viewModel.undo();
@@ -388,6 +409,7 @@ void main() {
           final next = await referenceVm.submitMove(Slide(dir));
           if (next.moveCount == 1) {
             moveOneDir = dir;
+            referenceVm.completeResolution();
             break;
           }
         }
@@ -398,6 +420,7 @@ void main() {
           if (next.moveCount == 2) {
             moveTwoDir = dir;
             referenceAfterMoveTwo = next;
+            referenceVm.completeResolution();
             break;
           }
         }
@@ -411,7 +434,9 @@ void main() {
         );
         await sessionVm.start();
         final afterMoveOne = await sessionVm.submitMove(Slide(moveOneDir));
+        sessionVm.completeResolution();
         await sessionVm.submitMove(Slide(moveTwoDir));
+        sessionVm.completeResolution();
 
         // When — Undo move 2 back to moveCount == 1
         final afterUndo = await sessionVm.undo();
