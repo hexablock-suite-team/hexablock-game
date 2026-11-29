@@ -2,7 +2,7 @@
 
 **Repository:** hexablock-game — HexaBlock Suite Game (Flutter client)
 **Course:** Desarrollo de Software NRC 15671
-**Last updated:** 2026-11-28
+**Last updated:** 2026-11-29
 
 ---
 
@@ -20,6 +20,7 @@
 | Antigravity             | Gemini 4 Neon        | Design ADR-0008, implement Spec #5 end-to-end match flow (Home, GameScreen, Hexa Lines UI, drag-and-drop, resume), and resolve code-review findings. |
 | Antigravity             | Gemini 4 Neon        | Re-enable conditional Android APK build in `.github/workflows/ci.yml` and add tag-triggered `.github/workflows/release.yml`. |
 | Antigravity             | Gemini 4 Neon        | Design interview, Glossary update, Spec (Issue #15), and TDD implementation of the pure-Dart Hexa Merge domain variant. |
+| Antigravity             | Gemini 4 Neon        | Spec #16 (Tickets #17–#21) TDD implementation making Hexa Merge playable end-to-end (generic Undo, UI adapter, controls, animations) and two-axis code-review fixes. |
 
 ---
 
@@ -187,3 +188,21 @@
 **Team modifications:** Specified 80% `Tile(2)` / 20% `Tile(4)` spawn weighting during the design interview and approved the testing seams before implementation.
 
 **Lessons learned:** Parameterizing `HexaMergeRules` and `MergeState` over `IMergeable<TCell>` with an injectable `spawnCell` callback and optional `isTargetReached` predicate proves bounded-generic reuse directly via `StubVariantFactory` while keeping `HexaMergeFactory` thin. Checking a read-only `_canSlide` predicate in `validate` and `evaluate` avoids allocating intermediate boards and event lists across all six directions on every turn while matching `_simulateSlide` semantics identically.
+
+### Entry 010 — Make Hexa Merge playable end-to-end and resolve code-review findings (Spec #16, Tickets #17–#21)
+
+**Task:** Implement Spec #16 (`feat(hexa-merge): make Hexa Merge playable in the app`, Tickets #17–#21) on top of the untouched domain layer—covering generic Undo (`UC-005`), Home discovery & resume (`UC-001`, `UC-003`, `UC-015`), responsive 6-direction pad gameplay & terminal Victory/Game Over/Play Again flows (`UC-004`, `UC-009`, `UC-010`), 6-sector board swipe & desktop/web keyboard controls, slide/merge-pop/spawn animations & directional rejection shake, and EN/ES localization—then fix all issues raised by the two-axis Standards + Spec code review.
+
+**Session Prompts (paraphrase):** Implement Spec #16 in vertical TDD slices across Tickets #17–#21 without touching `lib/domain/`; run a two-axis code review against `feature/hexa-merge...HEAD`; then fix every review finding: add regression tests and convert `HexaMergeKeyboardHandler` to a `StatefulWidget` with a managed `FocusNode` so keyboard shortcuts reclaim focus after same-route AppBar Undo and terminal overlay Play Again without stealing focus from modal dialogs or breaking back navigation, extract shared hex-path and adaptive cell-label painting helpers between `hex_board.dart` and `hexa_merge_motion.dart`, split pure motion math & `HexaMergeMotionFrame` into `hexa_merge_motion_frame.dart`, extract duplicated `_savedMergeSession` test helpers into a pure-Dart builder under `test/_support/builders/`, and update `docs/EXTENSIBILITY.md` and `AI_USAGE.md`.
+
+**Result obtained:**
+- **Generic Application & Presentation (`lib/application/`, `lib/adapters/presentation/`):** Added generic `UndoMoveUseCase` (re-syncing `SavedSession` checkpoints and discarding stale checkpoints when undoing back to move 0), exposed `supportsUndo` and `undo()` on `GameViewState` / `GameViewModel`, and added `HexaMergePresenter` + `HexaMergeBoardView` (projecting `lastMovements`, `lastMergedCoords`, `lastSpawnedCoord`, and `hasResolutionFeedback`). Zero changes in `lib/domain/`.
+- **Shared UI & Hexa Merge Infrastructure (`lib/infrastructure/`, `lib/l10n/`):**
+  - Extended `IGameSessionController` with `undo()`, added optional `IVariantUiAdapter.localizeRejection(...)`, rendered the conditional AppBar Undo button in `GameScreen`, and extended `HexBoardWidget` with optional cell labels & adaptive font sizing via shared `HexGeometry.hexPathAt` and `lib/infrastructure/ui/widgets/hex_paint_helpers.dart`.
+  - Built `HexaMergeUiAdapter`, `HexaMergeSessionController`, `HexaMergePalette` (light/dark power-of-two color scale), `HexaMergeBoardSurface`, responsive `HexaMergeDirectionPad`, `HexaMergeSwipeDetector` (6-sector `ADR-0005` swipe quantization), `HexaMergeKeyboardHandler` (managed `FocusNode` reclaiming focus safely after Undo and Play Again), `HexaMergeMotionFrame` (`lib/infrastructure/ui/game/hexa_merge_motion_frame.dart`), and `HexaMergeAnimatedBoard` / `HexaMergeMotionPainter` (`lib/infrastructure/ui/game/hexa_merge_motion.dart`).
+  - Registered `HexaMergeFactory` and `HexaMergeUiAdapter` in `providers.dart` and added full EN/ES localization keys.
+- **Tests & Docs:** Extracted shared pure-Dart `buildSavedMergeSession` in `test/_support/builders/saved_merge_session_builder.dart`, added pure-Dart and Flutter widget suites covering generic undo, gameplay, controls (including post-Undo and post-Play-Again keyboard focus regressions), and animations, updated `docs/EXTENSIBILITY.md`, and verified `python3 tool/check_architecture.py`, `flutter analyze --fatal-infos`, `dart test`, `flutter test`, and empty `git diff feature/hexa-merge...HEAD -- lib/domain/`.
+
+**Team modifications:** Applied all two-axis Standards and Spec code-review recommendations (managed keyboard focus reclamation, shared hex/label painting helpers, motion frame file split, shared pure-Dart saved-session test builder, and documentation sync).
+
+**Lessons learned:** A stateless `Focus(autofocus: true, skipTraversal: true)` loses keyboard focus permanently on same-route state transitions when a sibling control disables (AppBar Undo) or unmounts (Play Again overlay); managing an explicit `FocusNode` with `ModalRoute.of(context)?.isCurrent` and same-route focus-scope guards restores active-play shortcuts without interfering with modal dialogs or AppBar keyboard traversal. Sharing hex path construction and adaptive label layout helpers between static and animated `CustomPainter`s prevents visual drift between idle and transitioning tiles.

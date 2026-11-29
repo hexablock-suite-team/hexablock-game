@@ -2,10 +2,10 @@
 
 HexaBlock Suite is built around **one generic hexagonal engine** (`lib/domain/engine/`), **one set of generic use cases** (`lib/application/`), **one generic gameplay ViewModel** (`GameViewModel`), and **one shared screen shell** (`HomeScreen` / `GameScreen`).
 
-Adding a new game variant (such as `hexa_fit`, `hexa_merge`, or a future fourth variant) is strictly additive across layers (`ADR-0002`, `ADR-0003`, `ADR-0007`, `ADR-0008`). You **never edit**:
+Adding a new game variant (such as `hexa_fit` or a future fourth variant, alongside existing `hexa_lines` and `hexa_merge`) is strictly additive across layers (`ADR-0002`, `ADR-0003`, `ADR-0007`, `ADR-0008`). You **never edit**:
 
 - `lib/domain/engine/**` (`GameEngine`, `Board`, `IGameRules`, `GameEngineAssembler`, `GameVariantRegistry`)
-- `lib/application/**` (`LoadHomeUseCase`, `StartGameUseCase`, `SubmitMoveUseCase`, `PersistSessionUseCase`, `RecordGameResultUseCase`)
+- `lib/application/**` (`LoadHomeUseCase`, `StartGameUseCase`, `SubmitMoveUseCase`, `UndoMoveUseCase`, `PersistSessionUseCase`, `RecordGameResultUseCase`)
 - `lib/adapters/presentation/home_view_model.dart` or `game_view_model.dart`
 - `lib/infrastructure/ui/home/home_screen.dart`, `lib/infrastructure/ui/game/game_screen.dart`, or `lib/infrastructure/ui/l10n/variant_l10n.dart`
 
@@ -34,11 +34,12 @@ Create a self-contained folder under `lib/domain/variants/<variant>/` with zero 
 Isolate variant-specific state projection and pure-Dart interaction helpers behind `IVariantPresenter<TState, TBoardView>` (`ADR-0003`, `ADR-0008`):
 
 1. **Immutable Board View (`<Variant>BoardView`):**
-   - Expose immutable snapshots of everything the variant UI needs (board coordinates, cell payloads, trays/pools/targets, and any event-derived UI cues such as `lastClearedCoords` in `HexaLinesBoardView`).
+   - Expose immutable snapshots of everything the variant UI needs (board coordinates, cell payloads, trays/pools/targets, and any event-derived UI cues such as `lastClearedCoords` in `HexaLinesBoardView` or `lastMovements` / `lastMergedCoords` / `lastSpawnedCoord` in `HexaMergeBoardView`).
    - Put pure-Dart preview/hit validation helpers (delegating directly to domain `Board` / `Piece` contracts) on `<Variant>BoardView` so Flutter widgets never duplicate game rules.
 2. **Presenter (`<Variant>Presenter extends IVariantPresenter<TState, <Variant>BoardView>`):**
    - Implement `present(TState state, {List<IDomainEvent> lastEvents = const []})` to map domain state and turn events into `<Variant>BoardView`.
    - Override `hasResolutionFeedback(List<IDomainEvent> events)` when a turn's visual feedback window must lock `GameViewState.isResolving` until `completeResolution()` is called (`UC-004 A2`).
+   - `GameViewModel` automatically derives `supportsUndo` / `canUndo` from the assembled engine and executes `undo()` generically via `UndoMoveUseCase` whenever the domain factory enables `undoLimit` (`UC-005`).
    - Export the presenter and board view from `lib/adapters/adapters.dart`.
 
 ### 3. Infrastructure UI, Localization & DI (`lib/infrastructure/` & `lib/l10n/`)
@@ -46,21 +47,23 @@ Isolate variant-specific state projection and pure-Dart interaction helpers behi
 Bind the typed domain factory and pure-Dart presenter to the shared Flutter shell (`ADR-0008`):
 
 1. **Localization (`lib/l10n/app_en.arb` & `lib/l10n/app_es.arb`):**
-   - Add English and Spanish strings for the variant's title, description, and any variant-specific HUD/control labels.
+   - Add English and Spanish strings for the variant's title, description, rejection messages, and any variant-specific HUD/control labels.
    - Run `flutter gen-l10n` to regenerate `AppLocalizations`.
 2. **UI Adapter (`lib/infrastructure/ui/game/<variant>_ui_adapter.dart`):**
-   - Implement an `IGameSessionController` wrapping `GameViewModel<TCell, TMove, TState, <Variant>BoardView>` (reading only immutable `viewModel.state`—never reaching into the underlying engine).
+   - Implement an `IGameSessionController` (including `start`, `playAgain`, `undo`, and `completeResolution`) wrapping `GameViewModel<TCell, TMove, TState, <Variant>BoardView>` (reading only immutable `viewModel.state`—never reaching into the underlying engine).
    - Extend `IVariantUiAdapter`:
      - `gameId` — matches the domain factory's canonical `gameId`.
      - `localizedTitle(AppLocalizations l10n)` and `localizedDescription(AppLocalizations l10n)` — consumed automatically by `HomeScreen`, `GameScreen`, and `localizedVariantCopy(...)` with zero `switch (gameId)` statements.
-     - `createController(WidgetRef ref)` — wires `StartGameUseCase`, `SubmitMoveUseCase`, `GameViewModel`, and `<Variant>Presenter` from root Riverpod providers.
-     - `buildPlayArea(BuildContext context, IGameSessionController controller, GameViewState<Object?> state)` — mounts the shared `HexBoardWidget` (`ADR-0005`) and variant-specific controls/gestures.
-     - Optional `buildHudAccessory(BuildContext context, IGameSessionController controller)` — returns an optional variant HUD badge (e.g., Hexa Lines `Streak` badge) rendered inside the shared `GameScreen` HUD bar; defaults to `null`.
+     - `createController(WidgetRef ref)` — wires `StartGameUseCase`, `SubmitMoveUseCase`, `UndoMoveUseCase`, `GameViewModel`, and `<Variant>Presenter` from root Riverpod providers.
+     - `buildPlayArea(BuildContext context, IGameSessionController controller, GameViewState<Object?> state)` — mounts the shared `HexBoardWidget` (`ADR-0005`, supporting optional `cellLabels` / `cellLabelColors` for numeric/symbolic tile variants like Hexa Merge) and variant-specific controls/gestures.
+     - Optional `localizeRejection(AppLocalizations l10n, Rejection rejection)` — returns variant-specific localized copy for domain `Rejection`s (e.g., Hexa Lines piece placement vs. Hexa Merge blocked slide); defaults to `null` so `GameScreen` falls back to variant-neutral copy.
+     - Optional `buildHudAccessory(BuildContext context, IGameSessionController controller)` — returns an optional variant HUD badge (e.g., Hexa Lines `Streak` badge or Hexa Merge `Target` tile badge) rendered inside the shared `GameScreen` HUD bar; defaults to `null`.
+   - `GameScreen` automatically shows or hides the AppBar Undo control based on `GameViewState.supportsUndo` / `canUndo` and delegates taps to `IGameSessionController.undo()`.
 3. **Composition-Root Registration (`lib/infrastructure/di/providers.dart`):**
    - Register `<Variant>Factory()` in `gameVariantRegistryProvider`.
    - Register `<Variant>UiAdapter()` in `variantUiRegistryProvider`.
 
-Once registered in those two providers, the variant automatically appears on `HomeScreen`, participates in progress/resume flows (`LoadHomeUseCase`, `PersistSessionUseCase`, `RecordGameResultUseCase`), and launches into the shared `GameScreen` shell.
+Once registered in those two providers, the variant automatically appears on `HomeScreen`, participates in progress/resume/undo flows (`LoadHomeUseCase`, `PersistSessionUseCase`, `RecordGameResultUseCase`, `UndoMoveUseCase`), and launches into the shared `GameScreen` shell.
 
 ---
 
