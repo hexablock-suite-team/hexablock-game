@@ -9,8 +9,8 @@ import 'package:hexa/infrastructure/di/providers.dart';
 import 'package:hexa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'hexa_merge_board_surface.dart';
 import 'hexa_merge_direction_pad.dart';
+import 'hexa_merge_motion.dart';
 import 'variant_ui_adapter.dart';
 
 /// Strongly-typed session controller bridging the generic [GameViewModel] for
@@ -18,37 +18,62 @@ import 'variant_ui_adapter.dart';
 final class HexaMergeSessionController implements IGameSessionController {
   final GameViewModel<Tile, Slide, MergeState<Tile>, HexaMergeBoardView>
   viewModel;
-  final Map<GameSessionStateListener, GameStateListener<HexaMergeBoardView>>
-  _listenerMap =
-      <GameSessionStateListener, GameStateListener<HexaMergeBoardView>>{};
+  final List<GameSessionStateListener> _listeners =
+      <GameSessionStateListener>[];
 
-  HexaMergeSessionController({required this.viewModel});
+  HexDirection? _pendingSlideDirection;
+  HexDirection? _lastRejectedDirection;
+  int _rejectionVersion = 0;
+
+  HexaMergeSessionController({required this.viewModel}) {
+    viewModel.addListener(_onViewModelStateChanged);
+  }
+
+  /// Direction of the most recently rejected [Slide] attempt, cleared on
+  /// accepted moves, undo, start, or play again (`UC-004 A1`).
+  HexDirection? get lastRejectedDirection => _lastRejectedDirection;
+
+  /// Monotonically increasing counter incremented on each rejected [Slide],
+  /// ensuring repeated blocked slides in the same direction each replay the
+  /// directional rejection shake.
+  int get rejectionVersion => _rejectionVersion;
 
   @override
   GameViewState<Object?> get state => viewModel.state;
 
   @override
   void addListener(GameSessionStateListener listener) {
-    void wrapped(GameViewState<HexaMergeBoardView> next) => listener(next);
-    _listenerMap[listener] = wrapped;
-    viewModel.addListener(wrapped);
+    _listeners.add(listener);
   }
 
   @override
   void removeListener(GameSessionStateListener listener) {
-    final wrapped = _listenerMap.remove(listener);
-    if (wrapped != null) {
-      viewModel.removeListener(wrapped);
+    _listeners.remove(listener);
+  }
+
+  void _onViewModelStateChanged(GameViewState<HexaMergeBoardView> next) {
+    if (next.lastRejection != null && _pendingSlideDirection != null) {
+      _lastRejectedDirection = _pendingSlideDirection;
+      _rejectionVersion++;
+    } else if (next.lastRejection == null) {
+      _lastRejectedDirection = null;
+    }
+    for (final listener in List<GameSessionStateListener>.of(_listeners)) {
+      listener(next);
     }
   }
 
   @override
   Future<void> start({bool resume = false}) async {
+    _pendingSlideDirection = null;
+    _lastRejectedDirection = null;
     await viewModel.start(resume: resume);
   }
 
   @override
   Future<void> playAgain() async {
+    _pendingSlideDirection = null;
+    _lastRejectedDirection = null;
     await viewModel.playAgain();
   }
 
@@ -57,9 +82,22 @@ final class HexaMergeSessionController implements IGameSessionController {
     await viewModel.undo();
   }
 
-  /// Submits a directional [Slide] move along [direction].
+  /// Submits a directional [Slide] move along [direction], recording the
+  /// attempted direction uniformly for pad, swipe, and keyboard inputs so
+  /// rejected slides trigger a directional shake (`UC-004 A1`).
   Future<void> submitSlide(HexDirection direction) async {
-    await viewModel.submitMove(Slide(direction));
+    final current = viewModel.state;
+    if (current.isLoading ||
+        current.isResolving ||
+        current.status != GameStatus.playing) {
+      return;
+    }
+    _pendingSlideDirection = direction;
+    try {
+      await viewModel.submitMove(Slide(direction));
+    } finally {
+      _pendingSlideDirection = null;
+    }
   }
 
   @override
@@ -69,7 +107,8 @@ final class HexaMergeSessionController implements IGameSessionController {
 
   @override
   void dispose() {
-    _listenerMap.clear();
+    viewModel.removeListener(_onViewModelStateChanged);
+    _listeners.clear();
     viewModel.dispose();
   }
 }
@@ -77,17 +116,32 @@ final class HexaMergeSessionController implements IGameSessionController {
 /// Registered [IVariantUiAdapter] for `hexa_merge` (`ADR-0008`).
 ///
 /// Renders the shared pointy-top [HexBoardWidget] with numbered power-of-two
-/// tiles styled by [HexaMergePalette] and a compact localized target tile HUD
-/// badge.
+/// tiles styled by [HexaMergePalette], slide/merge/spawn resolution animations
+/// coordinated with `isResolving`, directional rejection shake, and a compact
+/// localized target tile HUD badge.
 final class HexaMergeUiAdapter extends IVariantUiAdapter {
   static const double _wideBreakpoint = 680.0;
 
+  /// Default duration of the slide/merge-pop/spawn resolution animation
+  /// window (~180–220 ms, `UC-004 A2`).
+  static const Duration defaultSlideAnimationDuration = Duration(
+    milliseconds: 200,
+  );
+
+  /// Default duration of the directional nudge/shake feedback played when a
+  /// blocked slide is rejected (`UC-004 A1`).
+  static const Duration defaultShakeDuration = Duration(milliseconds: 180);
+
   final HexaMergeFactory _factory;
   final HexaMergePresenter _presenter;
+  final Duration slideAnimationDuration;
+  final Duration shakeDuration;
 
   HexaMergeUiAdapter({
     HexaMergeFactory? factory,
     this._presenter = const HexaMergePresenter(),
+    this.slideAnimationDuration = defaultSlideAnimationDuration,
+    this.shakeDuration = defaultShakeDuration,
   }) : _factory = factory ?? HexaMergeFactory();
 
   @override
@@ -165,6 +219,8 @@ final class HexaMergeUiAdapter extends IVariantUiAdapter {
       controller: controller,
       state: state,
       boardView: boardView,
+      slideAnimationDuration: slideAnimationDuration,
+      shakeDuration: shakeDuration,
       wideBreakpoint: _wideBreakpoint,
     );
   }
@@ -174,12 +230,16 @@ final class _HexaMergePlayArea extends StatelessWidget {
   final HexaMergeSessionController controller;
   final GameViewState<Object?> state;
   final HexaMergeBoardView boardView;
+  final Duration slideAnimationDuration;
+  final Duration shakeDuration;
   final double wideBreakpoint;
 
   const _HexaMergePlayArea({
     required this.controller,
     required this.state,
     required this.boardView,
+    required this.slideAnimationDuration,
+    required this.shakeDuration,
     required this.wideBreakpoint,
   });
 
@@ -203,7 +263,17 @@ final class _HexaMergePlayArea extends StatelessWidget {
             constraints.maxWidth > wideBreakpoint &&
             constraints.maxWidth > constraints.maxHeight;
 
-        final boardSurface = HexaMergeBoardSurface(boardView: boardView);
+        final boardSurface = HexaMergeAnimatedBoard(
+          boardView: boardView,
+          isResolving: state.isResolving,
+          moveCount: state.moveCount,
+          hasTurnFeedback: state.lastEvents.isNotEmpty,
+          rejectedDirection: controller.lastRejectedDirection,
+          rejectionVersion: controller.rejectionVersion,
+          slideAnimationDuration: slideAnimationDuration,
+          shakeDuration: shakeDuration,
+          onResolutionComplete: controller.completeResolution,
+        );
         final directionPad = HexaMergeDirectionPad(
           enabled: !_isInputLocked,
           onDirectionSelected: _onDirectionSelected,

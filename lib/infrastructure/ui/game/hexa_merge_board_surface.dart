@@ -9,11 +9,13 @@ import 'package:material_ui/material_ui.dart';
 final class HexaMergeBoardSurface extends StatelessWidget {
   final HexaMergeBoardView boardView;
   final double padding;
+  final Set<Coord> hiddenCoords;
 
   const HexaMergeBoardSurface({
     super.key,
     required this.boardView,
     this.padding = 8.0,
+    this.hiddenCoords = const <Coord>{},
   });
 
   @override
@@ -30,6 +32,9 @@ final class HexaMergeBoardSurface extends StatelessWidget {
     final cellLabelColors = <Coord, Color>{};
 
     for (final entry in boardView.tiles.entries) {
+      if (hiddenCoords.contains(entry.key)) {
+        continue;
+      }
       final style = palette.styleFor(entry.value);
       cellColors[entry.key] = style.background;
       cellLabels[entry.key] = '${entry.value}';
