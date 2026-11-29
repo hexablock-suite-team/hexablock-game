@@ -1,3 +1,7 @@
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hexa/application/ports/saved_session_repository.dart';
@@ -120,6 +124,51 @@ final class GameRobot {
 
   Future<void> tapDirection(HexDirection direction) async {
     await tester.tap(directionButton(direction));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> swipeBoard(
+    Offset delta, {
+    PointerDeviceKind kind = PointerDeviceKind.touch,
+  }) async {
+    final center = tester.getCenter(hexBoard);
+    final gesture = await tester.startGesture(center, kind: kind);
+    await tester.pump();
+    await gesture.moveBy(delta / 2.0);
+    await tester.pump();
+    await gesture.moveBy(delta / 2.0);
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> swipeBoardInDirection(
+    HexDirection direction, {
+    double distance = 80.0,
+    double angleOffsetDeg = 0.0,
+    PointerDeviceKind kind = PointerDeviceKind.touch,
+  }) async {
+    final angleRad =
+        (direction.index * 60.0 + angleOffsetDeg) * math.pi / 180.0;
+    await swipeBoard(
+      Offset(math.cos(angleRad) * distance, math.sin(angleRad) * distance),
+      kind: kind,
+    );
+  }
+
+  Future<void> pressKey(LogicalKeyboardKey key) async {
+    await tester.sendKeyEvent(key);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> pressUndoShortcut({bool useMeta = false}) async {
+    final modifier = useMeta
+        ? LogicalKeyboardKey.metaLeft
+        : LogicalKeyboardKey.controlLeft;
+    await tester.sendKeyDownEvent(modifier);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.keyZ);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.keyZ);
+    await tester.sendKeyUpEvent(modifier);
     await tester.pumpAndSettle();
   }
 
