@@ -195,6 +195,12 @@ abstract class AppLocalizations {
   /// **'Back to Home'**
   String get backToHomeTooltip;
 
+  /// Tooltip for the generic undo button on the Game screen when supported by the active variant.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get undoTooltip;
+
   /// Fallback message shown if a variant has no registered UI adapter.
   ///
   /// In en, this message translates to:

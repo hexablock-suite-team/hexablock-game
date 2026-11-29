@@ -65,6 +65,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get backToHomeTooltip => 'Volver al inicio';
 
   @override
+  String get undoTooltip => 'Deshacer';
+
+  @override
   String get variantUnavailableMessage =>
       'Esta variante de juego aún no está disponible.';
 

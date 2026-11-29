@@ -16,6 +16,7 @@
   "bestLabel": "Mejor",
   "trayLabel": "Piezas",
   "backToHomeTooltip": "Volver al inicio",
+  "undoTooltip": "Deshacer",
   "variantUnavailableMessage": "Esta variante de juego aún no está disponible.",
   "streakLabel": "Racha x{count}",
   "rejectionInvalidMove": "Esa pieza no se puede colocar ahí.",

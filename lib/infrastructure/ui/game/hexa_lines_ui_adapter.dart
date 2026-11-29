@@ -57,6 +57,11 @@ final class HexaLinesSessionController implements IGameSessionController {
     await viewModel.playAgain();
   }
 
+  @override
+  Future<void> undo() async {
+    await viewModel.undo();
+  }
+
   /// Submits a [PlacePiece] move for [slotIndex] anchored at axial [origin].
   Future<void> submitPlacePiece(int slotIndex, Coord origin) async {
     await viewModel.submitMove(

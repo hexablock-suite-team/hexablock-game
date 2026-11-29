@@ -23,6 +23,10 @@ abstract interface class IGameSessionController {
   /// Restarts a fresh clean [GameSession] with refreshed [Progress] (`UC-004`).
   Future<void> playAgain();
 
+  /// Reverts the most recent accepted move when supported by the active
+  /// variant (`UC-005`).
+  Future<void> undo();
+
   /// Releases the transient resolution lock (`isResolving`) after a variant UI
   /// completes its post-turn feedback window (`UC-004 A2`).
   void completeResolution();

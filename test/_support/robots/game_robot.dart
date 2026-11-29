@@ -91,6 +91,13 @@ final class GameRobot {
 
   Finder get backButton => find.byKey(const Key('game_back_button'));
 
+  Finder get undoButton => find.byKey(const Key('game_undo_button'));
+
+  Future<void> tapUndo() async {
+    await tester.tap(undoButton);
+    await tester.pumpAndSettle();
+  }
+
   Finder get scoreValue => find.byKey(const Key('game_hud_score'));
 
   Finder get bestScoreValue => find.byKey(const Key('game_hud_best_score'));
