@@ -32,6 +32,7 @@ final class GameViewState<TBoardView> {
   final List<IDomainEvent> lastEvents;
   final String? errorCode;
   final String? persistenceWarningCode;
+  final bool supportsUndo;
   final bool canUndo;
   final bool canRedo;
   final Duration? elapsed;
@@ -50,6 +51,7 @@ final class GameViewState<TBoardView> {
     Iterable<IDomainEvent> lastEvents = const <IDomainEvent>[],
     this.errorCode,
     this.persistenceWarningCode,
+    this.supportsUndo = false,
     this.canUndo = false,
     this.canRedo = false,
     this.elapsed,
@@ -72,6 +74,7 @@ final class GameViewState<TBoardView> {
     Iterable<IDomainEvent>? lastEvents,
     Object? errorCode = _sentinel,
     Object? persistenceWarningCode = _sentinel,
+    bool? supportsUndo,
     bool? canUndo,
     bool? canRedo,
     Object? elapsed = _sentinel,
@@ -97,6 +100,7 @@ final class GameViewState<TBoardView> {
     persistenceWarningCode: identical(persistenceWarningCode, _sentinel)
         ? this.persistenceWarningCode
         : persistenceWarningCode as String?,
+    supportsUndo: supportsUndo ?? this.supportsUndo,
     canUndo: canUndo ?? this.canUndo,
     canRedo: canRedo ?? this.canRedo,
     elapsed: identical(elapsed, _sentinel) ? this.elapsed : elapsed as Duration?,
@@ -118,6 +122,7 @@ final class GameViewState<TBoardView> {
         other.lastRejection != lastRejection ||
         other.errorCode != errorCode ||
         other.persistenceWarningCode != persistenceWarningCode ||
+        other.supportsUndo != supportsUndo ||
         other.canUndo != canUndo ||
         other.canRedo != canRedo ||
         other.elapsed != elapsed) {
@@ -145,6 +150,7 @@ final class GameViewState<TBoardView> {
     Object.hashAll(lastEvents),
     errorCode,
     persistenceWarningCode,
+    supportsUndo,
     canUndo,
     canRedo,
     elapsed,

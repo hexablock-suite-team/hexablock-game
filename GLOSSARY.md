@@ -100,3 +100,21 @@ _Avoid_: Streak, Cascade (when referring to same-turn simultaneous clears)
 The count of consecutive **Turn**s in `hexa_lines` that cleared at least one **Line**, resetting to zero on any **Turn** that clears none.
 _Avoid_: Chain, Combo (when referring to multi-turn consecutive clears)
 
+### Hexa Merge
+
+**Tile**:
+An immutable power-of-two numeric cell value on a `hexa_merge` **Board** that can **Merge** with an equal adjacent **Tile** into double its value.
+_Avoid_: Block, Number, Chip, Token
+
+**Slide**:
+A **Move** in `hexa_merge` that moves all **Tile**s simultaneously along one of the six hexagonal directions until each reaches the **Board** edge or another **Tile**.
+_Avoid_: Swipe, Push, Shift
+
+**Merge**:
+The single-turn replacement of two equal adjacent **Tile**s colliding during a **Slide** by one **Tile** of double value, occurring at most once per **Tile** per **Turn** from the leading edge inward.
+_Avoid_: Combine, Fuse, Stack
+
+**Target Tile**:
+The winning **Tile** value configured for a `hexa_merge` **GameSession** (default `2048`) whose creation ends the game in victory.
+_Avoid_: Goal, WinCondition, MaxTile
+

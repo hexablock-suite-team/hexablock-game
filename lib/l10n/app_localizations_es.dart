@@ -49,6 +49,13 @@ class AppLocalizationsEs extends AppLocalizations {
       'Coloca piezas polihexagonales en el tablero y completa líneas en los tres ejes.';
 
   @override
+  String get variantHexaMergeTitle => 'Hexa Merge';
+
+  @override
+  String get variantHexaMergeDescription =>
+      'Desliza y fusiona fichas numeradas iguales en seis direcciones para alcanzar 2048.';
+
+  @override
   String get emptyVariantsMessage =>
       'No hay variantes de juego disponibles en este momento.';
 
@@ -65,6 +72,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get backToHomeTooltip => 'Volver al inicio';
 
   @override
+  String get undoTooltip => 'Deshacer';
+
+  @override
   String get variantUnavailableMessage =>
       'Esta variante de juego aún no está disponible.';
 
@@ -74,7 +84,20 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get rejectionInvalidMove => 'Esa pieza no se puede colocar ahí.';
+  String targetTileLabel(int value) {
+    return 'Objetivo: $value';
+  }
+
+  @override
+  String get rejectionInvalidMove => 'Ese movimiento no es válido.';
+
+  @override
+  String get rejectionHexaLinesInvalidMove =>
+      'Esa pieza no se puede colocar ahí.';
+
+  @override
+  String get rejectionHexaMergeBlockedSlide =>
+      'Ninguna ficha puede deslizarse en esa dirección.';
 
   @override
   String get rejectionGameOver =>
@@ -131,4 +154,25 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get sessionSaveWarning =>
       'No se pudo guardar la partida en curso. Puedes seguir jugando con normalidad.';
+
+  @override
+  String get slidePadLabel => 'Deslizar';
+
+  @override
+  String get slideDirectionEast => 'Deslizar al este';
+
+  @override
+  String get slideDirectionSouthEast => 'Deslizar al sureste';
+
+  @override
+  String get slideDirectionSouthWest => 'Deslizar al suroeste';
+
+  @override
+  String get slideDirectionWest => 'Deslizar al oeste';
+
+  @override
+  String get slideDirectionNorthWest => 'Deslizar al noroeste';
+
+  @override
+  String get slideDirectionNorthEast => 'Deslizar al noreste';
 }

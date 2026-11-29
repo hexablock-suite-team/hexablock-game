@@ -50,6 +50,14 @@
   "@variantHexaLinesDescription": {
     "description": "Short description for the Hexa Lines variant."
   },
+  "variantHexaMergeTitle": "Hexa Merge",
+  "@variantHexaMergeTitle": {
+    "description": "Display title for the Hexa Merge variant."
+  },
+  "variantHexaMergeDescription": "Slide and merge matching numbered tiles across six directions to reach 2048.",
+  "@variantHexaMergeDescription": {
+    "description": "Short description for the Hexa Merge variant."
+  },
   "emptyVariantsMessage": "No game variants are currently available.",
   "@emptyVariantsMessage": {
     "description": "Message shown if the variant registry has no registered variants."
@@ -70,6 +78,10 @@
   "@backToHomeTooltip": {
     "description": "Tooltip for the back navigation button on the Game screen."
   },
+  "undoTooltip": "Undo",
+  "@undoTooltip": {
+    "description": "Tooltip for the generic undo button on the Game screen when supported by the active variant."
+  },
   "variantUnavailableMessage": "This game variant is not available yet.",
   "@variantUnavailableMessage": {
     "description": "Fallback message shown if a variant has no registered UI adapter."
@@ -84,9 +96,27 @@
       }
     }
   },
-  "rejectionInvalidMove": "That piece cannot be placed there.",
+  "targetTileLabel": "Target: {value}",
+  "@targetTileLabel": {
+    "description": "Compact HUD badge displaying the Hexa Merge target tile value.",
+    "placeholders": {
+      "value": {
+        "type": "int",
+        "example": "2048"
+      }
+    }
+  },
+  "rejectionInvalidMove": "That move is not valid.",
   "@rejectionInvalidMove": {
-    "description": "Generic localized message shown when a move is rejected by game rules."
+    "description": "Variant-neutral localized fallback message shown when a move is rejected by game rules."
+  },
+  "rejectionHexaLinesInvalidMove": "That piece cannot be placed there.",
+  "@rejectionHexaLinesInvalidMove": {
+    "description": "Hexa Lines localized message shown when a piece placement is rejected by game rules."
+  },
+  "rejectionHexaMergeBlockedSlide": "No tiles can slide in that direction.",
+  "@rejectionHexaMergeBlockedSlide": {
+    "description": "Hexa Merge localized message shown when a slide direction moves or merges no tiles."
   },
   "rejectionGameOver": "The game has ended. No more moves can be made.",
   "@rejectionGameOver": {
@@ -155,5 +185,33 @@
   "sessionSaveWarning": "Could not save your current game. You can keep playing normally.",
   "@sessionSaveWarning": {
     "description": "Non-blocking warning shown on the Game screen when auto-saving a mid-session checkpoint fails."
+  },
+  "slidePadLabel": "Slide",
+  "@slidePadLabel": {
+    "description": "Header and semantic group label for the Hexa Merge 6-direction control pad."
+  },
+  "slideDirectionEast": "Slide east",
+  "@slideDirectionEast": {
+    "description": "Tooltip and accessibility label for sliding Hexa Merge tiles east."
+  },
+  "slideDirectionSouthEast": "Slide southeast",
+  "@slideDirectionSouthEast": {
+    "description": "Tooltip and accessibility label for sliding Hexa Merge tiles southeast."
+  },
+  "slideDirectionSouthWest": "Slide southwest",
+  "@slideDirectionSouthWest": {
+    "description": "Tooltip and accessibility label for sliding Hexa Merge tiles southwest."
+  },
+  "slideDirectionWest": "Slide west",
+  "@slideDirectionWest": {
+    "description": "Tooltip and accessibility label for sliding Hexa Merge tiles west."
+  },
+  "slideDirectionNorthWest": "Slide northwest",
+  "@slideDirectionNorthWest": {
+    "description": "Tooltip and accessibility label for sliding Hexa Merge tiles northwest."
+  },
+  "slideDirectionNorthEast": "Slide northeast",
+  "@slideDirectionNorthEast": {
+    "description": "Tooltip and accessibility label for sliding Hexa Merge tiles northeast."
   }
 }

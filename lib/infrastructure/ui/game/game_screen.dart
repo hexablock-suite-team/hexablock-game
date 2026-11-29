@@ -90,6 +90,21 @@ final class _GameScreenState extends ConsumerState<GameScreen> {
           onPressed: () => Navigator.of(context).maybePop(),
         ),
         title: Text(copy.title),
+        actions: [
+          if (controller != null && state != null && state.supportsUndo)
+            IconButton(
+              key: const Key('game_undo_button'),
+              icon: const Icon(Icons.undo_rounded),
+              tooltip: l10n.undoTooltip,
+              onPressed:
+                  state.canUndo &&
+                      !state.isResolving &&
+                      !state.isLoading &&
+                      state.status == GameStatus.playing
+                  ? () => unawaited(controller.undo())
+                  : null,
+            ),
+        ],
       ),
       body: SafeArea(
         child: Center(
@@ -218,6 +233,10 @@ final class _GameScreenState extends ConsumerState<GameScreen> {
   }
 
   String _localizeRejection(AppLocalizations l10n, Rejection rejection) {
+    final custom = _adapter?.localizeRejection(l10n, rejection);
+    if (custom != null) {
+      return custom;
+    }
     final code = rejection.code;
     if (code == Rejection.invalidMove.code) {
       return l10n.rejectionInvalidMove;

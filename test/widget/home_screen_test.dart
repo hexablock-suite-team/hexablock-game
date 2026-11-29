@@ -37,36 +37,46 @@ void main() {
         expect(find.text('HexaBlock Suite'), findsOneWidget);
         expect(robot.guestBadge, findsOneWidget);
         expect(find.text('Guest · Offline'), findsOneWidget);
-        expect(robot.variantCard('hexa_lines'), findsOneWidget);
+        final linesCard = robot.variantCard('hexa_lines');
+        expect(linesCard, findsOneWidget);
         expect(find.text('Hexa Lines'), findsOneWidget);
-        expect(find.text('No record yet'), findsOneWidget);
+        expect(
+          find.descendant(of: linesCard, matching: find.text('No record yet')),
+          findsOneWidget,
+        );
         expect(robot.warningBanner, findsNothing);
       },
     );
 
-    testWidgets(
-      'should_display_best_score_when_variant_has_saved_progress',
-      (tester) async {
-        // Given
-        final progressRepo = FakeProgressRepository(
-          initial: <String, Progress>{
-            'hexa_lines': Progress.highScore('hexa_lines', 2450),
-          },
-        );
-        final robot = HomeRobot(tester);
+    testWidgets('should_display_best_score_when_variant_has_saved_progress', (
+      tester,
+    ) async {
+      // Given
+      final progressRepo = FakeProgressRepository(
+        initial: <String, Progress>{
+          'hexa_lines': Progress.highScore('hexa_lines', 2450),
+        },
+      );
+      final robot = HomeRobot(tester);
 
-        // When
-        await robot.pumpApp(
-          progressRepository: progressRepo,
-          locale: const Locale('en'),
-        );
+      // When
+      await robot.pumpApp(
+        progressRepository: progressRepo,
+        locale: const Locale('en'),
+      );
 
-        // Then
-        expect(robot.variantCard('hexa_lines'), findsOneWidget);
-        expect(find.text('Best score: 2450'), findsOneWidget);
-        expect(find.text('No record yet'), findsNothing);
-      },
-    );
+      // Then
+      final linesCard = robot.variantCard('hexa_lines');
+      expect(linesCard, findsOneWidget);
+      expect(
+        find.descendant(of: linesCard, matching: find.text('Best score: 2450')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: linesCard, matching: find.text('No record yet')),
+        findsNothing,
+      );
+    });
 
     testWidgets(
       'should_show_non_blocking_warning_and_keep_variants_selectable_when_progress_read_fails',
@@ -91,8 +101,12 @@ void main() {
           ),
           findsOneWidget,
         );
-        expect(robot.variantCard('hexa_lines'), findsOneWidget);
-        expect(find.text('No record yet'), findsOneWidget);
+        final linesCard = robot.variantCard('hexa_lines');
+        expect(linesCard, findsOneWidget);
+        expect(
+          find.descendant(of: linesCard, matching: find.text('No record yet')),
+          findsOneWidget,
+        );
 
         // When — Tapping the card navigates cleanly into GameScreen
         await robot.tapVariant('hexa_lines');
@@ -194,9 +208,19 @@ void main() {
           ),
           findsOneWidget,
         );
-        expect(find.text('Sin récord'), findsOneWidget);
-        expect(find.text('Infinito'), findsOneWidget);
-        expect(find.text('Jugar'), findsOneWidget);
+        final linesCard = robot.variantCard('hexa_lines');
+        expect(
+          find.descendant(of: linesCard, matching: find.text('Sin récord')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: linesCard, matching: find.text('Infinito')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: linesCard, matching: find.text('Jugar')),
+          findsOneWidget,
+        );
       },
     );
 
