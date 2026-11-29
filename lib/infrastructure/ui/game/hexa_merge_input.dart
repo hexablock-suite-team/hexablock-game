@@ -206,10 +206,12 @@ HexDirection? _slideDirectionForKey(LogicalKeyboardKey key) {
 /// Route-scoped keyboard shortcut wrapper for the Hexa Merge play area
 /// (`UC-004`, `UC-005`).
 ///
-/// Uses [Focus] with `autofocus: true` and `skipTraversal: true` so keyboard
-/// controls activate cleanly when entering `GameScreen` without stealing focus
-/// from modal dialogs or interfering with back navigation.
-final class HexaMergeKeyboardHandler extends StatelessWidget {
+/// Manages a dedicated [FocusNode] with `autofocus: true` and
+/// `skipTraversal: true` so keyboard controls activate cleanly when entering
+/// `GameScreen` and automatically reclaim focus after same-route Undo
+/// completion or terminal overlay dismissal (Play Again) without stealing focus
+/// from modal dialogs, active AppBar controls, or back navigation.
+final class HexaMergeKeyboardHandler extends StatefulWidget {
   final bool slideEnabled;
   final bool undoEnabled;
   final ValueChanged<HexDirection> onSlide;
@@ -224,6 +226,90 @@ final class HexaMergeKeyboardHandler extends StatelessWidget {
     required this.onUndo,
     required this.child,
   });
+
+  @override
+  State<HexaMergeKeyboardHandler> createState() =>
+      _HexaMergeKeyboardHandlerState();
+}
+
+final class _HexaMergeKeyboardHandlerState
+    extends State<HexaMergeKeyboardHandler> {
+  late final FocusNode _focusNode;
+  bool _reclaimScheduled = false;
+  bool _reclaimForceFromSameRoute = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode = FocusNode(
+      debugLabel: 'HexaMergeKeyboardHandler',
+      skipTraversal: true,
+    );
+    FocusManager.instance.addListener(_onFocusManagerChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant HexaMergeKeyboardHandler oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final resumedActivePlay = !oldWidget.slideEnabled && widget.slideEnabled;
+    final undoCompleted =
+        oldWidget.undoEnabled && !widget.undoEnabled && widget.slideEnabled;
+    if (resumedActivePlay || undoCompleted) {
+      _scheduleReclaimFocus(onlyWhenUnfocusedScope: false);
+    }
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeListener(_onFocusManagerChanged);
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  void _onFocusManagerChanged() {
+    if (!mounted || !widget.slideEnabled || _focusNode.hasFocus) {
+      return;
+    }
+    final primary = FocusManager.instance.primaryFocus;
+    final scope = _focusNode.enclosingScope;
+    if (primary == null || primary == scope) {
+      _scheduleReclaimFocus(onlyWhenUnfocusedScope: true);
+    }
+  }
+
+  void _scheduleReclaimFocus({required bool onlyWhenUnfocusedScope}) {
+    if (!onlyWhenUnfocusedScope) {
+      _reclaimForceFromSameRoute = true;
+    }
+    if (_reclaimScheduled) {
+      return;
+    }
+    _reclaimScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _reclaimScheduled = false;
+      final forceFromSameRoute = _reclaimForceFromSameRoute;
+      _reclaimForceFromSameRoute = false;
+      _reclaimFocusIfEligible(onlyWhenUnfocusedScope: !forceFromSameRoute);
+    });
+  }
+
+  void _reclaimFocusIfEligible({required bool onlyWhenUnfocusedScope}) {
+    if (!mounted || !widget.slideEnabled || _focusNode.hasFocus) {
+      return;
+    }
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) {
+      return;
+    }
+    if (onlyWhenUnfocusedScope) {
+      final primary = FocusManager.instance.primaryFocus;
+      final scope = _focusNode.enclosingScope;
+      if (primary != null && primary != scope) {
+        return;
+      }
+    }
+    _focusNode.requestFocus();
+  }
 
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) {
@@ -249,28 +335,29 @@ final class HexaMergeKeyboardHandler extends StatelessWidget {
   }
 
   KeyEventResult _handleSlide(HexDirection direction) {
-    if (!slideEnabled) {
+    if (!widget.slideEnabled) {
       return KeyEventResult.ignored;
     }
-    onSlide(direction);
+    widget.onSlide(direction);
     return KeyEventResult.handled;
   }
 
   KeyEventResult _handleUndo() {
-    if (!undoEnabled) {
+    if (!widget.undoEnabled) {
       return KeyEventResult.ignored;
     }
-    onUndo();
+    widget.onUndo();
     return KeyEventResult.handled;
   }
 
   @override
   Widget build(BuildContext context) {
     return Focus(
+      focusNode: _focusNode,
       autofocus: true,
       skipTraversal: true,
       onKeyEvent: _handleKeyEvent,
-      child: child,
+      child: widget.child,
     );
   }
 }

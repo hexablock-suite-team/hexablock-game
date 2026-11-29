@@ -13,38 +13,11 @@ import 'package:hexa/infrastructure/ui/game/variant_ui_registry.dart';
 import 'package:hexa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../_support/builders/board_builder.dart';
+import '../_support/builders/saved_merge_session_builder.dart';
 import '../_support/fakes/fake_progress_repository.dart';
 import '../_support/fakes/fake_saved_session_repository.dart';
 import '../_support/fakes/fake_seed_generator.dart';
 import '../_support/robots/game_robot.dart';
-
-SavedSession<MergeState<Tile>> _savedMergeSession({
-  required Map<Coord, Tile> cells,
-  int boardRadius = 2,
-  Tile? target,
-  int score = 0,
-  int moveCount = 1,
-  int seed = 42,
-}) {
-  final board = BoardBuilder.hex<Tile>(radius: boardRadius)
-      .withCells(cells)
-      .buildHex();
-  final rng = SeededRandom(seed);
-  return SavedSession<MergeState<Tile>>(
-    gameId: HexaMergeFactory.defaultGameId,
-    seed: seed,
-    snapshot: GameSnapshot<MergeState<Tile>>(
-      session: GameSession<MergeState<Tile>>(
-        state: MergeState<Tile>(board: board, target: target ?? Tile(2048)),
-        score: Score(score),
-        status: GameStatus.playing,
-        moveCount: moveCount,
-      ),
-      rng: rng.snapshot(),
-    ),
-  );
-}
 
 const Map<HexDirection, Coord> _radiusTwoEdgesFromOrigin =
     <HexDirection, Coord>{
@@ -124,7 +97,7 @@ void main() {
         for (final entry in _radiusTwoEdgesFromOrigin.entries) {
           final savedSessionRepo = FakeSavedSessionRepository();
           await savedSessionRepo.save<MergeState<Tile>>(
-            _savedMergeSession(
+            buildSavedMergeSession(
               cells: <Coord, Tile>{const Coord(0, 0): Tile(2)},
               moveCount: 1,
             ),
@@ -171,7 +144,7 @@ void main() {
         // Given — Saved session with a movable center tile
         final savedSessionRepo = FakeSavedSessionRepository();
         await savedSessionRepo.save<MergeState<Tile>>(
-          _savedMergeSession(
+          buildSavedMergeSession(
             cells: <Coord, Tile>{const Coord(0, 0): Tile(2)},
             moveCount: 1,
           ),
@@ -297,7 +270,7 @@ void main() {
         for (final entry in letterToDirection.entries) {
           final savedSessionRepo = FakeSavedSessionRepository();
           await savedSessionRepo.save<MergeState<Tile>>(
-            _savedMergeSession(
+            buildSavedMergeSession(
               cells: <Coord, Tile>{const Coord(0, 0): Tile(2)},
               moveCount: 1,
             ),
@@ -347,7 +320,7 @@ void main() {
         for (final entry in numpadToDirection.entries) {
           final savedSessionRepo = FakeSavedSessionRepository();
           await savedSessionRepo.save<MergeState<Tile>>(
-            _savedMergeSession(
+            buildSavedMergeSession(
               cells: <Coord, Tile>{const Coord(0, 0): Tile(2)},
               moveCount: 1,
             ),
@@ -386,7 +359,7 @@ void main() {
         // Given — Saved session with two mergeable 2-tiles on row r=0 (Undo initially disabled)
         final savedSessionRepo = FakeSavedSessionRepository();
         await savedSessionRepo.save<MergeState<Tile>>(
-          _savedMergeSession(
+          buildSavedMergeSession(
             cells: <Coord, Tile>{
               const Coord(-1, 0): Tile(2),
               const Coord(0, 0): Tile(2),
@@ -555,7 +528,7 @@ void main() {
       final victoryFactory = HexaMergeFactory(targetTile: Tile(4));
       final savedVictoryRepo = FakeSavedSessionRepository();
       await savedVictoryRepo.save<MergeState<Tile>>(
-        _savedMergeSession(
+        buildSavedMergeSession(
           cells: <Coord, Tile>{
             const Coord(-1, 0): Tile(2),
             const Coord(0, 0): Tile(2),
@@ -608,7 +581,7 @@ void main() {
       );
       final savedLossRepo = FakeSavedSessionRepository();
       await savedLossRepo.save<MergeState<Tile>>(
-        _savedMergeSession(
+        buildSavedMergeSession(
           boardRadius: 1,
           cells: <Coord, Tile>{
             const Coord(0, -1): Tile(8),
@@ -662,7 +635,7 @@ void main() {
         // Given — Active Hexa Merge session opened from Home
         final savedSessionRepo = FakeSavedSessionRepository();
         await savedSessionRepo.save<MergeState<Tile>>(
-          _savedMergeSession(
+          buildSavedMergeSession(
             cells: <Coord, Tile>{const Coord(0, 0): Tile(2)},
             moveCount: 1,
           ),
@@ -721,12 +694,235 @@ void main() {
         await robot.pressKey(LogicalKeyboardKey.keyD);
         expect(robot.readHexBoard().cellLabels[const Coord(2, 0)], '2');
 
-        // When — Navigate back via Back button
+        // When — Focus Back button and navigate back
+        final backFocusNode = Focus.of(
+          tester.element(
+            find.descendant(
+              of: robot.backButton,
+              matching: find.byType(Icon),
+            ),
+          ),
+        );
+        backFocusNode.requestFocus();
+        await tester.pumpAndSettle();
+        expect(backFocusNode.hasFocus, isTrue);
+
         await robot.tapBackToHome();
 
         // Then — Back navigation cleanly returns to Home
         expect(robot.gameScreen, findsNothing);
         expect(robot.home.variantCard('hexa_merge'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'should_keep_keyboard_slide_and_undo_working_when_appbar_undo_is_activated',
+      (tester) async {
+        // Given — Resumed Hexa Merge session where East merges two 2-tiles into 4
+        final savedSessionRepo = FakeSavedSessionRepository();
+        await savedSessionRepo.save<MergeState<Tile>>(
+          buildSavedMergeSession(
+            cells: <Coord, Tile>{
+              const Coord(-1, 0): Tile(2),
+              const Coord(0, 0): Tile(2),
+            },
+            score: 0,
+            moveCount: 1,
+            seed: 77,
+          ),
+        );
+        final robot = GameRobot(tester);
+
+        await robot.pumpApp(
+          progressRepository: FakeProgressRepository(),
+          savedSessionRepository: savedSessionRepo,
+          seedGenerator: FakeSeedGenerator(const [77]),
+          locale: const Locale('en'),
+        );
+        await robot.home.tapVariant('hexa_merge');
+        await robot.home.tapContinue();
+
+        final initialLabels = Map<Coord, String>.of(
+          robot.readHexBoard().cellLabels,
+        );
+
+        // Execute a slide via keyboard so AppBar Undo becomes enabled
+        await robot.pressKey(LogicalKeyboardKey.keyD);
+        expect(robot.readHexBoard().cellLabels[const Coord(2, 0)], '4');
+        expect(
+          tester.widget<IconButton>(robot.undoButton).onPressed,
+          isNotNull,
+        );
+
+        // When — Focus traverses through AppBar (Back -> Undo) and activates Undo
+        final backFocusNode = Focus.of(
+          tester.element(
+            find.descendant(
+              of: robot.backButton,
+              matching: find.byType(Icon),
+            ),
+          ),
+        );
+        final undoFocusNode = Focus.of(
+          tester.element(
+            find.descendant(
+              of: robot.undoButton,
+              matching: find.byType(Icon),
+            ),
+          ),
+        );
+        backFocusNode.requestFocus();
+        await tester.pumpAndSettle();
+        expect(backFocusNode.hasFocus, isTrue);
+
+        undoFocusNode.requestFocus();
+        await tester.pumpAndSettle();
+        expect(undoFocusNode.hasFocus, isTrue);
+
+        await robot.tapUndo();
+
+        // Then — Undo reverted the board and disabled the Undo button
+        expect(robot.readHexBoard().cellLabels, initialLabels);
+        expect(tester.widget<IconButton>(robot.undoButton).onPressed, isNull);
+
+        // When — Continue playing via keyboard slide and Ctrl+Z without clicking board
+        await robot.pressKey(LogicalKeyboardKey.keyD);
+
+        // Then — Keyboard slide still works
+        expect(robot.readHexBoard().cellLabels[const Coord(2, 0)], '4');
+        expect(
+          tester.widget<IconButton>(robot.undoButton).onPressed,
+          isNotNull,
+        );
+
+        // When — Press Ctrl+Z after re-sliding
+        await robot.pressUndoShortcut(useMeta: false);
+
+        // Then — Keyboard undo still works
+        expect(robot.readHexBoard().cellLabels, initialLabels);
+        expect(tester.widget<IconButton>(robot.undoButton).onPressed, isNull);
+      },
+    );
+
+    testWidgets(
+      'should_keep_keyboard_slide_and_undo_working_when_play_again_is_activated_from_terminal_overlay',
+      (tester) async {
+        // Given — Near-victory session (target 8; one East slide merges 4+4 -> 8 and triggers Victory overlay)
+        final victoryFactory = HexaMergeFactory(targetTile: Tile(8));
+        final savedVictoryRepo = FakeSavedSessionRepository();
+        await savedVictoryRepo.save<MergeState<Tile>>(
+          buildSavedMergeSession(
+            cells: <Coord, Tile>{
+              const Coord(-1, 0): Tile(4),
+              const Coord(0, 0): Tile(4),
+            },
+            target: Tile(8),
+            moveCount: 1,
+          ),
+        );
+        final robot = GameRobot(tester);
+
+        await robot.pumpApp(
+          progressRepository: FakeProgressRepository(),
+          savedSessionRepository: savedVictoryRepo,
+          seedGenerator: FakeSeedGenerator(const [42, 99]),
+          registry: GameVariantRegistry()..register(victoryFactory),
+          uiRegistry: VariantUiRegistry()
+            ..register(HexaMergeUiAdapter(factory: victoryFactory)),
+          locale: const Locale('en'),
+        );
+        await robot.home.tapVariant('hexa_merge');
+        await robot.home.tapContinue();
+
+        // Trigger Victory overlay via keyboard D
+        await robot.pressKey(LogicalKeyboardKey.keyD);
+        expect(robot.gameOverOverlay, findsOneWidget);
+
+        // When — Focus traverses to Play Again button on the overlay and activates it
+        final playAgainFocusNode = Focus.of(
+          tester.element(
+            find.descendant(
+              of: robot.playAgainButton,
+              matching: find.byType(Icon),
+            ),
+          ),
+        );
+        playAgainFocusNode.requestFocus();
+        await tester.pumpAndSettle();
+        expect(playAgainFocusNode.hasFocus, isTrue);
+
+        await robot.tapPlayAgain();
+
+        // Then — Terminal overlay dismissed and clean session started
+        expect(robot.gameOverOverlay, findsNothing);
+        final freshLabels = Map<Coord, String>.of(
+          robot.readHexBoard().cellLabels,
+        );
+        expect(freshLabels, hasLength(2));
+        expect(tester.widget<IconButton>(robot.undoButton).onPressed, isNull);
+
+        // When — Press keyboard slide keys until a valid slide executes
+        const slideKeys = <LogicalKeyboardKey>[
+          LogicalKeyboardKey.keyD,
+          LogicalKeyboardKey.keyA,
+          LogicalKeyboardKey.keyQ,
+          LogicalKeyboardKey.keyE,
+          LogicalKeyboardKey.keyZ,
+          LogicalKeyboardKey.keyC,
+        ];
+        for (final key in slideKeys) {
+          await robot.pressKey(key);
+          if (tester.widget<IconButton>(robot.undoButton).onPressed != null) {
+            break;
+          }
+        }
+
+        // Then — Keyboard slide succeeded after Play Again
+        expect(
+          tester.widget<IconButton>(robot.undoButton).onPressed,
+          isNotNull,
+        );
+        expect(robot.readHexBoard().cellLabels, isNot(equals(freshLabels)));
+
+        // When — Open a modal dialog while active after Play Again
+        final gameContext = tester.element(robot.gameScreen);
+        final dialogFocusNode = FocusNode();
+        addTearDown(dialogFocusNode.dispose);
+        final dialogFuture = showDialog<void>(
+          context: gameContext,
+          builder: (context) => AlertDialog(
+            title: const Text('Pause Check'),
+            content: TextField(
+              key: const Key('post_replay_dialog_field'),
+              focusNode: dialogFocusNode,
+              autofocus: true,
+            ),
+            actions: [
+              TextButton(
+                key: const Key('post_replay_dialog_close'),
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Close'),
+              ),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final labelsDuringDialog = Map<Coord, String>.of(
+          robot.readHexBoard().cellLabels,
+        );
+        expect(dialogFocusNode.hasFocus, isTrue);
+        await robot.pressUndoShortcut(useMeta: false);
+        expect(robot.readHexBoard().cellLabels, labelsDuringDialog);
+
+        // Close dialog and verify Ctrl+Z works again
+        await tester.tap(find.byKey(const Key('post_replay_dialog_close')));
+        await tester.pumpAndSettle();
+        await dialogFuture;
+
+        await robot.pressUndoShortcut(useMeta: false);
+        expect(robot.readHexBoard().cellLabels, freshLabels);
+        expect(tester.widget<IconButton>(robot.undoButton).onPressed, isNull);
       },
     );
   });
