@@ -4,7 +4,7 @@ import 'package:hexa/domain/domain.dart';
 import 'package:hexa/domain/variants/hexa_merge/hexa_merge.dart';
 import 'package:test/test.dart';
 
-import '../../_support/builders/board_builder.dart';
+import '../../_support/builders/saved_merge_session_builder.dart';
 import '../../_support/fakes/fake_progress_repository.dart';
 import '../../_support/fakes/fake_saved_session_repository.dart';
 import '../../_support/fakes/fake_seed_generator.dart';
@@ -42,34 +42,6 @@ _createHexaMergeViewModel({
   );
 }
 
-SavedSession<MergeState<Tile>> _savedMergeSession({
-  required int boardRadius,
-  required Map<Coord, Tile> cells,
-  Tile? target,
-  int score = 0,
-  int moveCount = 1,
-  int seed = 42,
-}) {
-  final effectiveTarget = target ?? Tile(2048);
-  final board = BoardBuilder.hex<Tile>(
-    radius: boardRadius,
-  ).withCells(cells).buildHex();
-  final rng = SeededRandom(seed);
-  return SavedSession<MergeState<Tile>>(
-    gameId: HexaMergeFactory.defaultGameId,
-    seed: seed,
-    snapshot: GameSnapshot<MergeState<Tile>>(
-      session: GameSession<MergeState<Tile>>(
-        state: MergeState<Tile>(board: board, target: effectiveTarget),
-        score: Score(score),
-        status: GameStatus.playing,
-        moveCount: moveCount,
-      ),
-      rng: rng.snapshot(),
-    ),
-  );
-}
-
 void main() {
   group('GameViewModel (HexaMerge sociable)', () {
     test(
@@ -78,7 +50,7 @@ void main() {
         // Given — Saved radius-2 session with two mergeable 2-tiles on row r=0
         final savedSessionRepo = FakeSavedSessionRepository();
         await savedSessionRepo.save<MergeState<Tile>>(
-          _savedMergeSession(
+          buildSavedMergeSession(
             boardRadius: 2,
             cells: <Coord, Tile>{
               const Coord(-1, 0): Tile(2),
@@ -144,7 +116,7 @@ void main() {
         // Given — Single tile anchored at the East edge (2, 0)
         final savedSessionRepo = FakeSavedSessionRepository();
         await savedSessionRepo.save<MergeState<Tile>>(
-          _savedMergeSession(
+          buildSavedMergeSession(
             boardRadius: 2,
             cells: <Coord, Tile>{const Coord(2, 0): Tile(2)},
             score: 12,
@@ -298,7 +270,7 @@ void main() {
           targetTile: Tile(8),
         );
         await savedSessionRepo.save<MergeState<Tile>>(
-          _savedMergeSession(
+          buildSavedMergeSession(
             boardRadius: 2,
             target: Tile(8),
             cells: <Coord, Tile>{
@@ -358,7 +330,7 @@ void main() {
           fourSpawnPercent: 0,
         );
         await savedSessionRepo.save<MergeState<Tile>>(
-          _savedMergeSession(
+          buildSavedMergeSession(
             boardRadius: 1,
             cells: <Coord, Tile>{
               const Coord(0, -1): Tile(16),
