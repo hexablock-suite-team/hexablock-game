@@ -49,6 +49,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Place polyhex pieces on the board and clear full lines across all three axes.';
 
   @override
+  String get variantHexaMergeTitle => 'Hexa Merge';
+
+  @override
+  String get variantHexaMergeDescription =>
+      'Slide and merge matching numbered tiles across six directions to reach 2048.';
+
+  @override
   String get emptyVariantsMessage =>
       'No game variants are currently available.';
 
@@ -65,6 +72,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backToHomeTooltip => 'Back to Home';
 
   @override
+  String get undoTooltip => 'Undo';
+
+  @override
   String get variantUnavailableMessage =>
       'This game variant is not available yet.';
 
@@ -74,7 +84,20 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get rejectionInvalidMove => 'That piece cannot be placed there.';
+  String targetTileLabel(int value) {
+    return 'Target: $value';
+  }
+
+  @override
+  String get rejectionInvalidMove => 'That move is not valid.';
+
+  @override
+  String get rejectionHexaLinesInvalidMove =>
+      'That piece cannot be placed there.';
+
+  @override
+  String get rejectionHexaMergeBlockedSlide =>
+      'No tiles can slide in that direction.';
 
   @override
   String get rejectionGameOver =>
@@ -132,4 +155,25 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get sessionSaveWarning =>
       'Could not save your current game. You can keep playing normally.';
+
+  @override
+  String get slidePadLabel => 'Slide';
+
+  @override
+  String get slideDirectionEast => 'Slide east';
+
+  @override
+  String get slideDirectionSouthEast => 'Slide southeast';
+
+  @override
+  String get slideDirectionSouthWest => 'Slide southwest';
+
+  @override
+  String get slideDirectionWest => 'Slide west';
+
+  @override
+  String get slideDirectionNorthWest => 'Slide northwest';
+
+  @override
+  String get slideDirectionNorthEast => 'Slide northeast';
 }

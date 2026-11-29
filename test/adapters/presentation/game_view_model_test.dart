@@ -1062,4 +1062,400 @@ void main() {
       },
     );
   });
+
+  group('GameViewModel generic undo', () {
+    test(
+      'should_expose_supports_undo_matching_variant_capability_when_started',
+      () async {
+        // Given
+        final linesVm = _createHexaLinesViewModel(
+          progressRepo: FakeProgressRepository(),
+          seedGenerator: FakeSeedGenerator(const [42]),
+        );
+        final undoableFactory =
+            StubVariantFactory<FakeCell, FakeMove, FakeState>(
+              gameId: 'fake_undoable',
+              mode: GameMode.endless,
+              rulesBuilder: (rng) => StubRules(rng: rng),
+              scoring: const FixedScoringPolicy(10),
+              initialStateBuilder: (_) => FakeState(
+                board: BoardBuilder.hex<FakeCell>(radius: 1).build(),
+              ),
+              historyBuilder: () =>
+                  BoundedUndoHistory<FakeState>(limit: 1, allowRedo: false),
+            );
+        final undoableVm =
+            GameViewModel<
+              FakeCell,
+              FakeMove,
+              FakeState,
+              Map<Coord, FakeCell>
+            >(
+              gameId: undoableFactory.gameId,
+              factory: undoableFactory,
+              startGameUseCase: StartGameUseCase<FakeCell, FakeMove, FakeState>(
+                progressRepository: FakeProgressRepository(),
+                seedGenerator: FakeSeedGenerator(const [42]),
+              ),
+              presenter: const _FakeBoardPresenter(),
+            );
+
+        // When
+        final linesState = await linesVm.start();
+        final undoableState = await undoableVm.start();
+
+        // Then
+        expect(linesState.supportsUndo, isFalse);
+        expect(linesState.canUndo, isFalse);
+        expect(undoableState.supportsUndo, isTrue);
+        expect(undoableState.canUndo, isFalse);
+      },
+    );
+
+    test(
+      'should_restore_prior_state_and_clear_transient_feedback_when_undo_succeeds',
+      () async {
+        // Given
+        final savedSessionRepo = FakeSavedSessionRepository();
+        final persistUseCase = PersistSessionUseCase(
+          savedSessionRepository: savedSessionRepo,
+        );
+        final factory = StubVariantFactory<FakeCell, FakeMove, FakeState>(
+          gameId: 'fake_undoable',
+          mode: GameMode.endless,
+          rulesBuilder: (rng) => StubRules(rng: rng),
+          scoring: const FixedScoringPolicy(25),
+          initialStateBuilder: (_) =>
+              FakeState(board: BoardBuilder.hex<FakeCell>(radius: 1).build()),
+          historyBuilder: () =>
+              BoundedUndoHistory<FakeState>(limit: 1, allowRedo: false),
+        );
+        final viewModel =
+            GameViewModel<
+              FakeCell,
+              FakeMove,
+              FakeState,
+              _ProjectedFakeBoardView
+            >(
+              gameId: factory.gameId,
+              factory: factory,
+              startGameUseCase: StartGameUseCase<FakeCell, FakeMove, FakeState>(
+                progressRepository: FakeProgressRepository(),
+                seedGenerator: FakeSeedGenerator(const [77]),
+                savedSessionRepository: savedSessionRepo,
+                persistSessionUseCase: persistUseCase,
+              ),
+              submitMoveUseCase:
+                  SubmitMoveUseCase<FakeCell, FakeMove, FakeState>(
+                    persistSessionUseCase: persistUseCase,
+                  ),
+              undoMoveUseCase: UndoMoveUseCase<FakeCell, FakeMove, FakeState>(
+                persistSessionUseCase: persistUseCase,
+              ),
+              presenter: const _ProjectedFakePresenter(),
+            );
+        await viewModel.start();
+
+        // Execute valid move -> rejection -> unexpected error so all transient
+        // feedback fields are populated before undo.
+        final afterPlace = await viewModel.submitMove(
+          const FakeMove.place(Coord(0, 0), 'A'),
+        );
+        expect(afterPlace.moveCount, 1);
+        expect(afterPlace.score, 25);
+        expect(afterPlace.canUndo, isTrue);
+        expect(afterPlace.boardView!.lastEvents, isNotEmpty);
+
+        final afterReject = await viewModel.submitMove(
+          const FakeMove.invalid(),
+        );
+        expect(afterReject.lastRejection, isNotNull);
+
+        final afterError = await viewModel.submitMove(
+          const FakeMove.throwInApply(),
+        );
+        expect(afterError.errorCode, GameErrorCodes.unexpectedTurnError);
+
+        // When
+        final undone = await viewModel.undo();
+
+        // Then
+        expect(undone.supportsUndo, isTrue);
+        expect(undone.canUndo, isFalse);
+        expect(undone.canRedo, isFalse);
+        expect(undone.moveCount, 0);
+        expect(undone.score, 0);
+        expect(undone.status, GameStatus.playing);
+        expect(undone.isResolving, isFalse);
+        expect(undone.lastRejection, isNull);
+        expect(undone.lastEvents, isEmpty);
+        expect(undone.errorCode, isNull);
+        expect(undone.persistenceWarningCode, isNull);
+        expect(undone.boardView!.cells, isEmpty);
+        expect(undone.boardView!.lastEvents, isEmpty);
+        expect(await savedSessionRepo.hasSavedSession('fake_undoable'), isFalse);
+      },
+    );
+
+    test(
+      'should_surface_session_save_failed_warning_non_blockingly_when_undo_checkpoint_resync_fails',
+      () async {
+        // Given
+        final savedSessionRepo = FakeSavedSessionRepository();
+        final persistUseCase = PersistSessionUseCase(
+          savedSessionRepository: savedSessionRepo,
+        );
+        final factory = StubVariantFactory<FakeCell, FakeMove, FakeState>(
+          gameId: 'fake_undoable',
+          mode: GameMode.endless,
+          rulesBuilder: (rng) => StubRules(rng: rng),
+          scoring: const FixedScoringPolicy(10),
+          initialStateBuilder: (_) =>
+              FakeState(board: BoardBuilder.hex<FakeCell>(radius: 1).build()),
+          historyBuilder: () =>
+              BoundedUndoHistory<FakeState>(limit: 2, allowRedo: false),
+        );
+        final viewModel =
+            GameViewModel<
+              FakeCell,
+              FakeMove,
+              FakeState,
+              Map<Coord, FakeCell>
+            >(
+              gameId: factory.gameId,
+              factory: factory,
+              startGameUseCase: StartGameUseCase<FakeCell, FakeMove, FakeState>(
+                progressRepository: FakeProgressRepository(),
+                seedGenerator: FakeSeedGenerator(const [77]),
+                savedSessionRepository: savedSessionRepo,
+                persistSessionUseCase: persistUseCase,
+              ),
+              submitMoveUseCase:
+                  SubmitMoveUseCase<FakeCell, FakeMove, FakeState>(
+                    persistSessionUseCase: persistUseCase,
+                  ),
+              undoMoveUseCase: UndoMoveUseCase<FakeCell, FakeMove, FakeState>(
+                persistSessionUseCase: persistUseCase,
+              ),
+              presenter: const _FakeBoardPresenter(),
+            );
+        await viewModel.start();
+        await viewModel.submitMove(const FakeMove.place(Coord(0, 0), 'A'));
+        await viewModel.submitMove(const FakeMove.place(Coord(1, 0), 'B'));
+
+        // When — First undo hits storage write error
+        savedSessionRepo.writeError = StateError('disk full');
+        final firstUndo = await viewModel.undo();
+
+        // Then
+        expect(firstUndo.moveCount, 1);
+        expect(firstUndo.score, 10);
+        expect(firstUndo.canUndo, isTrue);
+        expect(
+          firstUndo.persistenceWarningCode,
+          GameWarningCodes.sessionSaveFailed,
+        );
+
+        // When — Storage recovers and second undo succeeds
+        savedSessionRepo.writeError = null;
+        final secondUndo = await viewModel.undo();
+
+        // Then
+        expect(secondUndo.moveCount, 0);
+        expect(secondUndo.score, 0);
+        expect(secondUndo.canUndo, isFalse);
+        expect(secondUndo.persistenceWarningCode, isNull);
+      },
+    );
+
+    test(
+      'should_ignore_undo_when_loading_resolving_empty_history_or_terminal',
+      () async {
+        // Given
+        final factory = StubVariantFactory<FakeCell, FakeMove, FakeState>(
+          gameId: 'fake_undoable',
+          mode: GameMode.endless,
+          rulesBuilder: (rng) => StubRules(rng: rng),
+          scoring: const FixedScoringPolicy(10),
+          initialStateBuilder: (_) =>
+              FakeState(board: BoardBuilder.hex<FakeCell>(radius: 1).build()),
+          historyBuilder: () =>
+              BoundedUndoHistory<FakeState>(limit: 2, allowRedo: false),
+        );
+        final viewModel =
+            GameViewModel<
+              FakeCell,
+              FakeMove,
+              FakeState,
+              _ProjectedFakeBoardView
+            >(
+              gameId: factory.gameId,
+              factory: factory,
+              startGameUseCase: StartGameUseCase<FakeCell, FakeMove, FakeState>(
+                progressRepository: FakeProgressRepository(),
+                seedGenerator: FakeSeedGenerator(const [99]),
+              ),
+              presenter: const _ProjectedFakePresenter(resolveOnEvent: true),
+            );
+
+        // When / Then — Before start (isLoading == true, no running game)
+        final beforeStart = await viewModel.undo();
+        expect(beforeStart.isLoading, isTrue);
+
+        // When / Then — Immediately after start (canUndo == false)
+        final started = await viewModel.start();
+        expect(started.supportsUndo, isTrue);
+        expect(started.canUndo, isFalse);
+        final afterEmptyUndo = await viewModel.undo();
+        expect(afterEmptyUndo, started);
+
+        // When / Then — During isResolving == true (UC-005 E1)
+        final resolving = await viewModel.submitMove(
+          const FakeMove.place(Coord(0, 0), 'A'),
+        );
+        expect(resolving.isResolving, isTrue);
+        expect(resolving.canUndo, isTrue);
+        expect(resolving.moveCount, 1);
+        final duringResolving = await viewModel.undo();
+        expect(duringResolving.moveCount, 1);
+        expect(duringResolving.isResolving, isTrue);
+
+        // Complete resolution -> move to terminal Victory (UC-005 E1)
+        viewModel.completeResolution();
+        final won = await viewModel.submitMove(const FakeMove.win());
+        viewModel.completeResolution();
+        expect(won.status, GameStatus.won);
+        expect(viewModel.state.canUndo, isFalse);
+        final afterWinUndo = await viewModel.undo();
+        expect(afterWinUndo.status, GameStatus.won);
+        expect(afterWinUndo.moveCount, 2);
+
+        // Restart and move to terminal Game Over (UC-005 E1)
+        await viewModel.playAgain();
+        final lost = await viewModel.submitMove(const FakeMove.lose());
+        viewModel.completeResolution();
+        expect(lost.status, GameStatus.lost);
+        expect(viewModel.state.canUndo, isFalse);
+        final afterLossUndo = await viewModel.undo();
+        expect(afterLossUndo.status, GameStatus.lost);
+        expect(afterLossUndo.moveCount, 1);
+      },
+    );
+
+    test(
+      'should_start_with_supports_undo_true_and_can_undo_false_when_resuming_saved_session',
+      () async {
+        // Given — Play 1 move so a SavedSession checkpoint exists
+        final savedSessionRepo = FakeSavedSessionRepository();
+        final persistUseCase = PersistSessionUseCase(
+          savedSessionRepository: savedSessionRepo,
+        );
+        final factory = StubVariantFactory<FakeCell, FakeMove, FakeState>(
+          gameId: 'fake_undoable',
+          mode: GameMode.endless,
+          rulesBuilder: (rng) => StubRules(rng: rng),
+          scoring: const FixedScoringPolicy(15),
+          initialStateBuilder: (_) =>
+              FakeState(board: BoardBuilder.hex<FakeCell>(radius: 1).build()),
+          historyBuilder: () =>
+              BoundedUndoHistory<FakeState>(limit: 1, allowRedo: false),
+        );
+        final firstVm =
+            GameViewModel<
+              FakeCell,
+              FakeMove,
+              FakeState,
+              Map<Coord, FakeCell>
+            >(
+              gameId: factory.gameId,
+              factory: factory,
+              startGameUseCase: StartGameUseCase<FakeCell, FakeMove, FakeState>(
+                progressRepository: FakeProgressRepository(),
+                seedGenerator: FakeSeedGenerator(const [123]),
+                savedSessionRepository: savedSessionRepo,
+                persistSessionUseCase: persistUseCase,
+              ),
+              submitMoveUseCase:
+                  SubmitMoveUseCase<FakeCell, FakeMove, FakeState>(
+                    persistSessionUseCase: persistUseCase,
+                  ),
+              undoMoveUseCase: UndoMoveUseCase<FakeCell, FakeMove, FakeState>(
+                persistSessionUseCase: persistUseCase,
+              ),
+              presenter: const _FakeBoardPresenter(),
+            );
+        await firstVm.start();
+        await firstVm.submitMove(const FakeMove.place(Coord(0, 0), 'A'));
+        expect(firstVm.state.canUndo, isTrue);
+
+        // When — Resume in a fresh ViewModel
+        final resumedVm =
+            GameViewModel<
+              FakeCell,
+              FakeMove,
+              FakeState,
+              Map<Coord, FakeCell>
+            >(
+              gameId: factory.gameId,
+              factory: factory,
+              startGameUseCase: StartGameUseCase<FakeCell, FakeMove, FakeState>(
+                progressRepository: FakeProgressRepository(),
+                seedGenerator: FakeSeedGenerator(const [999]),
+                savedSessionRepository: savedSessionRepo,
+                persistSessionUseCase: persistUseCase,
+              ),
+              submitMoveUseCase:
+                  SubmitMoveUseCase<FakeCell, FakeMove, FakeState>(
+                    persistSessionUseCase: persistUseCase,
+                  ),
+              undoMoveUseCase: UndoMoveUseCase<FakeCell, FakeMove, FakeState>(
+                persistSessionUseCase: persistUseCase,
+              ),
+              presenter: const _FakeBoardPresenter(),
+            );
+        final resumed = await resumedVm.start(resume: true);
+
+        // Then — Restored board/score/moveCount, supportsUndo true, canUndo false
+        expect(resumed.moveCount, 1);
+        expect(resumed.score, 15);
+        expect(resumed.boardView![const Coord(0, 0)], const FakeCell('A'));
+        expect(resumed.supportsUndo, isTrue);
+        expect(resumed.canUndo, isFalse);
+
+        final afterUndoAttempt = await resumedVm.undo();
+        expect(afterUndoAttempt.moveCount, 1);
+      },
+    );
+  });
+}
+
+final class _ProjectedFakeBoardView {
+  final Map<Coord, FakeCell> cells;
+  final List<IDomainEvent> lastEvents;
+
+  _ProjectedFakeBoardView({
+    required Map<Coord, FakeCell> cells,
+    required List<IDomainEvent> lastEvents,
+  }) : cells = Map<Coord, FakeCell>.unmodifiable(cells),
+       lastEvents = List<IDomainEvent>.unmodifiable(lastEvents);
+}
+
+final class _ProjectedFakePresenter
+    extends IVariantPresenter<FakeState, _ProjectedFakeBoardView> {
+  final bool resolveOnEvent;
+
+  const _ProjectedFakePresenter({this.resolveOnEvent = false});
+
+  @override
+  _ProjectedFakeBoardView present(
+    FakeState state, {
+    List<IDomainEvent> lastEvents = const <IDomainEvent>[],
+  }) => _ProjectedFakeBoardView(
+    cells: state.board.cells,
+    lastEvents: lastEvents,
+  );
+
+  @override
+  bool hasResolutionFeedback(List<IDomainEvent> events) =>
+      resolveOnEvent && events.isNotEmpty;
 }

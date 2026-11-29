@@ -57,6 +57,11 @@ final class HexaLinesSessionController implements IGameSessionController {
     await viewModel.playAgain();
   }
 
+  @override
+  Future<void> undo() async {
+    await viewModel.undo();
+  }
+
   /// Submits a [PlacePiece] move for [slotIndex] anchored at axial [origin].
   Future<void> submitPlacePiece(int slotIndex, Coord origin) async {
     await viewModel.submitMove(
@@ -128,6 +133,14 @@ final class HexaLinesUiAdapter extends IVariantUiAdapter {
   @override
   String localizedDescription(AppLocalizations l10n) =>
       l10n.variantHexaLinesDescription;
+
+  @override
+  String? localizeRejection(AppLocalizations l10n, Rejection rejection) {
+    if (rejection.code == Rejection.invalidMove.code) {
+      return l10n.rejectionHexaLinesInvalidMove;
+    }
+    return null;
+  }
 
   @override
   Widget? buildHudAccessory(

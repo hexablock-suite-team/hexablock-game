@@ -5,16 +5,20 @@ import 'package:hexa/adapters/adapters.dart';
 import 'package:hexa/application/application.dart';
 import 'package:hexa/domain/domain.dart';
 import 'package:hexa/domain/variants/hexa_lines/hexa_lines.dart';
+import 'package:hexa/domain/variants/hexa_merge/hexa_merge.dart';
 
 import '../persistence/in_memory_progress_repository.dart';
 import '../persistence/in_memory_saved_session_repository.dart';
 import '../random/system_seed_generator.dart';
 import '../ui/game/hexa_lines_ui_adapter.dart';
+import '../ui/game/hexa_merge_ui_adapter.dart';
 import '../ui/game/variant_ui_registry.dart';
 
 /// Composition-root registry of enabled [IGameVariant] factories.
 final gameVariantRegistryProvider = Provider<GameVariantRegistry>((ref) {
-  final registry = GameVariantRegistry()..register(HexaLinesFactory());
+  final registry = GameVariantRegistry()
+    ..register(HexaLinesFactory())
+    ..register(HexaMergeFactory());
   return registry;
 });
 
@@ -38,7 +42,9 @@ final seedGeneratorProvider = Provider<ISeedGenerator>((ref) {
 /// Composition-root registry of Flutter [IVariantUiAdapter]s keyed by
 /// `gameId` (`ADR-0008`).
 final variantUiRegistryProvider = Provider<VariantUiRegistry>((ref) {
-  final registry = VariantUiRegistry()..register(HexaLinesUiAdapter());
+  final registry = VariantUiRegistry()
+    ..register(HexaLinesUiAdapter())
+    ..register(HexaMergeUiAdapter());
   return registry;
 });
 

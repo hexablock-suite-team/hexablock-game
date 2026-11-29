@@ -73,6 +73,183 @@ final class HexaPalette extends ThemeExtension<HexaPalette> {
   }
 }
 
+/// Foreground and background color pair for a single Hexa Merge tile tier.
+@immutable
+final class HexaMergeTileStyle {
+  final Color background;
+  final Color foreground;
+
+  const HexaMergeTileStyle({
+    required this.background,
+    required this.foreground,
+  });
+
+  HexaMergeTileStyle lerp(HexaMergeTileStyle other, double t) =>
+      HexaMergeTileStyle(
+        background: Color.lerp(background, other.background, t) ?? background,
+        foreground: Color.lerp(foreground, other.foreground, t) ?? foreground,
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is HexaMergeTileStyle &&
+          other.background == background &&
+          other.foreground == foreground;
+
+  @override
+  int get hashCode => Object.hash(background, foreground);
+}
+
+/// Dedicated Material 3 light and dark power-of-two tile color and foreground
+/// text contrast palette (`2` through `2048+`) for Hexa Merge.
+@immutable
+final class HexaMergePalette extends ThemeExtension<HexaMergePalette> {
+  final Map<int, HexaMergeTileStyle> tileStyles;
+  final HexaMergeTileStyle overflowStyle;
+
+  const HexaMergePalette({
+    required this.tileStyles,
+    required this.overflowStyle,
+  });
+
+  static const HexaMergePalette light = HexaMergePalette(
+    tileStyles: <int, HexaMergeTileStyle>{
+      2: HexaMergeTileStyle(
+        background: Color(0xFFF1F5F9),
+        foreground: Color(0xFF0F172A),
+      ),
+      4: HexaMergeTileStyle(
+        background: Color(0xFFE0F2FE),
+        foreground: Color(0xFF0C4A6E),
+      ),
+      8: HexaMergeTileStyle(
+        background: Color(0xFFFED7AA),
+        foreground: Color(0xFF7C2D12),
+      ),
+      16: HexaMergeTileStyle(
+        background: Color(0xFFFDBA74),
+        foreground: Color(0xFF431407),
+      ),
+      32: HexaMergeTileStyle(
+        background: Color(0xFFC2410C),
+        foreground: Color(0xFFFFFFFF),
+      ),
+      64: HexaMergeTileStyle(
+        background: Color(0xFFB91C1C),
+        foreground: Color(0xFFFFFFFF),
+      ),
+      128: HexaMergeTileStyle(
+        background: Color(0xFFFEF08A),
+        foreground: Color(0xFF713F12),
+      ),
+      256: HexaMergeTileStyle(
+        background: Color(0xFFFDE047),
+        foreground: Color(0xFF422006),
+      ),
+      512: HexaMergeTileStyle(
+        background: Color(0xFF0F766E),
+        foreground: Color(0xFFFFFFFF),
+      ),
+      1024: HexaMergeTileStyle(
+        background: Color(0xFF1D4ED8),
+        foreground: Color(0xFFFFFFFF),
+      ),
+      2048: HexaMergeTileStyle(
+        background: Color(0xFF6D28D9),
+        foreground: Color(0xFFFFFFFF),
+      ),
+    },
+    overflowStyle: HexaMergeTileStyle(
+      background: Color(0xFF0F172A),
+      foreground: Color(0xFFFDE047),
+    ),
+  );
+
+  static const HexaMergePalette dark = HexaMergePalette(
+    tileStyles: <int, HexaMergeTileStyle>{
+      2: HexaMergeTileStyle(
+        background: Color(0xFF334155),
+        foreground: Color(0xFFF8FAFC),
+      ),
+      4: HexaMergeTileStyle(
+        background: Color(0xFF075985),
+        foreground: Color(0xFFF0F9FF),
+      ),
+      8: HexaMergeTileStyle(
+        background: Color(0xFF9A3412),
+        foreground: Color(0xFFFFF7ED),
+      ),
+      16: HexaMergeTileStyle(
+        background: Color(0xFFC2410C),
+        foreground: Color(0xFFFFFFFF),
+      ),
+      32: HexaMergeTileStyle(
+        background: Color(0xFFB91C1C),
+        foreground: Color(0xFFFFFFFF),
+      ),
+      64: HexaMergeTileStyle(
+        background: Color(0xFF991B1B),
+        foreground: Color(0xFFFEF2F2),
+      ),
+      128: HexaMergeTileStyle(
+        background: Color(0xFFFDE047),
+        foreground: Color(0xFF422006),
+      ),
+      256: HexaMergeTileStyle(
+        background: Color(0xFFFACC15),
+        foreground: Color(0xFF422006),
+      ),
+      512: HexaMergeTileStyle(
+        background: Color(0xFF2DD4BF),
+        foreground: Color(0xFF042F2E),
+      ),
+      1024: HexaMergeTileStyle(
+        background: Color(0xFF60A5FA),
+        foreground: Color(0xFF0F172A),
+      ),
+      2048: HexaMergeTileStyle(
+        background: Color(0xFFC084FC),
+        foreground: Color(0xFF1E1B4B),
+      ),
+    },
+    overflowStyle: HexaMergeTileStyle(
+      background: Color(0xFFF8FAFC),
+      foreground: Color(0xFF0F172A),
+    ),
+  );
+
+  HexaMergeTileStyle styleFor(int value) => tileStyles[value] ?? overflowStyle;
+
+  @override
+  HexaMergePalette copyWith({
+    Map<int, HexaMergeTileStyle>? tileStyles,
+    HexaMergeTileStyle? overflowStyle,
+  }) => HexaMergePalette(
+    tileStyles: tileStyles ?? this.tileStyles,
+    overflowStyle: overflowStyle ?? this.overflowStyle,
+  );
+
+  @override
+  HexaMergePalette lerp(
+    covariant ThemeExtension<HexaMergePalette>? other,
+    double t,
+  ) {
+    if (other is! HexaMergePalette) return this;
+    final keys = <int>{...tileStyles.keys, ...other.tileStyles.keys};
+    return HexaMergePalette(
+      tileStyles: <int, HexaMergeTileStyle>{
+        for (final key in keys)
+          key: (tileStyles[key] ?? overflowStyle).lerp(
+            other.tileStyles[key] ?? other.overflowStyle,
+            t,
+          ),
+      },
+      overflowStyle: overflowStyle.lerp(other.overflowStyle, t),
+    );
+  }
+}
+
 /// Application Material 3 light and dark themes (`ThemeMode.system`).
 abstract final class AppTheme {
   static const Color _seedColor = Color(0xFF0F766E);
@@ -85,7 +262,10 @@ abstract final class AppTheme {
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      extensions: const <ThemeExtension<dynamic>>[HexaPalette.light],
+      extensions: const <ThemeExtension<dynamic>>[
+        HexaPalette.light,
+        HexaMergePalette.light,
+      ],
     );
   }
 
@@ -97,7 +277,10 @@ abstract final class AppTheme {
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      extensions: const <ThemeExtension<dynamic>>[HexaPalette.dark],
+      extensions: const <ThemeExtension<dynamic>>[
+        HexaPalette.dark,
+        HexaMergePalette.dark,
+      ],
     );
   }
 }

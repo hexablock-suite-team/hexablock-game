@@ -23,12 +23,18 @@ final class GameViewModel<
     SubmitMoveOutput<TCell, TState>
   >
   _submitMoveUseCase;
+  final IUseCase<
+    UndoMoveInput<TCell, TMove, TState>,
+    UndoMoveOutput<TCell, TState>
+  >
+  _undoMoveUseCase;
   final IVariantPresenter<TState, TBoardView> _presenter;
   final List<GameStateListener<TBoardView>> _listeners =
       <GameStateListener<TBoardView>>[];
 
   GameViewState<TBoardView> _state;
   RunningGame<TCell, TMove, TState>? _runningGame;
+  bool _isUndoing = false;
 
   GameViewModel({
     required String gameId,
@@ -39,9 +45,16 @@ final class GameViewModel<
       SubmitMoveOutput<TCell, TState>
     >?
     submitMoveUseCase,
+    IUseCase<
+      UndoMoveInput<TCell, TMove, TState>,
+      UndoMoveOutput<TCell, TState>
+    >?
+    undoMoveUseCase,
     required this._presenter,
   }) : _submitMoveUseCase =
            submitMoveUseCase ?? SubmitMoveUseCase<TCell, TMove, TState>(),
+       _undoMoveUseCase =
+           undoMoveUseCase ?? UndoMoveUseCase<TCell, TMove, TState>(),
        _state = GameViewState<TBoardView>.initial(gameId);
 
   GameViewState<TBoardView> get state => _state;
@@ -111,6 +124,7 @@ final class GameViewModel<
       persistenceWarningCode: output.progressLoadFailed
           ? GameWarningCodes.progressLoadFailed
           : null,
+      supportsUndo: output.runningGame.undoable != null,
       canUndo: output.runningGame.undoable?.canUndo ?? false,
       canRedo: output.runningGame.undoable?.canRedo ?? false,
       elapsed: output.runningGame.timed?.elapsed(),
@@ -144,7 +158,10 @@ final class GameViewModel<
   ///   [GameErrorCodes.unexpectedTurnError] on unexpected exceptions (`UC-004 E1`).
   Future<GameViewState<TBoardView>> submitMove(TMove move) async {
     final running = _runningGame;
-    if (running == null || _state.isLoading || _state.isResolving) {
+    if (running == null ||
+        _isUndoing ||
+        _state.isLoading ||
+        _state.isResolving) {
       return _state;
     }
 
@@ -233,6 +250,80 @@ final class GameViewModel<
           errorCode: GameErrorCodes.unexpectedTurnError,
         ),
       );
+    }
+
+    return _state;
+  }
+
+  /// Reverts the most recent accepted move through the generic
+  /// [UndoMoveUseCase] when the active variant exposes [IUndoable] (`UC-005`).
+  ///
+  /// Ignores calls when no session is running, while loading or resolving,
+  /// when `!state.canUndo`, or after reaching a terminal status
+  /// ([GameStatus.won] or [GameStatus.lost]) (`UC-005 E1`).
+  Future<GameViewState<TBoardView>> undo() async {
+    final running = _runningGame;
+    if (running == null ||
+        _isUndoing ||
+        _state.isLoading ||
+        _state.isResolving ||
+        !_state.canUndo ||
+        _state.status == GameStatus.won ||
+        _state.status == GameStatus.lost) {
+      return _state;
+    }
+
+    final previousState = _state;
+    _isUndoing = true;
+    try {
+      final output = await _undoMoveUseCase(
+        UndoMoveInput<TCell, TMove, TState>(runningGame: running),
+      );
+
+      if (!identical(_runningGame, running)) {
+        return _state;
+      }
+
+      if (!output.undone) {
+        _setState(
+          previousState.copyWith(
+            canUndo: running.undoable?.canUndo ?? false,
+            canRedo: running.undoable?.canRedo ?? false,
+          ),
+        );
+        return _state;
+      }
+
+      final session = output.session;
+      final boardView = _presenter.present(
+        session.state,
+        lastEvents: const <IDomainEvent>[],
+      );
+      final persistenceWarningCode = output.sessionSaveFailed
+          ? GameWarningCodes.sessionSaveFailed
+          : previousState.persistenceWarningCode ==
+                GameWarningCodes.sessionSaveFailed
+          ? null
+          : previousState.persistenceWarningCode;
+
+      _setState(
+        previousState.copyWith(
+          score: session.score.value,
+          moveCount: session.moveCount,
+          status: session.status,
+          isResolving: false,
+          boardView: boardView,
+          lastRejection: null,
+          lastEvents: const <IDomainEvent>[],
+          errorCode: null,
+          persistenceWarningCode: persistenceWarningCode,
+          canUndo: running.undoable?.canUndo ?? false,
+          canRedo: running.undoable?.canRedo ?? false,
+          elapsed: running.timed?.elapsed(),
+        ),
+      );
+    } finally {
+      _isUndoing = false;
     }
 
     return _state;
