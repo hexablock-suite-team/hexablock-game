@@ -1,14 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hexa/adapters/adapters.dart';
 import 'package:hexa/application/application.dart';
 import 'package:hexa/domain/domain.dart';
 import 'package:hexa/domain/variants/hexa_merge/hexa_merge.dart';
 import 'package:hexa/infrastructure/di/providers.dart';
-import 'package:hexa/infrastructure/ui/theme/app_theme.dart';
-import 'package:hexa/infrastructure/ui/widgets/hex_board.dart';
 import 'package:hexa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'hexa_merge_board_surface.dart';
+import 'hexa_merge_direction_pad.dart';
 import 'variant_ui_adapter.dart';
 
 /// Strongly-typed session controller bridging the generic [GameViewModel] for
@@ -78,6 +80,8 @@ final class HexaMergeSessionController implements IGameSessionController {
 /// tiles styled by [HexaMergePalette] and a compact localized target tile HUD
 /// badge.
 final class HexaMergeUiAdapter extends IVariantUiAdapter {
+  static const double _wideBreakpoint = 680.0;
+
   final HexaMergeFactory _factory;
   final HexaMergePresenter _presenter;
 
@@ -95,6 +99,14 @@ final class HexaMergeUiAdapter extends IVariantUiAdapter {
   @override
   String localizedDescription(AppLocalizations l10n) =>
       l10n.variantHexaMergeDescription;
+
+  @override
+  String? localizeRejection(AppLocalizations l10n, Rejection rejection) {
+    if (rejection.code == Rejection.invalidMove.code) {
+      return l10n.rejectionHexaMergeBlockedSlide;
+    }
+    return null;
+  }
 
   @override
   Widget? buildHudAccessory(
@@ -149,35 +161,83 @@ final class HexaMergeUiAdapter extends IVariantUiAdapter {
       return const SizedBox.shrink();
     }
 
-    final theme = Theme.of(context);
-    final palette =
-        theme.extension<HexaMergePalette>() ??
-        (theme.brightness == Brightness.dark
-            ? HexaMergePalette.dark
-            : HexaMergePalette.light);
+    return _HexaMergePlayArea(
+      controller: controller,
+      state: state,
+      boardView: boardView,
+      wideBreakpoint: _wideBreakpoint,
+    );
+  }
+}
 
-    final cellColors = <Coord, Color>{};
-    final cellLabels = <Coord, String>{};
-    final cellLabelColors = <Coord, Color>{};
+final class _HexaMergePlayArea extends StatelessWidget {
+  final HexaMergeSessionController controller;
+  final GameViewState<Object?> state;
+  final HexaMergeBoardView boardView;
+  final double wideBreakpoint;
 
-    for (final entry in boardView.tiles.entries) {
-      final style = palette.styleFor(entry.value);
-      cellColors[entry.key] = style.background;
-      cellLabels[entry.key] = '${entry.value}';
-      cellLabelColors[entry.key] = style.foreground;
+  const _HexaMergePlayArea({
+    required this.controller,
+    required this.state,
+    required this.boardView,
+    required this.wideBreakpoint,
+  });
+
+  bool get _isInputLocked =>
+      state.isResolving ||
+      state.isLoading ||
+      state.status != GameStatus.playing;
+
+  void _onDirectionSelected(HexDirection direction) {
+    if (_isInputLocked) {
+      return;
     }
+    unawaited(controller.submitSlide(direction));
+  }
 
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Center(
-        child: HexBoardWidget(
-          radius: boardView.boardRadius,
-          coords: boardView.boardCoords,
-          cellColors: cellColors,
-          cellLabels: cellLabels,
-          cellLabelColors: cellLabelColors,
-        ),
-      ),
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isWide =
+            constraints.maxWidth > wideBreakpoint &&
+            constraints.maxWidth > constraints.maxHeight;
+
+        final boardSurface = HexaMergeBoardSurface(boardView: boardView);
+        final directionPad = HexaMergeDirectionPad(
+          enabled: !_isInputLocked,
+          onDirectionSelected: _onDirectionSelected,
+        );
+
+        if (isWide) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(flex: 3, child: boardSurface),
+                const SizedBox(width: 20),
+                SizedBox(
+                  width: 240,
+                  child: Center(child: directionPad),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: boardSurface),
+              const SizedBox(height: 12),
+              SizedBox(height: 184, child: directionPad),
+            ],
+          ),
+        );
+      },
     );
   }
 }

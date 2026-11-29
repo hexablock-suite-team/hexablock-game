@@ -113,6 +113,16 @@ final class GameRobot {
   Finder get targetTileBadge =>
       find.byKey(const Key('hexa_merge_target_badge'));
 
+  Finder get directionPad => find.byKey(const Key('hexa_merge_direction_pad'));
+
+  Finder directionButton(HexDirection direction) =>
+      find.byKey(ValueKey<String>('hexa-merge-dir-${direction.name}'));
+
+  Future<void> tapDirection(HexDirection direction) async {
+    await tester.tap(directionButton(direction));
+    await tester.pumpAndSettle();
+  }
+
   Finder get hexBoard => find.byType(HexBoardWidget);
 
   Finder traySlot(int index) => find.byKey(Key('tray_slot_$index'));
