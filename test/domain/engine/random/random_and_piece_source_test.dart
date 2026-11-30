@@ -88,6 +88,41 @@ void main() {
       expect(replayA, equals(afterSnapA));
       expect(replayB, equals(afterSnapB));
     });
+
+    test(
+      'should_replay_exact_future_sequence_when_seeded_random_snapshot_reconstructed_from_state',
+      () {
+        // Given
+        final original = SeededRandom(987654);
+        for (var i = 0; i < 15; i++) {
+          original.nextInt(256);
+        }
+        final SeededRandomSnapshot captured = original.snapshot();
+        final persistedState = captured.state;
+        final expectedDraws = List.generate(30, (_) => original.nextInt(10000));
+
+        // When
+        final reconstructed = SeededRandomSnapshot(persistedState);
+        final fresh = SeededRandom(987654)..restore(reconstructed);
+        final resumedDraws = List.generate(30, (_) => fresh.nextInt(10000));
+
+        // Then
+        expect(reconstructed, equals(captured));
+        expect(reconstructed.hashCode, equals(captured.hashCode));
+        expect(resumedDraws, equals(expectedDraws));
+      },
+    );
+
+    test(
+      'should_throw_argument_error_when_seeded_random_snapshot_state_is_out_of_uint32_range',
+      () {
+        // Given / When / Then
+        expect(() => SeededRandomSnapshot(-1), throwsArgumentError);
+        expect(() => SeededRandomSnapshot(0x100000000), throwsArgumentError);
+        expect(SeededRandomSnapshot(0).state, equals(0));
+        expect(SeededRandomSnapshot(0xFFFFFFFF).state, equals(0xFFFFFFFF));
+      },
+    );
   });
 
   group('RandomPieceSource', () {
