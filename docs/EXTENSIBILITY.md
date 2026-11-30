@@ -7,6 +7,8 @@ Adding a new game variant (such as `hexa_fit` or a future fourth variant, alongs
 - `lib/domain/engine/**` (`GameEngine`, `Board`, `IGameRules`, `GameEngineAssembler`, `GameVariantRegistry`)
 - `lib/application/**` (`LoadHomeUseCase`, `StartGameUseCase`, `SubmitMoveUseCase`, `UndoMoveUseCase`, `PersistSessionUseCase`, `RecordGameResultUseCase`)
 - `lib/adapters/presentation/home_view_model.dart` or `game_view_model.dart`
+- `lib/adapters/persistence/progress_row_mapper.dart`, `saved_session_mapper.dart`, or `session_state_codec_registry.dart`
+- `lib/infrastructure/persistence/app_database.dart`, `sqlite_progress_repository.dart`, or `sqlite_saved_session_repository.dart`
 - `lib/infrastructure/ui/home/home_screen.dart`, `lib/infrastructure/ui/game/game_screen.dart`, or `lib/infrastructure/ui/l10n/variant_l10n.dart`
 
 ---
@@ -29,9 +31,9 @@ Create a self-contained folder under `lib/domain/variants/<variant>/` with zero 
    - Add a barrel export file `lib/domain/variants/<variant>/<variant>.dart`.
    - If the variant uses levels (e.g., Hexa Fit), load and validate level JSON assets via a builder without hardcoding level definitions in the engine.
 
-### 2. Presentation Layer (`lib/adapters/presentation/`) — Pure Dart only
+### 2. Presentation & Persistence Adapters (`lib/adapters/`) — Pure Dart only
 
-Isolate variant-specific state projection and pure-Dart interaction helpers behind `IVariantPresenter<TState, TBoardView>` (`ADR-0003`, `ADR-0008`):
+Isolate variant-specific state projection and pure-Dart interaction helpers behind `IVariantPresenter<TState, TBoardView>` (`ADR-0003`, `ADR-0008`), and isolate mid-session state serialization behind `ISessionStateCodec<TState>` (`ADR-0009`):
 
 1. **Immutable Board View (`<Variant>BoardView`):**
    - Expose immutable snapshots of everything the variant UI needs (board coordinates, cell payloads, trays/pools/targets, and any event-derived UI cues such as `lastClearedCoords` in `HexaLinesBoardView` or `lastMovements` / `lastMergedCoords` / `lastSpawnedCoord` in `HexaMergeBoardView`).
@@ -41,6 +43,9 @@ Isolate variant-specific state projection and pure-Dart interaction helpers behi
    - Override `hasResolutionFeedback(List<IDomainEvent> events)` when a turn's visual feedback window must lock `GameViewState.isResolving` until `completeResolution()` is called (`UC-004 A2`).
    - `GameViewModel` automatically derives `supportsUndo` / `canUndo` from the assembled engine and executes `undo()` generically via `UndoMoveUseCase` whenever the domain factory enables `undoLimit` (`UC-005`).
    - Export the presenter and board view from `lib/adapters/adapters.dart`.
+3. **Optional Session State Codec (`lib/adapters/persistence/<variant>_session_state_codec.dart`):**
+   - If the variant supports resuming mid-game `SavedSession`s, implement `ISessionStateCodec<TState>` (validating decoded fields and throwing `SavedSessionFormatException` on corrupt payloads) and export it from `lib/adapters/adapters.dart`.
+   - `Progress` and per-level `LevelRecord` SQLite persistence work automatically via `ProgressRowMapper` even if no session state codec is registered yet (`SqliteSavedSessionRepository` safely no-ops for unregistered `gameId`s).
 
 ### 3. Infrastructure UI, Localization & DI (`lib/infrastructure/` & `lib/l10n/`)
 
@@ -62,8 +67,9 @@ Bind the typed domain factory and pure-Dart presenter to the shared Flutter shel
 3. **Composition-Root Registration (`lib/infrastructure/di/providers.dart`):**
    - Register `<Variant>Factory()` in `gameVariantRegistryProvider`.
    - Register `<Variant>UiAdapter()` in `variantUiRegistryProvider`.
+   - If the variant implements `ISessionStateCodec<TState>`, register `const <Variant>SessionStateCodec()` in `sessionStateCodecRegistryProvider`.
 
-Once registered in those two providers, the variant automatically appears on `HomeScreen`, participates in progress/resume/undo flows (`LoadHomeUseCase`, `PersistSessionUseCase`, `RecordGameResultUseCase`, `UndoMoveUseCase`), and launches into the shared `GameScreen` shell.
+Once registered in those providers, the variant automatically appears on `HomeScreen`, persists `Progress` / `LevelRecord`s and resumable `SavedSession`s in SQLite (`ADR-0009`), participates in progress/resume/undo flows (`LoadHomeUseCase`, `PersistSessionUseCase`, `RecordGameResultUseCase`, `UndoMoveUseCase`), and launches into the shared `GameScreen` shell.
 
 ---
 

@@ -207,6 +207,10 @@ package "Aleatoriedad y fuentes de piezas - punto de variacion #2" {
   }
   class SeededRandom <<Entity>> {
     -seed : long
+    +snapshot() : SeededRandomSnapshot
+  }
+  class SeededRandomSnapshot <<ValueObject>> {
+    +state : int
   }
   interface "IPieceSource<TPiece>" as IPieceSource <<Port>> {
     +next() : TPiece

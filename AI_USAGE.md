@@ -2,7 +2,7 @@
 
 **Repository:** hexablock-game — HexaBlock Suite Game (Flutter client)
 **Course:** Desarrollo de Software NRC 15671
-**Last updated:** 2026-11-29
+**Last updated:** 2026-11-30
 
 ---
 
@@ -21,6 +21,7 @@
 | Antigravity             | Gemini 4 Neon        | Re-enable conditional Android APK build in `.github/workflows/ci.yml` and add tag-triggered `.github/workflows/release.yml`. |
 | Antigravity             | Gemini 4 Neon        | Design interview, Glossary update, Spec (Issue #15), and TDD implementation of the pure-Dart Hexa Merge domain variant. |
 | Antigravity             | Gemini 4 Neon        | Spec #16 (Tickets #17–#21) TDD implementation making Hexa Merge playable end-to-end (generic Undo, UI adapter, controls, animations) and two-axis code-review fixes. |
+| Antigravity             | Gemini 4 Neon (High) | Issue #24 TDD implementation of local SQLite persistence (`Progress`, `LevelRecord`, `SavedSession`, codec registry, `SeededRandomSnapshot`, `kIsWeb` fallback, and ADR-0009). |
 
 ---
 
@@ -206,3 +207,19 @@
 **Team modifications:** Applied all two-axis Standards and Spec code-review recommendations (managed keyboard focus reclamation, shared hex/label painting helpers, motion frame file split, shared pure-Dart saved-session test builder, and documentation sync).
 
 **Lessons learned:** A stateless `Focus(autofocus: true, skipTraversal: true)` loses keyboard focus permanently on same-route state transitions when a sibling control disables (AppBar Undo) or unmounts (Play Again overlay); managing an explicit `FocusNode` with `ModalRoute.of(context)?.isCurrent` and same-route focus-scope guards restores active-play shortcuts without interfering with modal dialogs or AppBar keyboard traversal. Sharing hex path construction and adaptive label layout helpers between static and animated `CustomPainter`s prevents visual drift between idle and transitioning tiles.
+
+### Entry 011 — Implement local SQLite persistence for Progress and SavedSession (Issue #24)
+
+**Task:** Implement Issue #24 (`Local SQLite persistence for Progress and SavedSession`) on `feature/sqlite-persistence` using red-green TDD at the agreed domain, adapter, and sociable integration seams, adding relational SQLite storage (`progress`, `level_records`, `saved_sessions`), extensible `ISessionStateCodec<TState>` dispatch, `profile_id` multi-account readiness, self-healing corruption recovery (`UC-015 E1`), `kIsWeb` in-memory fallback (`ADR-0001`), and `ADR-0009` with zero edits to application ports/use cases or existing domain variants.
+
+**Session Prompts (paraphrase):** Run `/implement #24` to fetch GitHub Issue #24, implement local SQLite persistence test-first across `domain/`, `adapters/`, and `infrastructure/`, run code review, verify all suites, and commit to the current branch.
+
+**Result obtained:**
+- **Domain (`lib/domain/engine/random/seeded_random.dart`):** Promoted `_Mulberry32Snapshot` to public immutable `SeededRandomSnapshot` exposing its validated unsigned 32-bit `state` integer, with unit tests in `test/domain/engine/random/random_and_piece_source_test.dart`.
+- **Pure-Dart Persistence Adapters (`lib/adapters/persistence/`):** Added `PersistenceSchema` / table constants (`persistence_schema.dart`), `ProgressRowMapper` (`progress_row_mapper.dart`), `SavedSessionFormatException` (`saved_session_format_exception.dart`), `ISessionStateCodec<TState>` (`session_state_codec.dart`), `SessionStateCodecRegistry` (`session_state_codec_registry.dart`), shared `HexBoardJsonCodec` (`hex_board_json_codec.dart`), `HexaLinesSessionStateCodec` (`hexa_lines_session_state_codec.dart`), `HexaMergeSessionStateCodec` (`hexa_merge_session_state_codec.dart`), and `SavedSessionMapper` (`saved_session_mapper.dart`), exported via `lib/adapters/adapters.dart` and covered by unit tests in `test/adapters/persistence/` plus sociable end-to-end persistence round-trip tests in `test/integration/local_persistence_round_trip_test.dart`.
+- **SQLite Infrastructure & DI (`lib/infrastructure/`, `pubspec.yaml`):** Added `sqflite` and `path`, implemented lazy memoized `AppDatabase` (`PRAGMA foreign_keys = ON`, v1 relational DDL with `profile_id` keys and `ON DELETE CASCADE` on `level_records`), `SqliteProgressRepository` (transactional update-then-insert upsert + `level_records` reconciliation), and `SqliteSavedSessionRepository` (safe unregistered-codec no-op + self-healing corrupt-row deletion on `FormatException`), wired `appDatabaseProvider`, `sessionStateCodecRegistryProvider`, and `kIsWeb`-guarded repository providers in `lib/infrastructure/di/providers.dart`, and updated `HomeRobot` / `GameRobot` to always override `savedSessionRepositoryProvider` with in-memory fakes in widget tests.
+- **Docs & Guards:** Created `docs/adr/0009-local-sqlite-persistence.md`, indexed it in `docs/adr/README.md`, updated `docs/EXTENSIBILITY.md` and `docs/domain-engine-class-diagram.puml`, and extended `tool/check_architecture.py` to forbid `sqflite` and `path` imports in `lib/application/` and `lib/adapters/`.
+
+**Team modifications:** Applied two-axis code-review fixes: replaced `ON CONFLICT DO UPDATE` with Android API <= 29 compatible transactional update-then-insert in `SqliteProgressRepository`, extracted shared `HexBoardJsonCodec`, removed the split `codecs`/`mapper` constructor risk in `SqliteSavedSessionRepository` via `SavedSessionMapper.supports`, added coverage for all codec/mapper error branches, and split multi-act integration tests into single-behavior AAA tests including terminal victory session discard.
+
+**Lessons learned:** SQLite `INSERT ... ON CONFLICT DO UPDATE` requires SQLite 3.24+ (Android API 30+), so a transactional update-then-insert inside `db.transaction` is both universally compatible down to older Android APIs and avoids `INSERT OR REPLACE` triggering `ON DELETE CASCADE` on child tables. Ensuring `HomeRobot` and `GameRobot` unconditionally override `savedSessionRepositoryProvider` with `FakeSavedSessionRepository` keeps headless VM widget tests isolated from platform channels once real SQLite repositories become the non-web default.

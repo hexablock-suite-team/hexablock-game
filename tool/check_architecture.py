@@ -273,7 +273,13 @@ def run_checks(repo_root: Path) -> tuple[list[str], dict[str, int]]:
                     package_name,
                     layer_name="application",
                     allowed_internal_layers={"domain", "application"},
-                    forbidden_packages=("flutter", "flutter_riverpod", "riverpod"),
+                    forbidden_packages=(
+                        "flutter",
+                        "flutter_riverpod",
+                        "riverpod",
+                        "sqflite",
+                        "path",
+                    ),
                     adr_ref="AGENTS.md §1",
                 )
             )
@@ -290,8 +296,14 @@ def run_checks(repo_root: Path) -> tuple[list[str], dict[str, int]]:
                     package_name,
                     layer_name="adapters",
                     allowed_internal_layers={"domain", "application", "adapters"},
-                    forbidden_packages=("flutter", "flutter_riverpod", "riverpod"),
-                    adr_ref="ADR-0003 & AGENTS.md §1",
+                    forbidden_packages=(
+                        "flutter",
+                        "flutter_riverpod",
+                        "riverpod",
+                        "sqflite",
+                        "path",
+                    ),
+                    adr_ref="ADR-0003, ADR-0009 & AGENTS.md §1",
                 )
             )
 
