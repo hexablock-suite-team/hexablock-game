@@ -1,0 +1,216 @@
+import 'package:hexa/adapters/persistence/persistence_schema.dart';
+import 'package:hexa/adapters/persistence/progress_row_mapper.dart';
+import 'package:hexa/domain/domain.dart';
+import 'package:test/test.dart';
+
+void main() {
+  group('ProgressRowMapper', () {
+    const mapper = ProgressRowMapper();
+    const timestampMs = 1764500000000;
+
+    test('should_round_trip_empty_progress_when_mapped_to_sqlite_rows', () {
+      // Given
+      final progress = Progress.empty('hexa_lines');
+
+      // When
+      final progressRow = mapper.toProgressRow(
+        progress,
+        updatedAtMs: timestampMs,
+      );
+      final levelRows = mapper.toLevelRecordRows(progress);
+      final restored = mapper.fromRows(progressRow, levelRows);
+
+      // Then
+      expect(progressRow, <String, Object?>{
+        ProgressTable.colProfileId: PersistenceSchema.defaultProfileId,
+        ProgressTable.colGameId: 'hexa_lines',
+        ProgressTable.colBestScore: 0,
+        ProgressTable.colUpdatedAt: timestampMs,
+      });
+      expect(levelRows, isEmpty);
+      expect(restored, equals(progress));
+    });
+
+    test(
+      'should_round_trip_endless_high_score_when_mapped_to_sqlite_rows',
+      () {
+        // Given
+        final progress = Progress.highScore('hexa_merge', 16384);
+
+        // When
+        final progressRow = mapper.toProgressRow(
+          progress,
+          updatedAtMs: timestampMs,
+        );
+        final levelRows = mapper.toLevelRecordRows(progress);
+        final restored = mapper.fromRows(progressRow, levelRows);
+
+        // Then
+        expect(progressRow[ProgressTable.colBestScore], equals(16384));
+        expect(levelRows, isEmpty);
+        expect(restored, equals(progress));
+      },
+    );
+
+    test(
+      'should_round_trip_multi_level_progress_when_mapped_to_relational_rows',
+      () {
+        // Given
+        final progress = Progress(
+          gameId: 'hexa_fit',
+          bestScore: 1450,
+          levelRecords: const <String, LevelRecord>{
+            'level_01': LevelRecord(
+              stars: 3,
+              bestScore: 500,
+              bestMoves: 5,
+              bestElapsed: Duration(seconds: 18, milliseconds: 250),
+            ),
+            'level_02': LevelRecord(
+              stars: 2,
+              bestScore: 950,
+              bestMoves: 8,
+              bestElapsed: Duration(minutes: 1, seconds: 12),
+            ),
+          },
+        );
+
+        // When
+        final progressRow = mapper.toProgressRow(
+          progress,
+          updatedAtMs: timestampMs,
+        );
+        final levelRows = mapper.toLevelRecordRows(progress);
+        final restored = mapper.fromRows(progressRow, levelRows);
+
+        // Then
+        expect(levelRows, hasLength(2));
+        expect(levelRows.first, <String, Object?>{
+          LevelRecordsTable.colProfileId: 'guest',
+          LevelRecordsTable.colGameId: 'hexa_fit',
+          LevelRecordsTable.colLevelId: 'level_01',
+          LevelRecordsTable.colStars: 3,
+          LevelRecordsTable.colBestScore: 500,
+          LevelRecordsTable.colBestMoves: 5,
+          LevelRecordsTable.colBestElapsedMs: 18250,
+        });
+        expect(restored, equals(progress));
+        expect(
+          restored.levelRecords['level_01']?.bestElapsed,
+          equals(const Duration(seconds: 18, milliseconds: 250)),
+        );
+        expect(restored.levelRecords['level_02']?.bestMoves, equals(8));
+      },
+    );
+
+    test(
+      'should_group_multiple_variants_and_level_rows_when_mapping_get_all_rows',
+      () {
+        // Given
+        final lines = Progress.highScore('hexa_lines', 2400);
+        final merge = Progress.highScore('hexa_merge', 8192);
+        final fit = Progress(
+          gameId: 'hexa_fit',
+          bestScore: 700,
+          levelRecords: const <String, LevelRecord>{
+            'level_03': LevelRecord(
+              stars: 1,
+              bestScore: 700,
+              bestMoves: 11,
+              bestElapsed: Duration(seconds: 45),
+            ),
+          },
+        );
+        final progressRows = <Map<String, Object?>>[
+          mapper.toProgressRow(lines, updatedAtMs: timestampMs),
+          mapper.toProgressRow(merge, updatedAtMs: timestampMs),
+          mapper.toProgressRow(fit, updatedAtMs: timestampMs),
+        ];
+        final levelRows = <Map<String, Object?>>[
+          ...mapper.toLevelRecordRows(lines),
+          ...mapper.toLevelRecordRows(merge),
+          ...mapper.toLevelRecordRows(fit),
+        ];
+
+        // When
+        final restored = mapper.fromAllRows(progressRows, levelRows);
+
+        // Then
+        expect(restored.keys, unorderedEquals(['hexa_lines', 'hexa_merge', 'hexa_fit']));
+        expect(restored['hexa_lines'], equals(lines));
+        expect(restored['hexa_merge'], equals(merge));
+        expect(restored['hexa_fit'], equals(fit));
+      },
+    );
+
+    test(
+      'should_scope_rows_by_profile_id_when_custom_profile_is_used',
+      () {
+        // Given
+        final guestLines = Progress.highScore('hexa_lines', 300);
+        final userLines = Progress.highScore('hexa_lines', 9900);
+        final userFit = Progress(
+          gameId: 'hexa_fit',
+          bestScore: 500,
+          levelRecords: const <String, LevelRecord>{
+            'level_01': LevelRecord(
+              stars: 3,
+              bestScore: 500,
+              bestMoves: 4,
+              bestElapsed: Duration(seconds: 12),
+            ),
+          },
+        );
+        final guestFit = Progress(
+          gameId: 'hexa_fit',
+          bestScore: 100,
+          levelRecords: const <String, LevelRecord>{
+            'level_01': LevelRecord(
+              stars: 1,
+              bestScore: 100,
+              bestMoves: 9,
+              bestElapsed: Duration(seconds: 40),
+            ),
+          },
+        );
+
+        final progressRows = <Map<String, Object?>>[
+          mapper.toProgressRow(guestLines, updatedAtMs: timestampMs),
+          mapper.toProgressRow(guestFit, updatedAtMs: timestampMs),
+          mapper.toProgressRow(
+            userLines,
+            profileId: 'user_42',
+            updatedAtMs: timestampMs,
+          ),
+          mapper.toProgressRow(
+            userFit,
+            profileId: 'user_42',
+            updatedAtMs: timestampMs,
+          ),
+        ];
+        final levelRows = <Map<String, Object?>>[
+          ...mapper.toLevelRecordRows(guestFit),
+          ...mapper.toLevelRecordRows(userFit, profileId: 'user_42'),
+        ];
+
+        // When
+        final guestRestored = mapper.fromAllRows(
+          progressRows,
+          levelRows,
+          profileId: PersistenceSchema.defaultProfileId,
+        );
+        final userRestored = mapper.fromAllRows(
+          progressRows,
+          levelRows,
+          profileId: 'user_42',
+        );
+
+        // Then
+        expect(guestRestored['hexa_lines'], equals(guestLines));
+        expect(guestRestored['hexa_fit'], equals(guestFit));
+        expect(userRestored['hexa_lines'], equals(userLines));
+        expect(userRestored['hexa_fit'], equals(userFit));
+      },
+    );
+  });
+}
