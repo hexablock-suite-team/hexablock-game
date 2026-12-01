@@ -56,5 +56,10 @@
   "themeSystem": "Sistema",
   "themeLight": "Claro",
   "themeDark": "Oscuro",
+  "settingsLanguageTitle": "Idioma",
+  "settingsLanguageLabel": "Idioma de la aplicación",
+  "languageSystem": "Sistema",
+  "languageEnglish": "English",
+  "languageSpanish": "Español",
   "settingsSaveWarning": "No se pudieron guardar tus preferencias. Los cambios seguirán aplicándose en esta sesión."
 }

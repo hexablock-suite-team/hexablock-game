@@ -61,6 +61,13 @@ final class SettingsViewModel {
     return _applyUpdate(_state.preferences.copyWith(theme: theme));
   }
 
+  /// Updates the active locale preference immediately in-session and persists
+  /// it asynchronously, surfacing [SettingsViewState.saveFailed] on error
+  /// (`UC-018 E1`).
+  Future<SettingsViewState> setLocale(LocalePreference locale) async {
+    return _applyUpdate(_state.preferences.copyWith(locale: locale));
+  }
+
   Future<SettingsViewState> _applyUpdate(AppPreferences nextPreferences) async {
     final epoch = ++_mutationEpoch;
     _setState(_state.copyWith(preferences: nextPreferences, saveFailed: false));

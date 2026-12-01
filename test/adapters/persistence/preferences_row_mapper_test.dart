@@ -213,5 +213,60 @@ void main() {
         );
       },
     );
+
+    test(
+      'should_self_heal_corrupt_locale_independently_and_round_trip_all_locales_when_mapped',
+      () {
+        // Given — Corrupt/unrecognized locale values alongside valid theme & audio keys
+        for (final badLocale in const <String>[
+          'fr',
+          'de',
+          'ES',
+          'pt_BR',
+          '',
+        ]) {
+          final rows = <Map<String, Object?>>[
+            <String, Object?>{
+              AppPreferencesTable.colKey: AppPreferencesTable.keyThemeMode,
+              AppPreferencesTable.colValue: 'dark',
+            },
+            <String, Object?>{
+              AppPreferencesTable.colKey: AppPreferencesTable.keyLocale,
+              AppPreferencesTable.colValue: badLocale,
+            },
+            <String, Object?>{
+              AppPreferencesTable.colKey: AppPreferencesTable.keySfxEnabled,
+              AppPreferencesTable.colValue: 'false',
+            },
+            <String, Object?>{
+              AppPreferencesTable.colKey: AppPreferencesTable.keySfxVolume,
+              AppPreferencesTable.colValue: '0.4',
+            },
+          ];
+
+          // When
+          final restored = mapper.fromRows(rows);
+
+          // Then — Only locale self-heals to system; other preferences remain intact
+          expect(
+            restored,
+            equals(
+              const AppPreferences(
+                theme: ThemePreference.dark,
+                locale: LocalePreference.system,
+                sfxEnabled: false,
+                sfxVolume: 0.4,
+              ),
+            ),
+          );
+        }
+
+        // Given / When / Then — Every LocalePreference value round-trips cleanly
+        for (final locale in LocalePreference.values) {
+          final prefs = AppPreferences(locale: locale);
+          expect(mapper.fromRows(mapper.toRows(prefs)), equals(prefs));
+        }
+      },
+    );
   });
 }

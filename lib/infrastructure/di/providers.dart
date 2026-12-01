@@ -176,6 +176,10 @@ final class SettingsNotifier extends Notifier<SettingsViewState> {
 
   /// Updates the active theme immediately and persists it asynchronously.
   Future<void> setTheme(ThemePreference theme) => _viewModel.setTheme(theme);
+
+  /// Updates the active locale immediately and persists it asynchronously.
+  Future<void> setLocale(LocalePreference locale) =>
+      _viewModel.setLocale(locale);
 }
 
 /// Thin Riverpod 3.x adapter bridging the Flutter-free [HomeViewModel]
