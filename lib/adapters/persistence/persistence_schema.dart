@@ -4,7 +4,7 @@
 /// thin `sqflite` infrastructure layer in `lib/infrastructure/persistence/`.
 abstract final class PersistenceSchema {
   /// Relational SQLite schema version passed to `openDatabase`.
-  static const int databaseVersion = 1;
+  static const int databaseVersion = 2;
 
   /// Default SQLite database filename under the platform databases directory.
   static const String databaseFileName = 'hexablock.db';
@@ -50,4 +50,17 @@ abstract final class SavedSessionsTable {
   static const String colStateJson = 'state_json';
   static const String colSchemaVersion = 'schema_version';
   static const String colUpdatedAt = 'updated_at';
+}
+
+/// Table and column constants for the device-global `app_preferences` SQLite
+/// key-value table (`ADR-0010`).
+abstract final class AppPreferencesTable {
+  static const String tableName = 'app_preferences';
+  static const String colKey = 'pref_key';
+  static const String colValue = 'pref_value';
+
+  static const String keyThemeMode = 'theme_mode';
+  static const String keyLocale = 'locale';
+  static const String keySfxEnabled = 'sfx_enabled';
+  static const String keySfxVolume = 'sfx_volume';
 }
