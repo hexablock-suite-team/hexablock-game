@@ -76,11 +76,7 @@ final class _GameScreenState extends ConsumerState<GameScreen> {
     unawaited(ref.read(audioServiceProvider).play(SoundCue.uiTap));
     final controller = _controller;
     final state = _state;
-    final shouldPause =
-        controller != null &&
-        state != null &&
-        !state.isLoading &&
-        state.status == GameStatus.playing;
+    final shouldPause = controller != null && (state?.canPause ?? false);
     if (shouldPause) {
       controller.pause();
     }
@@ -88,7 +84,7 @@ final class _GameScreenState extends ConsumerState<GameScreen> {
       MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
     );
     if (!mounted) return;
-    if (shouldPause && controller.state.status == GameStatus.playing) {
+    if (shouldPause && controller.state.canPause) {
       controller.resume();
     }
   }

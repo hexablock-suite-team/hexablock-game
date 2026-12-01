@@ -38,6 +38,9 @@ final class GameViewModel<
   GameViewState<TBoardView> _state;
   RunningGame<TCell, TMove, TState>? _runningGame;
   bool _isUndoing = false;
+  bool _isStarting = false;
+  bool _pauseRequested = false;
+  int _startEpoch = 0;
   bool _disposed = false;
 
   GameViewModel({
@@ -88,6 +91,9 @@ final class GameViewModel<
     IClock? clock,
     bool resume = false,
   }) async {
+    final epoch = ++_startEpoch;
+    _isStarting = true;
+    _pauseRequested = false;
     _runningGame?.dispose();
     _runningGame = null;
     _setState(
@@ -102,17 +108,24 @@ final class GameViewModel<
       ),
     );
 
-    final output = await _startGameUseCase(
-      StartGameInput<TCell, TMove, TState>(
-        factory: _factory,
-        config: config,
-        seedOverride: seedOverride,
-        clock: clock,
-        resume: resume,
-      ),
-    );
+    final StartGameOutput<TCell, TMove, TState> output;
+    try {
+      output = await _startGameUseCase(
+        StartGameInput<TCell, TMove, TState>(
+          factory: _factory,
+          config: config,
+          seedOverride: seedOverride,
+          clock: clock,
+          resume: resume,
+        ),
+      );
+    } finally {
+      if (epoch == _startEpoch) {
+        _isStarting = false;
+      }
+    }
 
-    if (_disposed) {
+    if (_disposed || epoch != _startEpoch) {
       output.runningGame.dispose();
       return _state;
     }
@@ -120,6 +133,11 @@ final class GameViewModel<
     _runningGame?.dispose();
     _runningGame = output.runningGame;
     final session = output.runningGame.session;
+    final shouldPause = _pauseRequested && session.status == GameStatus.playing;
+    _pauseRequested = false;
+    if (shouldPause) {
+      output.runningGame.engine.pause();
+    }
     final boardView = _presenter.present(
       session.state,
       lastEvents: const <IDomainEvent>[],
@@ -134,6 +152,7 @@ final class GameViewModel<
       status: session.status,
       isLoading: false,
       isResolving: false,
+      isPaused: shouldPause,
       boardView: boardView,
       lastRejection: null,
       lastEvents: const <IDomainEvent>[],
@@ -354,43 +373,41 @@ final class GameViewModel<
 
   /// Pauses an actively playing [GameSession], freezing any active timer.
   ///
-  /// Ignores calls when no session is running, while loading, or when the
-  /// session has already reached a terminal status ([GameStatus.won] or
-  /// [GameStatus.lost]).
-  void pause() {
-    final running = _runningGame;
-    if (running == null ||
-        _state.isLoading ||
-        _state.status != GameStatus.playing) {
-      return;
-    }
-    running.engine.pause();
-    _setState(
-      _state.copyWith(
-        isPaused: true,
-        canUndo: running.undoable?.canUndo ?? false,
-        canRedo: running.undoable?.canRedo ?? false,
-        elapsed: running.timed?.elapsed(),
-      ),
-    );
-  }
+  /// If a session start is currently loading, queues the pause so the session
+  /// finishes loading in the paused state. Ignores calls before [start] is
+  /// invoked or when the session has already reached a terminal status
+  /// ([GameStatus.won] or [GameStatus.lost]).
+  void pause() => _setPaused(true);
 
   /// Resumes a paused [GameSession], restarting any active timer.
   ///
-  /// Ignores calls when no session is running, while loading, or when the
-  /// session has already reached a terminal status ([GameStatus.won] or
-  /// [GameStatus.lost]).
-  void resume() {
-    final running = _runningGame;
-    if (running == null ||
-        _state.isLoading ||
-        _state.status != GameStatus.playing) {
+  /// Clears any pending pause queued during loading and ignores calls before
+  /// [start] is invoked or when the session has already reached a terminal
+  /// status ([GameStatus.won] or [GameStatus.lost]).
+  void resume() => _setPaused(false);
+
+  void _setPaused(bool paused) {
+    if (!_state.canPause) {
       return;
     }
-    running.engine.resume();
+    final running = _runningGame;
+    if (running == null || _state.isLoading) {
+      if (!_isStarting) {
+        return;
+      }
+      _pauseRequested = paused;
+      _setState(_state.copyWith(isPaused: paused));
+      return;
+    }
+    _pauseRequested = false;
+    if (paused) {
+      running.engine.pause();
+    } else {
+      running.engine.resume();
+    }
     _setState(
       _state.copyWith(
-        isPaused: false,
+        isPaused: paused,
         canUndo: running.undoable?.canUndo ?? false,
         canRedo: running.undoable?.canRedo ?? false,
         elapsed: running.timed?.elapsed(),

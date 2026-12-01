@@ -62,6 +62,11 @@ final class GameViewState<TBoardView> {
   factory GameViewState.initial(String gameId) =>
       GameViewState<TBoardView>(gameId: gameId, isLoading: true);
 
+  /// Whether the session is currently in an active playing status and may be
+  /// paused (including while initial loading is still in flight), returning
+  /// `false` for terminal [GameStatus.won] and [GameStatus.lost] states.
+  bool get canPause => status == GameStatus.playing;
+
   GameViewState<TBoardView> copyWith({
     String? gameId,
     int? score,
