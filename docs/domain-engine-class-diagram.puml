@@ -418,9 +418,19 @@ package "Variantes = INSTANCIACIONES (aqui solo hay clases nuevas, el motor no s
 
   ' ---- Hexa Fit ----
   class "HexaFitRules" as HexaFitRules <<Variant>>
-  class "HexaFitFactory" as HexaFitFactory <<Variant>>
-  class "FitState\n(board, placed, pool)" as FitState <<Variant>>
-  class "FitMove\n(Place | Remove | Rotate)" as FitMove <<Variant>>
+  class "HexaFitScoringPolicy" as HexaFitScoringPolicy <<Variant>>
+  class "HexaFitFactory\n(catalog : IFitLevelCatalog)" as HexaFitFactory <<Variant>>
+  class "PieceId\n(value : int)" as PieceId <<Variant>>
+  class "FitState\n(board : HexBoard<PieceId>,\npool : Map<PieceId, Piece<PieceId>>,\nplaced : Map<PieceId, PlacedPiece>)" as FitState <<Variant>>
+  class "PlacedPiece\n(piece : Piece<PieceId>, origin : Coord)" as PlacedPiece <<Variant>>
+  class "FitMove\n(FitPlacePiece | FitRemovePiece | FitRotatePiece)" as FitMove <<Variant>>
+  class FitPiecePlaced <<Variant>>
+  class FitPieceRemoved <<Variant>>
+  class FitPieceRotated <<Variant>>
+  class "FitLevelGoals\n(parMoves : int, parTime : Duration)" as FitLevelGoals <<Variant>>
+  interface "IFitLevelCatalog\n+goalsFor(levelId) : FitLevelGoals?" as IFitLevelCatalog <<Variant>>
+  class InMemoryFitLevelCatalog <<Variant>>
+  class FitParStarRule <<Variant>>
 
   ' ---- Hexa Sort ----
   class "HexaSortRules" as HexaSortRules <<Variant>>
@@ -542,9 +552,20 @@ IGameVariantFactory <|.. HexaSortFactory  : <<bind>> <ColorStack,PlaceStack,Sort
 IGameVariantFactory <|.. HexaMergeFactory : <<bind>> <Tile,Slide,MergeState<Tile>>
 IScoringPolicy <|.. HexaLinesScoringPolicy : <<bind>> <LinesState>
 IScoringPolicy <|.. HexaMergeScoringPolicy : <<bind>> <MergeState<Tile>>
+IScoringPolicy <|.. HexaFitScoringPolicy : <<bind>> <FitState>
 HexaLinesFactory ..> HexaLinesRules : <<create>>
 HexaLinesFactory ..> HexaLinesScoringPolicy : <<create>>
 HexaFitFactory   ..> HexaFitRules   : <<create>>
+HexaFitFactory   ..> HexaFitScoringPolicy : <<create>>
+HexaFitFactory   ..> FitParStarRule : <<create>>
+HexaFitFactory   o-- IFitLevelCatalog
+IFitLevelCatalog <|.. InMemoryFitLevelCatalog
+IFitLevelCatalog ..> FitLevelGoals
+FitParStarRule ..> IFitLevelCatalog
+IStarRule <|.. FitParStarRule
+ILevelGoals <|.. FitLevelGoals
+FitState o-- PlacedPiece
+FitState ..> PieceId
 HexaSortFactory  ..> HexaSortRules  : <<create>>
 HexaMergeFactory ..> HexaMergeRules : <<create>>
 HexaMergeFactory ..> HexaMergeScoringPolicy : <<create>>
@@ -562,6 +583,9 @@ HexaMergeRules ..> IMergeable
 IDomainEvent <|.. PiecePlaced
 IDomainEvent <|.. LineCleared
 IDomainEvent <|.. TrayRefilled
+IDomainEvent <|.. FitPiecePlaced
+IDomainEvent <|.. FitPieceRemoved
+IDomainEvent <|.. FitPieceRotated
 IDomainEvent <|.. StackMerged
 IDomainEvent <|.. TilesSlid
 IDomainEvent <|.. TileMerged
