@@ -119,13 +119,16 @@ void main() {
 
         // When — Tap direction pad then Game back button
         await robot.tapDirection(HexDirection.e);
+        expect(
+          audio.playedCues.where((cue) => cue == SoundCue.uiTap),
+          equals(const <SoundCue>[SoundCue.uiTap]),
+        );
+        audio.clear();
+
         await robot.tapBackToHome();
 
         // Then
-        expect(
-          audio.playedCues,
-          equals(const <SoundCue>[SoundCue.uiTap, SoundCue.uiTap]),
-        );
+        expect(audio.playedCues, equals(const <SoundCue>[SoundCue.uiTap]));
       },
     );
 

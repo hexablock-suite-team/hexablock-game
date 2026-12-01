@@ -145,7 +145,8 @@ final updatePreferencesUseCaseProvider = Provider<UpdatePreferencesUseCase>((
 final soundEventMapperRegistryProvider = Provider<SoundEventMapperRegistry>((
   ref,
 ) {
-  return SoundEventMapperRegistry();
+  return SoundEventMapperRegistry()
+    ..register(HexaMergeFactory.defaultGameId, const HexaMergeSoundMapper());
 });
 
 /// Composition-root registry mapping logical [SoundCue] IDs to bundled offline
@@ -157,7 +158,9 @@ final soundAssetRegistryProvider = Provider<SoundAssetRegistry>((ref) {
     ..register(SoundCue.redo, 'audio/redo.wav')
     ..register(SoundCue.invalidMove, 'audio/invalid_move.wav')
     ..register(SoundCue.victory, 'audio/victory.wav')
-    ..register(SoundCue.gameOver, 'audio/game_over.wav');
+    ..register(SoundCue.gameOver, 'audio/game_over.wav')
+    ..register(HexaMergeSoundCues.tileSlide, 'audio/tile_slide.wav')
+    ..register(HexaMergeSoundCues.tileMerge, 'audio/tile_merge.wav');
 });
 
 /// Root offline SFX playback port (`ADR-0010`). Override with [FakeAudioService]
