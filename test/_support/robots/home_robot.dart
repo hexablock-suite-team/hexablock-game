@@ -7,6 +7,7 @@ import 'package:hexa/infrastructure/di/providers.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../fakes/fake_progress_repository.dart';
+import '../fakes/fake_saved_session_repository.dart';
 
 /// Thin Widget Robot for driving and asserting the Home screen (`ADR-0004`).
 final class HomeRobot {
@@ -25,10 +26,9 @@ final class HomeRobot {
       ProviderScope(
         overrides: [
           progressRepositoryProvider.overrideWithValue(progressRepository),
-          if (savedSessionRepository != null)
-            savedSessionRepositoryProvider.overrideWithValue(
-              savedSessionRepository,
-            ),
+          savedSessionRepositoryProvider.overrideWithValue(
+            savedSessionRepository ?? FakeSavedSessionRepository(),
+          ),
           if (registry != null)
             gameVariantRegistryProvider.overrideWithValue(registry),
         ],

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hexa/adapters/adapters.dart';
 import 'package:hexa/application/application.dart';
@@ -7,8 +8,11 @@ import 'package:hexa/domain/domain.dart';
 import 'package:hexa/domain/variants/hexa_lines/hexa_lines.dart';
 import 'package:hexa/domain/variants/hexa_merge/hexa_merge.dart';
 
+import '../persistence/app_database.dart';
 import '../persistence/in_memory_progress_repository.dart';
 import '../persistence/in_memory_saved_session_repository.dart';
+import '../persistence/sqlite_progress_repository.dart';
+import '../persistence/sqlite_saved_session_repository.dart';
 import '../random/system_seed_generator.dart';
 import '../ui/game/hexa_lines_ui_adapter.dart';
 import '../ui/game/hexa_merge_ui_adapter.dart';
@@ -22,15 +26,46 @@ final gameVariantRegistryProvider = Provider<GameVariantRegistry>((ref) {
   return registry;
 });
 
-/// Root persistence port for player [Progress]. Override in tests.
-final progressRepositoryProvider = Provider<IProgressRepository>((ref) {
-  return InMemoryProgressRepository();
+/// Shared lazy-initialized SQLite database lifecycle helper (`ADR-0009`).
+final appDatabaseProvider = Provider<AppDatabase>((ref) {
+  final database = AppDatabase();
+  ref.onDispose(() {
+    unawaited(database.close());
+  });
+  return database;
 });
 
-/// Root persistence port for mid-session [SavedSession]s (`UC-003 A1`).
+/// Composition-root registry of [ISessionStateCodec]s keyed by `gameId`
+/// (`ADR-0009`).
+final sessionStateCodecRegistryProvider = Provider<SessionStateCodecRegistry>((
+  ref,
+) {
+  return SessionStateCodecRegistry()
+    ..register(const HexaLinesSessionStateCodec())
+    ..register(const HexaMergeSessionStateCodec());
+});
+
+/// Root persistence port for player [Progress]. Uses SQLite on mobile/desktop
+/// and falls back to volatile memory on Flutter Web (`ADR-0001`, `ADR-0009`).
 /// Override in tests.
+final progressRepositoryProvider = Provider<IProgressRepository>((ref) {
+  if (kIsWeb) {
+    return InMemoryProgressRepository();
+  }
+  return SqliteProgressRepository(database: ref.watch(appDatabaseProvider));
+});
+
+/// Root persistence port for mid-session [SavedSession]s (`UC-003 A1`). Uses
+/// SQLite on mobile/desktop and falls back to volatile memory on Flutter Web
+/// (`ADR-0001`, `ADR-0009`). Override in tests.
 final savedSessionRepositoryProvider = Provider<ISavedSessionRepository>((ref) {
-  return InMemorySavedSessionRepository();
+  if (kIsWeb) {
+    return InMemorySavedSessionRepository();
+  }
+  return SqliteSavedSessionRepository(
+    database: ref.watch(appDatabaseProvider),
+    codecs: ref.watch(sessionStateCodecRegistryProvider),
+  );
 });
 
 /// Root seed generator port for deterministic endless sessions. Override in

@@ -17,6 +17,7 @@ import 'package:hexa/infrastructure/ui/widgets/hex_piece_preview.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../fakes/fake_progress_repository.dart';
+import '../fakes/fake_saved_session_repository.dart';
 import '../fakes/fake_seed_generator.dart';
 import 'home_robot.dart';
 
@@ -41,10 +42,9 @@ final class GameRobot {
       ProviderScope(
         overrides: [
           progressRepositoryProvider.overrideWithValue(progressRepository),
-          if (savedSessionRepository != null)
-            savedSessionRepositoryProvider.overrideWithValue(
-              savedSessionRepository,
-            ),
+          savedSessionRepositoryProvider.overrideWithValue(
+            savedSessionRepository ?? FakeSavedSessionRepository(),
+          ),
           seedGeneratorProvider.overrideWithValue(
             seedGenerator ?? FakeSeedGenerator(const [42]),
           ),

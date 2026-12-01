@@ -17,6 +17,7 @@ old one and mark the old one `superseded by ADR-NNNN`.
 | [0006](0006-engine-capability-decorators.md) | Engine capability decorators, snapshot restore, and `AssembledGame` facets | accepted |
 | [0007](0007-factory-rng-and-piece-source-wiring.md) | Share `IRandomSource` and `IPieceSource` across factory setup and rules | accepted |
 | [0008](0008-variant-agnostic-application-and-presentation-seam.md) | Variant-agnostic application and presentation seam via registered variant adapters | accepted |
+| [0009](0009-local-sqlite-persistence.md) | Local SQLite persistence for Progress and SavedSession with codec registry and Web fallback | accepted |
 
 ## Not yet recorded
 
@@ -24,5 +25,4 @@ Candidates that still need an ADR:
 
 - One generic engine, variants via Abstract Factory; Hexa Sort out of scope.
 - Flutter + Riverpod as framework and DI/state container.
-- Progress persistence: SQLite vs Hive (RF-007, RF-021).
 - Level schema: one JSON document with a section per `gameId` (RF-013).
