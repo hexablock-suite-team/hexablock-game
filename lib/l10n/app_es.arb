@@ -56,8 +56,13 @@
   "themeSystem": "Sistema",
   "themeLight": "Claro",
   "themeDark": "Oscuro",
-  "settingsSaveWarning": "No se pudieron guardar tus preferencias. Los cambios seguirán aplicándose en esta sesión.",
+  "settingsLanguageTitle": "Idioma",
+  "settingsLanguageLabel": "Idioma de la aplicación",
+  "languageSystem": "Sistema",
+  "languageEnglish": "English",
+  "languageSpanish": "Español",
   "settingsAudioTitle": "Audio",
   "settingsSfxLabel": "Efectos de sonido",
-  "settingsSfxVolumeLabel": "Volumen"
+  "settingsSfxVolumeLabel": "Volumen",
+  "settingsSaveWarning": "No se pudieron guardar tus preferencias. Los cambios seguirán aplicándose en esta sesión."
 }

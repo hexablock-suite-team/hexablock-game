@@ -200,6 +200,10 @@ final class SettingsNotifier extends Notifier<SettingsViewState> {
   /// Updates the active theme immediately and persists it asynchronously.
   Future<void> setTheme(ThemePreference theme) => _viewModel.setTheme(theme);
 
+  /// Updates the active locale immediately and persists it asynchronously.
+  Future<void> setLocale(LocalePreference locale) =>
+      _viewModel.setLocale(locale);
+
   /// Toggles SFX enabled state, preserving stored volume on mute and restoring
   /// `50%` when unmuting from `0%`.
   Future<void> setSfxEnabled(bool enabled) =>

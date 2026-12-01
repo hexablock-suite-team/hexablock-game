@@ -66,6 +66,13 @@ final class SettingsViewModel {
     return _applyUpdate(_state.preferences.copyWith(theme: theme));
   }
 
+  /// Updates the active locale preference immediately in-session and persists
+  /// it asynchronously, surfacing [SettingsViewState.saveFailed] on error
+  /// (`UC-018 E1`).
+  Future<SettingsViewState> setLocale(LocalePreference locale) async {
+    return _applyUpdate(_state.preferences.copyWith(locale: locale));
+  }
+
   /// Toggles SFX enabled state, preserving stored volume when muted and
   /// restoring `50%` volume when unmuting from `0%`.
   Future<SettingsViewState> setSfxEnabled(bool enabled) async {

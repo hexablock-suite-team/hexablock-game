@@ -161,6 +161,80 @@ void main() {
     );
 
     test(
+      'should_apply_locale_immediately_and_persist_when_set_locale_is_called',
+      () async {
+        // Given
+        final saveGate = Completer<void>();
+        final repo = FakePreferencesRepository(saveGate: saveGate);
+        final viewModel = SettingsViewModel(
+          loadPreferencesUseCase: LoadPreferencesUseCase(
+            preferencesRepository: repo,
+          ),
+          updatePreferencesUseCase: UpdatePreferencesUseCase(
+            preferencesRepository: repo,
+          ),
+        );
+        await viewModel.load();
+
+        // When — Trigger locale update while persistence is still in flight
+        final pendingUpdate = viewModel.setLocale(LocalePreference.es);
+
+        // Then — Locale updates immediately in state without waiting for disk I/O
+        expect(viewModel.state.preferences.locale, equals(LocalePreference.es));
+        expect(viewModel.state.saveFailed, isFalse);
+
+        // When — Persistence completes
+        saveGate.complete();
+        final completedState = await pendingUpdate;
+
+        // Then
+        expect(
+          completedState.preferences.locale,
+          equals(LocalePreference.es),
+        );
+        expect(completedState.saveFailed, isFalse);
+        expect(repo.current.locale, equals(LocalePreference.es));
+      },
+    );
+
+    test(
+      'should_keep_selected_locale_and_expose_save_failed_when_locale_persistence_throws',
+      () async {
+        // Given (`UC-018 E1`)
+        final repo = FakePreferencesRepository(throwOnSave: true);
+        final viewModel = SettingsViewModel(
+          loadPreferencesUseCase: LoadPreferencesUseCase(
+            preferencesRepository: repo,
+          ),
+          updatePreferencesUseCase: UpdatePreferencesUseCase(
+            preferencesRepository: repo,
+          ),
+        );
+        await viewModel.load();
+
+        // When
+        final failedState = await viewModel.setLocale(LocalePreference.es);
+
+        // Then — Locale stays applied for the session, saveFailed is flagged
+        expect(failedState.preferences.locale, equals(LocalePreference.es));
+        expect(failedState.saveFailed, isTrue);
+        expect(repo.current.locale, equals(LocalePreference.system));
+
+        // When — Subsequent save succeeds
+        repo.throwOnSave = false;
+        final recoveredState = await viewModel.setLocale(LocalePreference.en);
+
+        // Then — Warning clears and new locale persists
+        expect(
+          recoveredState.preferences.locale,
+          equals(LocalePreference.en),
+        );
+        expect(recoveredState.saveFailed, isFalse);
+        expect(repo.current.locale, equals(LocalePreference.en));
+      },
+    );
+
+    test(
       'should_sync_audio_service_on_startup_load_when_preferences_hydrate',
       () async {
         // Given

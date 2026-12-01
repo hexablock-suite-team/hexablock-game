@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hexa/application/ports/audio_service.dart';
-import 'package:hexa/application/ports/preferences_repository.dart';
+import 'package:hexa/application/application.dart';
 import 'package:hexa/infrastructure/ui/settings/settings_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -54,6 +53,12 @@ final class SettingsRobot {
 
   Finder get sfxSlider => find.byKey(const Key('settings_sfx_slider'));
 
+  Finder get languageSection =>
+      find.byKey(const Key('settings_language_section'));
+
+  Finder get languageSelector =>
+      find.byKey(const Key('settings_language_selector'));
+
   Future<void> openFromHome() async {
     await home.tapSettings();
   }
@@ -78,6 +83,24 @@ final class SettingsRobot {
   Switch readSfxSwitch() => tester.widget<Switch>(sfxSwitch);
 
   Slider readSfxSlider() => tester.widget<Slider>(sfxSlider);
+
+  Future<void> selectLanguageLabel(String label) async {
+    await tester.tap(
+      find.descendant(of: languageSelector, matching: find.text(label)),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  LocalePreference selectedLanguage() {
+    final button = tester.widget<SegmentedButton<LocalePreference>>(
+      languageSelector,
+    );
+    return button.selected.single;
+  }
+
+  Locale currentLocale(Finder target) {
+    return Localizations.localeOf(tester.element(target));
+  }
 
   Brightness currentBrightness(Finder target) {
     return Theme.of(tester.element(target)).brightness;

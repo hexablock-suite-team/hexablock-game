@@ -55,14 +55,19 @@ void main() {
         expect(audio.playedCues, equals(const <SoundCue>[SoundCue.uiTap]));
         audio.clear();
 
-        // When — Select Theme control and tap Settings Back button
+        // When — Select Theme & Language controls and tap Settings Back button
         await settingsRobot.selectThemeLabel('Dark');
+        await settingsRobot.selectLanguageLabel('Español');
         await settingsRobot.tapBack();
 
         // Then
         expect(
           audio.playedCues,
-          equals(const <SoundCue>[SoundCue.uiTap, SoundCue.uiTap]),
+          equals(const <SoundCue>[
+            SoundCue.uiTap,
+            SoundCue.uiTap,
+            SoundCue.uiTap,
+          ]),
         );
 
         // Given — Create a real saved session by playing one move and returning

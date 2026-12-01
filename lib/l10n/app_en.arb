@@ -242,6 +242,26 @@
   "@themeDark": {
     "description": "Option label for the dark theme."
   },
+  "settingsLanguageTitle": "Language",
+  "@settingsLanguageTitle": {
+    "description": "Section title for language preferences in Settings."
+  },
+  "settingsLanguageLabel": "App language",
+  "@settingsLanguageLabel": {
+    "description": "Label describing the language selector in Settings."
+  },
+  "languageSystem": "System",
+  "@languageSystem": {
+    "description": "Option label for following the device system language."
+  },
+  "languageEnglish": "English",
+  "@languageEnglish": {
+    "description": "Option label for English localization."
+  },
+  "languageSpanish": "Español",
+  "@languageSpanish": {
+    "description": "Option label for Spanish localization."
+  },
   "settingsSaveWarning": "Could not save your preferences. Changes still apply for this session.",
   "@settingsSaveWarning": {
     "description": "Non-blocking warning shown in Settings when saving preferences to local storage fails."
