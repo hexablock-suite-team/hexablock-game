@@ -5,7 +5,7 @@ HexaBlock Suite is built around **one generic hexagonal engine** (`lib/domain/en
 Adding a new game variant (such as `hexa_fit` or a future fourth variant, alongside existing `hexa_lines` and `hexa_merge`) is strictly additive across layers (`ADR-0002`, `ADR-0003`, `ADR-0007`, `ADR-0008`). You **never edit**:
 
 - `lib/domain/engine/**` (`GameEngine`, `Board`, `IGameRules`, `GameEngineAssembler`, `GameVariantRegistry`)
-- `lib/application/**` (`LoadHomeUseCase`, `StartGameUseCase`, `SubmitMoveUseCase`, `UndoMoveUseCase`, `PersistSessionUseCase`, `RecordGameResultUseCase`)
+- `lib/application/**` (`LoadHomeUseCase`, `StartGameUseCase`, `SubmitMoveUseCase`, `UndoMoveUseCase`, `PersistSessionUseCase`, `RecordGameResultUseCase`, `SoundCue`, `AudioGameObserver`, `EngineSoundMapper`, `SoundEventMapperRegistry`)
 - `lib/adapters/presentation/home_view_model.dart` or `game_view_model.dart`
 - `lib/adapters/persistence/progress_row_mapper.dart`, `saved_session_mapper.dart`, or `session_state_codec_registry.dart`
 - `lib/infrastructure/persistence/app_database.dart`, `sqlite_progress_repository.dart`, or `sqlite_saved_session_repository.dart`
@@ -46,6 +46,10 @@ Isolate variant-specific state projection and pure-Dart interaction helpers behi
 3. **Optional Session State Codec (`lib/adapters/persistence/<variant>_session_state_codec.dart`):**
    - If the variant supports resuming mid-game `SavedSession`s, implement `ISessionStateCodec<TState>` (validating decoded fields and throwing `SavedSessionFormatException` on corrupt payloads) and export it from `lib/adapters/adapters.dart`.
    - `Progress` and per-level `LevelRecord` SQLite persistence work automatically via `ProgressRowMapper` even if no session state codec is registered yet (`SqliteSavedSessionRepository` safely no-ops for unregistered `gameId`s).
+4. **Optional Sound Cues & Event Mapper (`lib/adapters/audio/`) — (`ADR-0010`):**
+   - Declare variant-specific `SoundCue` constants (e.g., `static const SoundCue myCue = SoundCue('<variant>.my_cue')`) in `lib/adapters/audio/<variant>_sound_cues.dart` without modifying `SoundCue` in `lib/application/audio/sound_cue.dart`.
+   - Implement `ISoundEventMapper` (`List<SoundCue> map(List<IDomainEvent> events)`) in `lib/adapters/audio/<variant>_sound_mapper.dart` and export it from `lib/adapters/adapters.dart`. `AudioGameObserver` automatically coalesces all domain events emitted synchronously in a single turn tick into one batch before invoking your mapper.
+   - `EngineSoundMapper` already handles `MoveUndone` (`SoundCue.undo`), `MoveRedone` (`SoundCue.redo`), `Victory` (`SoundCue.victory`), and `GameOver` (`SoundCue.gameOver`) while keeping `MovePlayed` silent, and `GameViewModel` plays `SoundCue.invalidMove` on any domain `Rejection`. Variants without a registered `ISoundEventMapper` degrade silently.
 
 ### 3. Infrastructure UI, Localization & DI (`lib/infrastructure/` & `lib/l10n/`)
 
@@ -59,15 +63,19 @@ Bind the typed domain factory and pure-Dart presenter to the shared Flutter shel
    - Extend `IVariantUiAdapter`:
      - `gameId` — matches the domain factory's canonical `gameId`.
      - `localizedTitle(AppLocalizations l10n)` and `localizedDescription(AppLocalizations l10n)` — consumed automatically by `HomeScreen`, `GameScreen`, and `localizedVariantCopy(...)` with zero `switch (gameId)` statements.
-     - `createController(WidgetRef ref)` — wires `StartGameUseCase`, `SubmitMoveUseCase`, `UndoMoveUseCase`, `GameViewModel`, and `<Variant>Presenter` from root Riverpod providers.
+     - `createController(WidgetRef ref)` — wires `StartGameUseCase` (passing `observerFactory` with `AudioGameObserver` using `audioServiceProvider` and `soundEventMapperRegistryProvider`), `SubmitMoveUseCase`, `UndoMoveUseCase`, `GameViewModel` (with `audioService`), and `<Variant>Presenter` from root Riverpod providers.
      - `buildPlayArea(BuildContext context, IGameSessionController controller, GameViewState<Object?> state)` — mounts the shared `HexBoardWidget` (`ADR-0005`, supporting optional `cellLabels` / `cellLabelColors` for numeric/symbolic tile variants like Hexa Merge) and variant-specific controls/gestures.
      - Optional `localizeRejection(AppLocalizations l10n, Rejection rejection)` — returns variant-specific localized copy for domain `Rejection`s (e.g., Hexa Lines piece placement vs. Hexa Merge blocked slide); defaults to `null` so `GameScreen` falls back to variant-neutral copy.
      - Optional `buildHudAccessory(BuildContext context, IGameSessionController controller)` — returns an optional variant HUD badge (e.g., Hexa Lines `Streak` badge or Hexa Merge `Target` tile badge) rendered inside the shared `GameScreen` HUD bar; defaults to `null`.
    - `GameScreen` automatically shows or hides the AppBar Undo control based on `GameViewState.supportsUndo` / `canUndo` and delegates taps to `IGameSessionController.undo()`.
-3. **Composition-Root Registration (`lib/infrastructure/di/providers.dart`):**
+3. **Offline Audio Assets (`assets/audio/` & `tool/generate_audio_assets.py`):**
+   - Add deterministic `.wav` asset generators to `tool/generate_audio_assets.py` and run it to write bundled files under `assets/audio/`.
+   - Register each new `SoundCue -> 'audio/<file>.wav'` mapping in `soundAssetRegistryProvider` (`SoundAssetRegistry`). Unregistered cues degrade silently without throwing.
+4. **Composition-Root Registration (`lib/infrastructure/di/providers.dart`):**
    - Register `<Variant>Factory()` in `gameVariantRegistryProvider`.
    - Register `<Variant>UiAdapter()` in `variantUiRegistryProvider`.
    - If the variant implements `ISessionStateCodec<TState>`, register `const <Variant>SessionStateCodec()` in `sessionStateCodecRegistryProvider`.
+   - If the variant implements `ISoundEventMapper`, register `<Variant>SoundMapper()` by `gameId` in `soundEventMapperRegistryProvider` (`SoundEventMapperRegistry`).
 
 Once registered in those providers, the variant automatically appears on `HomeScreen`, persists `Progress` / `LevelRecord`s and resumable `SavedSession`s in SQLite (`ADR-0009`), participates in progress/resume/undo flows (`LoadHomeUseCase`, `PersistSessionUseCase`, `RecordGameResultUseCase`, `UndoMoveUseCase`), and launches into the shared `GameScreen` shell.
 
