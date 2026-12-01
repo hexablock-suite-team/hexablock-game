@@ -6,6 +6,7 @@ import 'package:hexa/application/application.dart';
 import 'package:hexa/domain/domain.dart';
 import 'package:hexa/infrastructure/di/providers.dart';
 import 'package:hexa/infrastructure/ui/l10n/variant_l10n.dart';
+import 'package:hexa/infrastructure/ui/settings/settings_screen.dart';
 import 'package:hexa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -71,6 +72,27 @@ final class _GameScreenState extends ConsumerState<GameScreen> {
     super.dispose();
   }
 
+  Future<void> _openSettings() async {
+    unawaited(ref.read(audioServiceProvider).play(SoundCue.uiTap));
+    final controller = _controller;
+    final state = _state;
+    final shouldPause =
+        controller != null &&
+        state != null &&
+        !state.isLoading &&
+        state.status == GameStatus.playing;
+    if (shouldPause) {
+      controller.pause();
+    }
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+    );
+    if (!mounted) return;
+    if (shouldPause && controller.state.status == GameStatus.playing) {
+      controller.resume();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -104,10 +126,17 @@ final class _GameScreenState extends ConsumerState<GameScreen> {
                   state.canUndo &&
                       !state.isResolving &&
                       !state.isLoading &&
+                      !state.isPaused &&
                       state.status == GameStatus.playing
                   ? () => unawaited(controller.undo())
                   : null,
             ),
+          IconButton(
+            key: const Key('game_settings_button'),
+            icon: const Icon(Icons.settings_outlined),
+            tooltip: l10n.settingsTitle,
+            onPressed: () => unawaited(_openSettings()),
+          ),
         ],
       ),
       body: SafeArea(

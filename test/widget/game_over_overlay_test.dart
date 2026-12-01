@@ -370,6 +370,12 @@ final class _InstantVictoryController implements IGameSessionController {
   Future<void> undo() async {}
 
   @override
+  void pause() {}
+
+  @override
+  void resume() {}
+
+  @override
   void completeResolution() {}
 
   @override

@@ -27,6 +27,7 @@ final class GameViewState<TBoardView> {
   final GameStatus status;
   final bool isLoading;
   final bool isResolving;
+  final bool isPaused;
   final TBoardView? boardView;
   final Rejection? lastRejection;
   final List<IDomainEvent> lastEvents;
@@ -46,6 +47,7 @@ final class GameViewState<TBoardView> {
     this.status = GameStatus.playing,
     this.isLoading = false,
     this.isResolving = false,
+    this.isPaused = false,
     this.boardView,
     this.lastRejection,
     Iterable<IDomainEvent> lastEvents = const <IDomainEvent>[],
@@ -69,6 +71,7 @@ final class GameViewState<TBoardView> {
     GameStatus? status,
     bool? isLoading,
     bool? isResolving,
+    bool? isPaused,
     Object? boardView = _sentinel,
     Object? lastRejection = _sentinel,
     Iterable<IDomainEvent>? lastEvents,
@@ -87,6 +90,7 @@ final class GameViewState<TBoardView> {
     status: status ?? this.status,
     isLoading: isLoading ?? this.isLoading,
     isResolving: isResolving ?? this.isResolving,
+    isPaused: isPaused ?? this.isPaused,
     boardView: identical(boardView, _sentinel)
         ? this.boardView
         : boardView as TBoardView?,
@@ -118,6 +122,7 @@ final class GameViewState<TBoardView> {
         other.status != status ||
         other.isLoading != isLoading ||
         other.isResolving != isResolving ||
+        other.isPaused != isPaused ||
         other.boardView != boardView ||
         other.lastRejection != lastRejection ||
         other.errorCode != errorCode ||
@@ -145,6 +150,7 @@ final class GameViewState<TBoardView> {
     status,
     isLoading,
     isResolving,
+    isPaused,
     boardView,
     lastRejection,
     Object.hashAll(lastEvents),
@@ -160,5 +166,5 @@ final class GameViewState<TBoardView> {
   String toString() =>
       'GameViewState(gameId: $gameId, score: $score, bestScore: $bestScore, '
       'moveCount: $moveCount, status: $status, isLoading: $isLoading, '
-      'isResolving: $isResolving)';
+      'isResolving: $isResolving, isPaused: $isPaused)';
 }

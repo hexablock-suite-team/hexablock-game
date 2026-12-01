@@ -62,6 +62,16 @@ final class HexaLinesSessionController implements IGameSessionController {
     await viewModel.undo();
   }
 
+  @override
+  void pause() {
+    viewModel.pause();
+  }
+
+  @override
+  void resume() {
+    viewModel.resume();
+  }
+
   /// Submits a [PlacePiece] move for [slotIndex] anchored at axial [origin].
   Future<void> submitPlacePiece(int slotIndex, Coord origin) async {
     await viewModel.submitMove(
@@ -447,7 +457,7 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea>
   }
 
   void _onTraySlotTap(int index) {
-    if (widget.state.isResolving) {
+    if (widget.state.isResolving || widget.state.isPaused) {
       return;
     }
     if (index < 0 || index >= widget.boardView.tray.length) {
@@ -462,7 +472,7 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea>
   }
 
   void _onTrayPanStart(int index, DragStartDetails details) {
-    if (widget.state.isResolving) {
+    if (widget.state.isResolving || widget.state.isPaused) {
       return;
     }
     if (index < 0 || index >= widget.boardView.tray.length) {
@@ -479,7 +489,7 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea>
   }
 
   void _onTrayPanUpdate(int index, DragUpdateDetails details) {
-    if (widget.state.isResolving) {
+    if (widget.state.isResolving || widget.state.isPaused) {
       if (_draggingSlot != null) {
         setState(_resetDragFields);
       }
@@ -574,7 +584,7 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea>
   }
 
   void _onBoardCellTap(Coord coord) {
-    if (widget.state.isResolving) {
+    if (widget.state.isResolving || widget.state.isPaused) {
       return;
     }
     final slotIndex = _selectedSlot;
@@ -760,7 +770,7 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea>
               slotKeys: _traySlotKeys,
               selectedSlot: _selectedSlot,
               draggingSlot: _draggingSlot ?? _snapBackSlot,
-              isInputLocked: widget.state.isResolving,
+              isInputLocked: widget.state.isResolving || widget.state.isPaused,
               onSlotTap: _onTraySlotTap,
               onSlotPanStart: _onTrayPanStart,
               onSlotPanUpdate: _onTrayPanUpdate,
