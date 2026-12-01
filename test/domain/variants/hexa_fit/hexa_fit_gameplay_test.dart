@@ -5,6 +5,7 @@ import 'package:test/test.dart';
 import '../../../_support/builders/level_config_builder.dart';
 import '../../../_support/builders/piece_builder.dart';
 import '../../../_support/fakes/fake_clock.dart';
+import '../../../_support/fakes/fake_fit_level_catalog.dart';
 import '../../../_support/scenarios/engine_scenario.dart';
 
 /// Placeholder payload proving the factory re-stamps ids by level order.
@@ -41,7 +42,7 @@ EngineScenario<PieceId, FitMove, FitState> _assemble({
   LevelConfig<PieceId>? config,
   FakeClock? clock,
 }) => EngineScenario.assemble(
-  factory: HexaFitFactory(catalog: InMemoryFitLevelCatalog(const {})),
+  factory: HexaFitFactory(catalog: const FakeFitLevelCatalog()),
   config: config ?? _level(),
   clock: clock ?? FakeClock(),
 );
@@ -52,9 +53,7 @@ void main() {
       'should_expose_hexa_fit_timed_level_metadata_when_factory_is_created',
       () {
         // Given / When
-        final factory = HexaFitFactory(
-          catalog: InMemoryFitLevelCatalog(const {}),
-        );
+        final factory = HexaFitFactory(catalog: const FakeFitLevelCatalog());
 
         // Then
         expect(factory.gameId, equals('hexa_fit'));
@@ -93,9 +92,7 @@ void main() {
 
     test('should_reject_assembly_when_config_is_not_a_level_config', () {
       // Given
-      final factory = HexaFitFactory(
-        catalog: InMemoryFitLevelCatalog(const {}),
-      );
+      final factory = HexaFitFactory(catalog: const FakeFitLevelCatalog());
 
       // When / Then
       expect(
@@ -115,7 +112,7 @@ void main() {
             .build();
 
         // When
-        final state = HexaFitFactory(catalog: InMemoryFitLevelCatalog(const {}))
+        final state = HexaFitFactory(catalog: const FakeFitLevelCatalog())
             .createInitialState(config);
 
         // Then

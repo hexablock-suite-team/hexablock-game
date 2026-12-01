@@ -1,3 +1,4 @@
+export 'levels/in_memory_fit_level_catalog.dart';
 export 'persistence/level_record_dto.dart';
 export 'persistence/progress_dto.dart';
 export 'persistence/progress_mapper.dart';

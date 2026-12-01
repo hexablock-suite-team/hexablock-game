@@ -28,18 +28,8 @@ final class FitLevelGoals implements ILevelGoals {
   String toString() => 'FitLevelGoals(parMoves: $parMoves, parTime: $parTime)';
 }
 
-/// Domain port looking up Hexa Fit **Level** goals by level identifier.
+/// Domain port looking up Hexa Fit **Level** goals by level identifier;
+/// implemented in outer layers (ADR-0002).
 abstract interface class IFitLevelCatalog {
   FitLevelGoals? goalsFor(String levelId);
-}
-
-/// In-memory [IFitLevelCatalog] backed by a fixed map.
-final class InMemoryFitLevelCatalog implements IFitLevelCatalog {
-  final Map<String, FitLevelGoals> _goals;
-
-  InMemoryFitLevelCatalog(Map<String, FitLevelGoals> goals)
-    : _goals = Map<String, FitLevelGoals>.unmodifiable(goals);
-
-  @override
-  FitLevelGoals? goalsFor(String levelId) => _goals[levelId];
 }

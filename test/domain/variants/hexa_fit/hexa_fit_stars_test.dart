@@ -2,6 +2,8 @@ import 'package:hexa/domain/domain.dart';
 import 'package:hexa/domain/variants/hexa_fit/hexa_fit.dart';
 import 'package:test/test.dart';
 
+import '../../../_support/fakes/fake_fit_level_catalog.dart';
+
 void main() {
   const levelId = 'fit_1';
   final goals = FitLevelGoals(
@@ -10,9 +12,8 @@ void main() {
   );
 
   IProgressModel progressModel({Map<String, FitLevelGoals>? catalog}) =>
-      HexaFitFactory(
-        catalog: InMemoryFitLevelCatalog(catalog ?? {levelId: goals}),
-      ).createProgressModel();
+      HexaFitFactory(catalog: FakeFitLevelCatalog(catalog ?? {levelId: goals}))
+          .createProgressModel();
 
   GameResult win({
     required int moves,
