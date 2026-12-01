@@ -2,7 +2,7 @@
 
 **Repository:** hexablock-game — HexaBlock Suite Game (Flutter client)
 **Course:** Desarrollo de Software NRC 15671
-**Last updated:** 2026-11-30
+**Last updated:** 2026-12-01
 
 ---
 
@@ -23,6 +23,7 @@
 | Antigravity             | Gemini 4 Neon        | Spec #16 (Tickets #17–#21) TDD implementation making Hexa Merge playable end-to-end (generic Undo, UI adapter, controls, animations) and two-axis code-review fixes. |
 | Antigravity             | Gemini 4 Neon (High) | Issue #24 TDD implementation of local SQLite persistence (`Progress`, `LevelRecord`, `SavedSession`, codec registry, `SeededRandomSnapshot`, `kIsWeb` fallback, and ADR-0009). |
 | Claude Code             | Claude Opus 5.5      | Design interview (glossary), Spec (Issue #25), TDD implementation of the pure-Dart Hexa Fit domain variant, and two-axis code-review fixes. |
+| Claude Code             | Claude Opus 5.5      | Design interview to make Hexa Fit playable: glossary terms, ADR-0010, Spec (Issue #35) and tickets #36–#41. |
 
 ---
 
@@ -257,3 +258,20 @@
 **Team modifications:** None.
 
 **Lessons learned:** "Shortest way" for a hex rotation event means mapping the normalised step to the signed range `-2..3`, not echoing the raw input (a raw `7` or `-5` would still animate the long way). Running `dart format` on whole directories in a CRLF working copy rewrites unrelated files; format only the files a change touches.
+
+### Entry 014 — Design the playable Hexa Fit feature (Issue #35)
+
+**Task:** Plan how to make Hexa Fit playable end-to-end (levels, level list, play area, victory flow) plus the cross-variant redo and pause requirements, without implementing code yet.
+
+**Session Prompts (paraphrase):** Run a design interview ("grill with docs") on "make Hexa Fit playable", answering each round of questions; write ADR-0010 for the level catalog; turn the conversation into a spec on the issue tracker; break the spec into tracer-bullet tickets with blocking edges; require AAA `// Given / // When / // Then` comments and `should_<expected>_when_<condition>` test names; commit the docs on `feature/hexa-fit` and log the session.
+
+**Result obtained:**
+- **Decisions:** scope covers level list, play, victory, redo and pause; server-delivered levels deferred. Every accepted **Move** counts toward **Par**, while undo/redo rewind the count. Level-based variants have no **SavedSession**. Level list and **Level Status** are generic over `gameId`. Pause and redo are added once in the shared game screen for all variants.
+- **Glossary:** added **Par** and **Level Status**.
+- **ADR:** `docs/adr/0010-level-catalog-schema-and-generic-level-list.md` (single catalog document with a section per `gameId`, stored solutions verified by tests, generic level list, Par/undo trade-off), indexed in `docs/adr/README.md`, replacing the earlier "Level schema" candidate.
+- **Spec:** GitHub Issue #35 (`ready-for-agent`) with 52 user stories and four agreed test seams (catalog loader integration, level-list ViewModel, `GameViewModel` with the real Fit factory, widget robots).
+- **Tickets:** sub-issues #36 (level catalog) → #37 (level list) → #38 (play a level) → #39 (Par HUD and victory screen), plus unblocked #40 (redo) and #41 (pause), with native GitHub blocking edges.
+
+**Team modifications:** Chose a single catalog document with a per-`gameId` section over one file per level, to match the documented level schema rule; asked to keep the "play a level" ticket unsplit and redo/pause unblocked.
+
+**Lessons learned:** Checking the existing ADR index and `CLAUDE.md` before writing an ADR caught a contradiction with an already agreed answer (one file per level vs. one schema with per-`gameId` sections). Engine-owned counters (move count restored by undo snapshots) constrain variant scoring choices, so trade-offs such as "undo is free for Par" are worth recording rather than fixing with an engine edit.
