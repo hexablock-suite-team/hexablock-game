@@ -56,5 +56,8 @@
   "themeSystem": "Sistema",
   "themeLight": "Claro",
   "themeDark": "Oscuro",
-  "settingsSaveWarning": "No se pudieron guardar tus preferencias. Los cambios seguirán aplicándose en esta sesión."
+  "settingsSaveWarning": "No se pudieron guardar tus preferencias. Los cambios seguirán aplicándose en esta sesión.",
+  "settingsAudioTitle": "Audio",
+  "settingsSfxLabel": "Efectos de sonido",
+  "settingsSfxVolumeLabel": "Volumen"
 }

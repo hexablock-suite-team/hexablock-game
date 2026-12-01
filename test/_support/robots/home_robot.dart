@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hexa/application/ports/audio_service.dart';
 import 'package:hexa/application/ports/preferences_repository.dart';
 import 'package:hexa/application/ports/saved_session_repository.dart';
 import 'package:hexa/domain/domain.dart';
@@ -7,6 +8,7 @@ import 'package:hexa/infrastructure/app.dart';
 import 'package:hexa/infrastructure/di/providers.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../fakes/fake_audio_service.dart';
 import '../fakes/fake_preferences_repository.dart';
 import '../fakes/fake_progress_repository.dart';
 import '../fakes/fake_saved_session_repository.dart';
@@ -21,6 +23,7 @@ final class HomeRobot {
     required FakeProgressRepository progressRepository,
     ISavedSessionRepository? savedSessionRepository,
     IPreferencesRepository? preferencesRepository,
+    IAudioService? audioService,
     GameVariantRegistry? registry,
     Locale? locale,
     ThemeMode? themeMode,
@@ -35,6 +38,9 @@ final class HomeRobot {
           ),
           preferencesRepositoryProvider.overrideWithValue(
             preferencesRepository ?? FakePreferencesRepository(),
+          ),
+          audioServiceProvider.overrideWithValue(
+            audioService ?? FakeAudioService(),
           ),
           if (registry != null)
             gameVariantRegistryProvider.overrideWithValue(registry),

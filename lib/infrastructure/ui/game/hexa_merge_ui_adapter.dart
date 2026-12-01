@@ -227,7 +227,7 @@ final class HexaMergeUiAdapter extends IVariantUiAdapter {
   }
 }
 
-final class _HexaMergePlayArea extends StatelessWidget {
+final class _HexaMergePlayArea extends ConsumerWidget {
   final HexaMergeSessionController controller;
   final GameViewState<Object?> state;
   final HexaMergeBoardView boardView;
@@ -267,7 +267,7 @@ final class _HexaMergePlayArea extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return HexaMergeKeyboardHandler(
       slideEnabled: !_isInputLocked,
       undoEnabled: _canTriggerUndo,
@@ -296,7 +296,10 @@ final class _HexaMergePlayArea extends StatelessWidget {
           );
           final directionPad = HexaMergeDirectionPad(
             enabled: !_isInputLocked,
-            onDirectionSelected: _onDirectionSelected,
+            onDirectionSelected: (direction) {
+              unawaited(ref.read(audioServiceProvider).play(SoundCue.uiTap));
+              _onDirectionSelected(direction);
+            },
           );
 
           if (isWide) {

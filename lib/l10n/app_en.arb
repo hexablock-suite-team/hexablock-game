@@ -245,5 +245,17 @@
   "settingsSaveWarning": "Could not save your preferences. Changes still apply for this session.",
   "@settingsSaveWarning": {
     "description": "Non-blocking warning shown in Settings when saving preferences to local storage fails."
+  },
+  "settingsAudioTitle": "Audio",
+  "@settingsAudioTitle": {
+    "description": "Section title for audio preferences in Settings."
+  },
+  "settingsSfxLabel": "Sound effects",
+  "@settingsSfxLabel": {
+    "description": "Label for the sound effects mute toggle in Settings."
+  },
+  "settingsSfxVolumeLabel": "Volume",
+  "@settingsSfxVolumeLabel": {
+    "description": "Label for the sound effects volume slider in Settings."
   }
 }

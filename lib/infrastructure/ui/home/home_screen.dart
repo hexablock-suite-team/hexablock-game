@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hexa/adapters/adapters.dart';
+import 'package:hexa/application/application.dart';
 import 'package:hexa/infrastructure/di/providers.dart';
 import 'package:hexa/infrastructure/ui/game/game_screen.dart';
 import 'package:hexa/infrastructure/ui/game/variant_ui_registry.dart';
@@ -33,6 +36,7 @@ final class HomeScreen extends ConsumerWidget {
             icon: const Icon(Icons.settings_outlined),
             tooltip: l10n.settingsTitle,
             onPressed: () {
+              unawaited(ref.read(audioServiceProvider).play(SoundCue.uiTap));
               Navigator.of(context).push<void>(
                 MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
               );
@@ -159,6 +163,7 @@ final class HomeScreen extends ConsumerWidget {
     WidgetRef ref,
     String gameId,
   ) async {
+    unawaited(ref.read(audioServiceProvider).play(SoundCue.uiTap));
     final selected = ref
         .read(homeControllerProvider.notifier)
         .selectVariant(gameId);
@@ -166,7 +171,7 @@ final class HomeScreen extends ConsumerWidget {
 
     var resume = false;
     if (selected.hasSavedSession) {
-      final choice = await _showResumeSessionDialog(context);
+      final choice = await _showResumeSessionDialog(context, ref);
       if (choice == null || !context.mounted) {
         return;
       }
@@ -183,7 +188,7 @@ final class HomeScreen extends ConsumerWidget {
     }
   }
 
-  Future<bool?> _showResumeSessionDialog(BuildContext context) {
+  Future<bool?> _showResumeSessionDialog(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     return showDialog<bool>(
       context: context,
@@ -194,12 +199,18 @@ final class HomeScreen extends ConsumerWidget {
         actions: [
           OutlinedButton(
             key: const Key('resume_new_game_button'),
-            onPressed: () => Navigator.of(dialogContext).pop(false),
+            onPressed: () {
+              unawaited(ref.read(audioServiceProvider).play(SoundCue.uiTap));
+              Navigator.of(dialogContext).pop(false);
+            },
             child: Text(l10n.newGameAction),
           ),
           FilledButton(
             key: const Key('resume_continue_button'),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
+            onPressed: () {
+              unawaited(ref.read(audioServiceProvider).play(SoundCue.uiTap));
+              Navigator.of(dialogContext).pop(true);
+            },
             child: Text(l10n.continueAction),
           ),
         ],
