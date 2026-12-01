@@ -140,11 +140,24 @@ final updatePreferencesUseCaseProvider = Provider<UpdatePreferencesUseCase>((
   );
 });
 
+/// Composition-root registry mapping canonical `gameId`s to variant
+/// [ISoundEventMapper] implementations (`ADR-0010`, `RNF-01`).
+final soundEventMapperRegistryProvider = Provider<SoundEventMapperRegistry>((
+  ref,
+) {
+  return SoundEventMapperRegistry();
+});
+
 /// Composition-root registry mapping logical [SoundCue] IDs to bundled offline
 /// audio assets (`ADR-0010`).
 final soundAssetRegistryProvider = Provider<SoundAssetRegistry>((ref) {
   return SoundAssetRegistry()
-    ..register(SoundCue.uiTap, 'audio/ui_tap.wav');
+    ..register(SoundCue.uiTap, 'audio/ui_tap.wav')
+    ..register(SoundCue.undo, 'audio/undo.wav')
+    ..register(SoundCue.redo, 'audio/redo.wav')
+    ..register(SoundCue.invalidMove, 'audio/invalid_move.wav')
+    ..register(SoundCue.victory, 'audio/victory.wav')
+    ..register(SoundCue.gameOver, 'audio/game_over.wav');
 });
 
 /// Root offline SFX playback port (`ADR-0010`). Override with [FakeAudioService]

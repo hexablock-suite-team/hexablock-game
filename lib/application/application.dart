@@ -1,4 +1,8 @@
+export 'audio/audio_game_observer.dart';
+export 'audio/engine_sound_mapper.dart';
 export 'audio/sound_cue.dart';
+export 'audio/sound_event_mapper.dart';
+export 'audio/sound_event_mapper_registry.dart';
 export 'ports/audio_service.dart';
 export 'ports/preferences_repository.dart';
 export 'ports/progress_repository.dart';

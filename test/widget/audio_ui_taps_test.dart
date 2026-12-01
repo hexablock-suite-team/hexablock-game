@@ -158,6 +158,8 @@ void main() {
         // When — Trigger Game Over again and tap overlay Home
         await robot.placePieceByTap(0, const Coord(0, 0));
         await tester.pumpAndSettle();
+        expect(audio.playedCues, equals(const <SoundCue>[SoundCue.gameOver]));
+        audio.clear();
         await robot.tapOverlayHome();
 
         // Then

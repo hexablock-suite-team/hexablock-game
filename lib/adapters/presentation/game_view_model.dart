@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:hexa/application/application.dart';
 import 'package:hexa/domain/domain.dart';
 
@@ -29,12 +31,14 @@ final class GameViewModel<
   >
   _undoMoveUseCase;
   final IVariantPresenter<TState, TBoardView> _presenter;
+  final IAudioService? _audioService;
   final List<GameStateListener<TBoardView>> _listeners =
       <GameStateListener<TBoardView>>[];
 
   GameViewState<TBoardView> _state;
   RunningGame<TCell, TMove, TState>? _runningGame;
   bool _isUndoing = false;
+  bool _disposed = false;
 
   GameViewModel({
     required String gameId,
@@ -51,6 +55,7 @@ final class GameViewModel<
     >?
     undoMoveUseCase,
     required this._presenter,
+    this._audioService,
   }) : _submitMoveUseCase =
            submitMoveUseCase ?? SubmitMoveUseCase<TCell, TMove, TState>(),
        _undoMoveUseCase =
@@ -68,6 +73,9 @@ final class GameViewModel<
   }
 
   void dispose() {
+    _disposed = true;
+    _runningGame?.dispose();
+    _runningGame = null;
     _listeners.clear();
   }
 
@@ -80,6 +88,8 @@ final class GameViewModel<
     IClock? clock,
     bool resume = false,
   }) async {
+    _runningGame?.dispose();
+    _runningGame = null;
     _setState(
       _state.copyWith(
         isLoading: true,
@@ -102,6 +112,12 @@ final class GameViewModel<
       ),
     );
 
+    if (_disposed) {
+      output.runningGame.dispose();
+      return _state;
+    }
+
+    _runningGame?.dispose();
     _runningGame = output.runningGame;
     final session = output.runningGame.session;
     final boardView = _presenter.present(
@@ -240,6 +256,10 @@ final class GameViewModel<
             errorCode: null,
           ),
         );
+        final audioService = _audioService;
+        if (audioService != null) {
+          unawaited(_safePlay(audioService, SoundCue.invalidMove));
+        }
       }
     } catch (_) {
       if (!identical(_runningGame, running)) {
@@ -385,6 +405,14 @@ final class GameViewModel<
       return;
     }
     _setState(_state.copyWith(isResolving: false));
+  }
+
+  Future<void> _safePlay(IAudioService audioService, SoundCue cue) async {
+    try {
+      await audioService.play(cue);
+    } catch (_) {
+      // Audio playback failures must not disrupt gameplay state.
+    }
   }
 
   void _setState(GameViewState<TBoardView> next) {

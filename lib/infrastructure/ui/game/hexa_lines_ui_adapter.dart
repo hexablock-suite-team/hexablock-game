@@ -168,11 +168,18 @@ final class HexaLinesUiAdapter extends IVariantUiAdapter {
   @override
   IGameSessionController createController(WidgetRef ref) {
     final persistSessionUseCase = ref.read(persistSessionUseCaseProvider);
+    final audioService = ref.read(audioServiceProvider);
+    final mapperRegistry = ref.read(soundEventMapperRegistryProvider);
     final startGameUseCase = StartGameUseCase<HexColor, PlacePiece, LinesState>(
       progressRepository: ref.read(progressRepositoryProvider),
       seedGenerator: ref.read(seedGeneratorProvider),
       savedSessionRepository: ref.read(savedSessionRepositoryProvider),
       persistSessionUseCase: persistSessionUseCase,
+      observerFactory: (gameId) => AudioGameObserver(
+        gameId: gameId,
+        audioService: audioService,
+        mapperRegistry: mapperRegistry,
+      ),
     );
     final submitMoveUseCase =
         SubmitMoveUseCase<HexColor, PlacePiece, LinesState>(
@@ -186,6 +193,7 @@ final class HexaLinesUiAdapter extends IVariantUiAdapter {
           startGameUseCase: startGameUseCase,
           submitMoveUseCase: submitMoveUseCase,
           presenter: _presenter,
+          audioService: audioService,
         );
     return HexaLinesSessionController(viewModel: viewModel);
   }

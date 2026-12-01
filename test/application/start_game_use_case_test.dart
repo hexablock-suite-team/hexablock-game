@@ -4,6 +4,7 @@ import 'package:hexa/domain/variants/hexa_lines/hexa_lines.dart';
 import 'package:test/test.dart';
 
 import '../_support/builders/board_builder.dart';
+import '../_support/fakes/fake_audio_service.dart';
 import '../_support/fakes/fake_cell.dart';
 import '../_support/fakes/fake_clock.dart';
 import '../_support/fakes/fake_move.dart';
@@ -381,6 +382,110 @@ void main() {
         // Then
         expect(output.runningGame.seed, 333);
         expect(output.runningGame.session.status, GameStatus.playing);
+      },
+    );
+
+    test(
+      'should_subscribe_audio_observer_when_started_and_dispose_on_running_game_dispose',
+      () async {
+        // Given
+        final factory = _makeFakeVariantFactory(
+          gameId: 'observed_variant',
+          historyBuilder: () => BoundedUndoHistory<FakeState>(limit: 1),
+        );
+        final audioService = FakeAudioService();
+        final createdObservers = <AudioGameObserver>[];
+        final useCase = StartGameUseCase<FakeCell, FakeMove, FakeState>(
+          progressRepository: FakeProgressRepository(),
+          seedGenerator: FakeSeedGenerator(const [404]),
+          observerFactory: (gameId) {
+            final observer = AudioGameObserver(
+              gameId: gameId,
+              audioService: audioService,
+            );
+            createdObservers.add(observer);
+            return observer;
+          },
+        );
+
+        // When — Start game and submit a move + undo
+        final output = await useCase(StartGameInput(factory: factory));
+        output.runningGame.engine.submit(
+          const FakeMove.place(Coord(0, 0), 'A'),
+        );
+        expect(output.runningGame.undoable!.undo(), isTrue);
+        await Future<void>.delayed(Duration.zero);
+
+        // Then — Observer subscribed and emitted undo cue
+        expect(createdObservers, hasLength(1));
+        expect(createdObservers.single.isDisposed, isFalse);
+        expect(audioService.playedCues, const <SoundCue>[SoundCue.undo]);
+
+        // When — Dispose RunningGame (idempotently) and emit another event
+        output.runningGame.dispose();
+        output.runningGame.dispose();
+        output.runningGame.engine.submit(const FakeMove.win());
+        await Future<void>.delayed(Duration.zero);
+
+        // Then — Observer disposed and unsubscribed; no further cues played
+        expect(createdObservers.single.isDisposed, isTrue);
+        expect(audioService.playedCues, const <SoundCue>[SoundCue.undo]);
+      },
+    );
+
+    test(
+      'should_subscribe_and_clean_up_observer_when_resuming_saved_session',
+      () async {
+        // Given
+        final factory = _makeFakeVariantFactory(
+          gameId: 'resumed_observed',
+          historyBuilder: () => BoundedUndoHistory<FakeState>(limit: 1),
+        );
+        final savedSessionRepo = FakeSavedSessionRepository();
+        final persistUseCase = PersistSessionUseCase(
+          savedSessionRepository: savedSessionRepo,
+        );
+        final audioService = FakeAudioService();
+        final createdObservers = <AudioGameObserver>[];
+        final useCase = StartGameUseCase<FakeCell, FakeMove, FakeState>(
+          progressRepository: FakeProgressRepository(),
+          seedGenerator: FakeSeedGenerator(const [505]),
+          savedSessionRepository: savedSessionRepo,
+          persistSessionUseCase: persistUseCase,
+          observerFactory: (gameId) {
+            final observer = AudioGameObserver(
+              gameId: gameId,
+              audioService: audioService,
+            );
+            createdObservers.add(observer);
+            return observer;
+          },
+        );
+
+        final first = (await useCase(StartGameInput(factory: factory))).runningGame;
+        first.engine.submit(const FakeMove.place(Coord(0, 0), 'A'));
+        await persistUseCase(PersistSessionInput.checkpoint(first));
+        first.dispose();
+        audioService.clear();
+
+        // When — Resume session and reach GameOver
+        final resumed = (await useCase(
+          StartGameInput(factory: factory, resume: true),
+        )).runningGame;
+        resumed.engine.submit(const FakeMove.lose());
+        await Future<void>.delayed(Duration.zero);
+
+        // Then — Resumed engine subscribed a fresh observer and plays gameOver
+        expect(createdObservers, hasLength(2));
+        expect(createdObservers[0].isDisposed, isTrue);
+        expect(createdObservers[1].isDisposed, isFalse);
+        expect(audioService.playedCues, const <SoundCue>[SoundCue.gameOver]);
+
+        // When — Dispose resumed session
+        resumed.dispose();
+
+        // Then
+        expect(createdObservers[1].isDisposed, isTrue);
       },
     );
   });

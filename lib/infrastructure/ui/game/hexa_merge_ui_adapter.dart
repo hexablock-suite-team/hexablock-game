@@ -190,11 +190,18 @@ final class HexaMergeUiAdapter extends IVariantUiAdapter {
   @override
   IGameSessionController createController(WidgetRef ref) {
     final persistSessionUseCase = ref.read(persistSessionUseCaseProvider);
+    final audioService = ref.read(audioServiceProvider);
+    final mapperRegistry = ref.read(soundEventMapperRegistryProvider);
     final startGameUseCase = StartGameUseCase<Tile, Slide, MergeState<Tile>>(
       progressRepository: ref.read(progressRepositoryProvider),
       seedGenerator: ref.read(seedGeneratorProvider),
       savedSessionRepository: ref.read(savedSessionRepositoryProvider),
       persistSessionUseCase: persistSessionUseCase,
+      observerFactory: (gameId) => AudioGameObserver(
+        gameId: gameId,
+        audioService: audioService,
+        mapperRegistry: mapperRegistry,
+      ),
     );
     final submitMoveUseCase = SubmitMoveUseCase<Tile, Slide, MergeState<Tile>>(
       recordGameResultUseCase: ref.read(recordGameResultUseCaseProvider),
@@ -211,6 +218,7 @@ final class HexaMergeUiAdapter extends IVariantUiAdapter {
           submitMoveUseCase: submitMoveUseCase,
           undoMoveUseCase: undoMoveUseCase,
           presenter: _presenter,
+          audioService: audioService,
         );
     return HexaMergeSessionController(viewModel: viewModel);
   }

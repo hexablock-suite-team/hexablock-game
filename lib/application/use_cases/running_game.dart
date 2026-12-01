@@ -15,15 +15,18 @@ final class RunningGame<
   final SeededRandom rng;
   final IProgressModel progressModel;
   final String? levelId;
+  final List<void Function()> _disposers;
+  bool _disposed = false;
 
-  const RunningGame({
+  RunningGame({
     required this.gameId,
     required this.seed,
     required this.assembled,
     required this.rng,
     this.progressModel = const HighScoreProgress(),
     this.levelId,
-  });
+    List<void Function()> onDispose = const <void Function()>[],
+  }) : _disposers = List<void Function()>.of(onDispose);
 
   IGameEngine<TCell, TMove, TState> get engine => assembled.engine;
 
@@ -34,4 +37,33 @@ final class RunningGame<
   IRandomSeeded? get seeded => assembled.seeded;
 
   GameSession<TState> get session => assembled.engine.session;
+
+  bool get isDisposed => _disposed;
+
+  /// Registers a cleanup callback to invoke once when [dispose] runs.
+  void addDisposer(void Function() disposer) {
+    if (_disposed) {
+      disposer();
+      return;
+    }
+    _disposers.add(disposer);
+  }
+
+  /// Releases session-scoped resources (such as subscribed engine observers).
+  /// Safe to call multiple times.
+  void dispose() {
+    if (_disposed) {
+      return;
+    }
+    _disposed = true;
+    final snapshot = List<void Function()>.of(_disposers);
+    _disposers.clear();
+    for (final disposer in snapshot) {
+      try {
+        disposer();
+      } catch (_) {
+        // Ensure every disposer runs without propagating errors.
+      }
+    }
+  }
 }
