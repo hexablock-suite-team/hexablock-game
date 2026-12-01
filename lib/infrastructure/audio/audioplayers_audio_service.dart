@@ -26,14 +26,12 @@ final class AudioplayersAudioService implements IAudioService {
   bool _disposed = false;
 
   AudioplayersAudioService({
-    required SoundAssetRegistry assetRegistry,
+    required this._assetRegistry,
     int poolSize = defaultPoolSize,
-    bool sfxEnabled = true,
+    this._sfxEnabled = true,
     double sfxVolume = AppPreferences.defaultSfxVolume,
     AudioPlayer Function()? playerFactory,
-  }) : _assetRegistry = assetRegistry,
-       _poolSize = poolSize < 1 ? 1 : poolSize,
-       _sfxEnabled = sfxEnabled,
+  }) : _poolSize = poolSize < 1 ? 1 : poolSize,
        _sfxVolume = sfxVolume.isFinite
            ? sfxVolume.clamp(0.0, 1.0).toDouble()
            : AppPreferences.defaultSfxVolume,

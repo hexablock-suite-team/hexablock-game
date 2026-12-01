@@ -12,10 +12,9 @@ final class FakeAudioService implements IAudioService {
   bool disposed = false;
 
   FakeAudioService({
-    bool sfxEnabled = true,
+    this._sfxEnabled = true,
     double sfxVolume = AppPreferences.defaultSfxVolume,
-  }) : _sfxEnabled = sfxEnabled,
-       _sfxVolume = sfxVolume.isFinite
+  }) : _sfxVolume = sfxVolume.isFinite
            ? sfxVolume.clamp(0.0, 1.0).toDouble()
            : AppPreferences.defaultSfxVolume;
 

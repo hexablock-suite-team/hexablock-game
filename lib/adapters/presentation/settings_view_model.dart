@@ -20,8 +20,8 @@ final class SettingsViewModel {
   SettingsViewModel({
     required this._loadPreferencesUseCase,
     required this._updatePreferencesUseCase,
-    IAudioService? audioService,
-  }) : _audioService = audioService;
+    this._audioService,
+  });
 
   SettingsViewState get state => _state;
 
