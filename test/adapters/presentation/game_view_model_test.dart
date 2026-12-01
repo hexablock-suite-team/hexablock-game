@@ -7,6 +7,7 @@ import 'package:hexa/domain/variants/hexa_lines/hexa_lines.dart';
 import 'package:test/test.dart';
 
 import '../../_support/builders/board_builder.dart';
+import '../../_support/fakes/fake_audio_service.dart';
 import '../../_support/fakes/fake_cell.dart';
 import '../../_support/fakes/fake_move.dart';
 import '../../_support/fakes/fake_progress_repository.dart';
@@ -1424,6 +1425,140 @@ void main() {
 
         final afterUndoAttempt = await resumedVm.undo();
         expect(afterUndoAttempt.moveCount, 1);
+      },
+    );
+  });
+
+  group('GameViewModel audio & observer lifecycle', () {
+    test(
+      'should_play_invalid_move_cue_when_any_variant_returns_domain_rejection',
+      () async {
+        // Given — HexaLines ViewModel and generic StubVariant ViewModel with FakeAudioService
+        final audioService = FakeAudioService();
+        final linesFactory = HexaLinesFactory(
+          boardRadius: 4,
+          catalog: <Piece<HexColor>>[_singleCellPiece],
+        );
+        final linesVm =
+            GameViewModel<HexColor, PlacePiece, LinesState, HexaLinesBoardView>(
+              gameId: linesFactory.gameId,
+              factory: linesFactory,
+              startGameUseCase: StartGameUseCase<HexColor, PlacePiece, LinesState>(
+                progressRepository: FakeProgressRepository(),
+                seedGenerator: FakeSeedGenerator(const [42]),
+              ),
+              presenter: const HexaLinesPresenter(),
+              audioService: audioService,
+            );
+        await linesVm.start();
+
+        final stubFactory = StubVariantFactory<FakeCell, FakeMove, FakeState>(
+          gameId: 'fake_audio_variant',
+          mode: GameMode.endless,
+          rulesBuilder: (rng) => StubRules(rng: rng),
+          scoring: const FixedScoringPolicy(10),
+          initialStateBuilder: (_) =>
+              FakeState(board: BoardBuilder.hex<FakeCell>(radius: 1).build()),
+        );
+        final stubVm =
+            GameViewModel<FakeCell, FakeMove, FakeState, Map<Coord, FakeCell>>(
+              gameId: stubFactory.gameId,
+              factory: stubFactory,
+              startGameUseCase: StartGameUseCase<FakeCell, FakeMove, FakeState>(
+                progressRepository: FakeProgressRepository(),
+                seedGenerator: FakeSeedGenerator(const [43]),
+              ),
+              presenter: const _FakeBoardPresenter(),
+              audioService: audioService,
+            );
+        await stubVm.start();
+
+        // When — Accepted move followed by domain rejections across both variants
+        await linesVm.submitMove(
+          const PlacePiece(slotIndex: 0, origin: Coord(0, 0)),
+        );
+        expect(audioService.playedCues, isEmpty);
+
+        final linesRejected = await linesVm.submitMove(
+          const PlacePiece(slotIndex: 1, origin: Coord(0, 0)),
+        );
+        final stubRejected = await stubVm.submitMove(const FakeMove.invalid());
+
+        // Then
+        expect(linesRejected.lastRejection, Rejection.invalidMove);
+        expect(stubRejected.lastRejection, isNotNull);
+        expect(audioService.playedCues, const <SoundCue>[
+          SoundCue.invalidMove,
+          SoundCue.invalidMove,
+        ]);
+      },
+    );
+
+    test(
+      'should_dispose_previous_observer_when_restarting_or_disposing_view_model_and_emit_lifecycle_cues',
+      () async {
+        // Given
+        final audioService = FakeAudioService();
+        final observers = <AudioGameObserver>[];
+        final factory = StubVariantFactory<FakeCell, FakeMove, FakeState>(
+          gameId: 'lifecycle_audio',
+          mode: GameMode.endless,
+          rulesBuilder: (rng) => StubRules(rng: rng),
+          scoring: const FixedScoringPolicy(10),
+          initialStateBuilder: (_) =>
+              FakeState(board: BoardBuilder.hex<FakeCell>(radius: 1).build()),
+          historyBuilder: () =>
+              BoundedUndoHistory<FakeState>(limit: 2, allowRedo: false),
+        );
+        final viewModel =
+            GameViewModel<FakeCell, FakeMove, FakeState, Map<Coord, FakeCell>>(
+              gameId: factory.gameId,
+              factory: factory,
+              startGameUseCase: StartGameUseCase<FakeCell, FakeMove, FakeState>(
+                progressRepository: FakeProgressRepository(),
+                seedGenerator: FakeSeedGenerator(const [1, 2]),
+                observerFactory: (gameId) {
+                  final observer = AudioGameObserver(
+                    gameId: gameId,
+                    audioService: audioService,
+                  );
+                  observers.add(observer);
+                  return observer;
+                },
+              ),
+              presenter: const _FakeBoardPresenter(),
+              audioService: audioService,
+            );
+
+        await viewModel.start();
+        await viewModel.submitMove(const FakeMove.place(Coord(0, 0), 'A'));
+        await viewModel.undo();
+        await Future<void>.delayed(Duration.zero);
+
+        expect(observers, hasLength(1));
+        expect(observers[0].isDisposed, isFalse);
+        expect(audioService.playedCues, const <SoundCue>[SoundCue.undo]);
+
+        // When — Restart via playAgain()
+        await viewModel.playAgain();
+
+        // Then — First observer unsubscribed & disposed; second active
+        expect(observers, hasLength(2));
+        expect(observers[0].isDisposed, isTrue);
+        expect(observers[1].isDisposed, isFalse);
+
+        // When — Trigger GameOver on second session, then dispose ViewModel
+        await viewModel.submitMove(const FakeMove.lose());
+        await Future<void>.delayed(Duration.zero);
+        expect(audioService.playedCues, const <SoundCue>[
+          SoundCue.undo,
+          SoundCue.gameOver,
+        ]);
+
+        viewModel.dispose();
+
+        // Then — Second observer also disposed
+        expect(observers[1].isDisposed, isTrue);
       },
     );
   });
