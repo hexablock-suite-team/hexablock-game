@@ -428,8 +428,7 @@ package "Variantes = INSTANCIACIONES (aqui solo hay clases nuevas, el motor no s
   class FitPieceRemoved <<Variant>>
   class FitPieceRotated <<Variant>>
   class "FitLevelGoals\n(parMoves : int, parTime : Duration)" as FitLevelGoals <<Variant>>
-  interface "IFitLevelCatalog\n+goalsFor(levelId) : FitLevelGoals?" as IFitLevelCatalog <<Variant>>
-  class InMemoryFitLevelCatalog <<Variant>>
+  interface "IFitLevelCatalog\n+goalsFor(levelId) : FitLevelGoals?" as IFitLevelCatalog <<Port>>
   class FitParStarRule <<Variant>>
 
   ' ---- Hexa Sort ----
@@ -559,7 +558,6 @@ HexaFitFactory   ..> HexaFitRules   : <<create>>
 HexaFitFactory   ..> HexaFitScoringPolicy : <<create>>
 HexaFitFactory   ..> FitParStarRule : <<create>>
 HexaFitFactory   o-- IFitLevelCatalog
-IFitLevelCatalog <|.. InMemoryFitLevelCatalog
 IFitLevelCatalog ..> FitLevelGoals
 FitParStarRule ..> IFitLevelCatalog
 IStarRule <|.. FitParStarRule

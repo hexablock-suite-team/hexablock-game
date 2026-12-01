@@ -225,3 +225,18 @@
 **Team modifications:** Chose the `Fit` prefix for moves/events during implementation. Applied code-review fixes: factory accepts `LevelConfig` with any piece payload type, deduplicated piece coordinate translation, added explicit deep-undo and best-score assertions.
 
 **Lessons learned:** Dart generics are reified, so an `is LevelConfig<PieceId>` check silently rejects configs a JSON loader would build as `LevelConfig<Object?>`; check the raw type and normalise the payload instead. Variant barrels share one namespace at composition roots, so variant-specific move/event names need a variant prefix. Making rotation a real move keeps it undoable without engine changes, at the cost of counting toward the move-based star par.
+
+### Entry 012 — Apply Hexa Fit code-review follow-ups (Issue #25)
+
+**Task:** Apply two code-review follow-ups to the Hexa Fit domain variant: report signed rotation steps in `FitPieceRotated`, and move the in-memory level catalog out of the domain to comply with ADR-0002.
+
+**Session Prompts (paraphrase):** Keep the signed rotation steps in `FitPieceRotated` (e.g. `-1` instead of `5`) so UI animations rotate the shortest way; move `InMemoryFitLevelCatalog` to `adapters/`, keeping `IFitLevelCatalog` in the domain; verify with `flutter test`, `flutter analyze` and the architecture check before committing.
+
+**Result obtained:**
+- `FitPieceRotated.steps` now carries the shortest signed equivalent turn (`-2..3`): `-1` stays `-1`, `4` becomes `-2`, `7` becomes `1`; covered by new/updated domain tests.
+- `InMemoryFitLevelCatalog` moved to `lib/adapters/levels/` (exported from `adapters.dart`) with its own adapter test; domain tests now use a hand-written `FakeFitLevelCatalog` in `test/_support/fakes/`; `IFitLevelCatalog` stays in the domain and is shown as a `<<Port>>` in `docs/domain-engine-class-diagram.puml`.
+- Verified `flutter analyze --fatal-infos`, `python3 tool/check_architecture.py` and the full `flutter test` suite (352 tests).
+
+**Team modifications:** None.
+
+**Lessons learned:** "Shortest way" for a hex rotation event means mapping the normalised step to the signed range `-2..3`, not echoing the raw input (a raw `7` or `-5` would still animate the long way). Running `dart format` on whole directories in a CRLF working copy rewrites unrelated files; format only the files a change touches.
