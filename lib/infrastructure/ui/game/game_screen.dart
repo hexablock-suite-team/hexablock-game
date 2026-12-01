@@ -73,6 +73,7 @@ final class _GameScreenState extends ConsumerState<GameScreen> {
   }
 
   Future<void> _openSettings() async {
+    unawaited(ref.read(audioServiceProvider).play(SoundCue.uiTap));
     final controller = _controller;
     final state = _state;
     final shouldPause =
