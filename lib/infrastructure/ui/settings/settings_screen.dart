@@ -17,8 +17,6 @@ final class SettingsScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final state = ref.watch(settingsControllerProvider);
     final prefs = state.preferences;
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
 
     return Scaffold(
       appBar: AppBar(
@@ -47,115 +45,10 @@ final class SettingsScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 16),
                 ],
-                Card(
+                _SfxAudioCard(
                   key: const Key('settings_audio_section'),
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(
-                              prefs.sfxEnabled
-                                  ? Icons.volume_up_outlined
-                                  : Icons.volume_off_outlined,
-                              color: colors.primary,
-                            ),
-                            const SizedBox(width: 12),
-                            Text(
-                              l10n.settingsAudioTitle,
-                              style: theme.textTheme.titleMedium,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                l10n.settingsSfxLabel,
-                                style: theme.textTheme.bodyLarge,
-                              ),
-                            ),
-                            Switch(
-                              key: const Key('settings_sfx_switch'),
-                              value: prefs.sfxEnabled,
-                              onChanged: (enabled) {
-                                unawaited(
-                                  ref
-                                      .read(settingsControllerProvider.notifier)
-                                      .setSfxEnabled(enabled)
-                                      .then((_) {
-                                        if (enabled) {
-                                          unawaited(
-                                            ref
-                                                .read(audioServiceProvider)
-                                                .play(SoundCue.uiTap),
-                                          );
-                                        }
-                                      }),
-                                );
-                              },
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                l10n.settingsSfxVolumeLabel,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: prefs.sfxEnabled
-                                      ? colors.onSurfaceVariant
-                                      : colors.onSurfaceVariant.withValues(
-                                          alpha: 0.5,
-                                        ),
-                                ),
-                              ),
-                            ),
-                            Text(
-                              '${(prefs.sfxVolume * 100).round()}%',
-                              style: theme.textTheme.labelLarge?.copyWith(
-                                color: prefs.sfxEnabled
-                                    ? colors.onSurface
-                                    : colors.onSurfaceVariant.withValues(
-                                        alpha: 0.5,
-                                      ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        Slider(
-                          key: const Key('settings_sfx_slider'),
-                          value: prefs.sfxVolume.clamp(0.0, 1.0).toDouble(),
-                          onChanged: prefs.sfxEnabled
-                              ? (value) {
-                                  unawaited(
-                                    ref
-                                        .read(
-                                          settingsControllerProvider.notifier,
-                                        )
-                                        .setSfxVolume(value),
-                                  );
-                                }
-                              : null,
-                          onChangeEnd: prefs.sfxEnabled
-                              ? (_) {
-                                  unawaited(
-                                    ref
-                                        .read(
-                                          settingsControllerProvider.notifier,
-                                        )
-                                        .previewSfxVolume(),
-                                  );
-                                }
-                              : null,
-                        ),
-                      ],
-                    ),
-                  ),
+                  sfxEnabled: prefs.sfxEnabled,
+                  sfxVolume: prefs.sfxVolume,
                 ),
                 const SizedBox(height: 16),
                 _SettingsChoiceCard<ThemePreference>(
@@ -211,6 +104,148 @@ final class SettingsScreen extends ConsumerWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+final class _SfxAudioCard extends ConsumerStatefulWidget {
+  final bool sfxEnabled;
+  final double sfxVolume;
+
+  const _SfxAudioCard({
+    super.key,
+    required this.sfxEnabled,
+    required this.sfxVolume,
+  });
+
+  @override
+  ConsumerState<_SfxAudioCard> createState() => _SfxAudioCardState();
+}
+
+final class _SfxAudioCardState extends ConsumerState<_SfxAudioCard> {
+  double? _draggingVolume;
+
+  @override
+  void didUpdateWidget(covariant _SfxAudioCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.sfxEnabled && _draggingVolume != null) {
+      _draggingVolume = null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final displayVolume = (_draggingVolume ?? widget.sfxVolume)
+        .clamp(0.0, 1.0)
+        .toDouble();
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  widget.sfxEnabled
+                      ? Icons.volume_up_outlined
+                      : Icons.volume_off_outlined,
+                  color: colors.primary,
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  l10n.settingsAudioTitle,
+                  style: theme.textTheme.titleMedium,
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l10n.settingsSfxLabel,
+                    style: theme.textTheme.bodyLarge,
+                  ),
+                ),
+                Switch(
+                  key: const Key('settings_sfx_switch'),
+                  value: widget.sfxEnabled,
+                  onChanged: (enabled) {
+                    unawaited(
+                      ref
+                          .read(settingsControllerProvider.notifier)
+                          .setSfxEnabled(enabled)
+                          .then((_) {
+                            if (enabled) {
+                              unawaited(
+                                ref
+                                    .read(audioServiceProvider)
+                                    .play(SoundCue.uiTap),
+                              );
+                            }
+                          }),
+                    );
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l10n.settingsSfxVolumeLabel,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: widget.sfxEnabled
+                          ? colors.onSurfaceVariant
+                          : colors.onSurfaceVariant.withValues(alpha: 0.5),
+                    ),
+                  ),
+                ),
+                Text(
+                  '${(displayVolume * 100).round()}%',
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: widget.sfxEnabled
+                        ? colors.onSurface
+                        : colors.onSurfaceVariant.withValues(alpha: 0.5),
+                  ),
+                ),
+              ],
+            ),
+            Slider(
+              key: const Key('settings_sfx_slider'),
+              value: displayVolume,
+              onChangeStart: widget.sfxEnabled
+                  ? (value) => setState(() => _draggingVolume = value)
+                  : null,
+              onChanged: widget.sfxEnabled
+                  ? (value) {
+                      setState(() => _draggingVolume = value);
+                      ref.read(audioServiceProvider).setSfxVolume(value);
+                    }
+                  : null,
+              onChangeEnd: widget.sfxEnabled
+                  ? (value) {
+                      setState(() => _draggingVolume = null);
+                      final notifier = ref.read(
+                        settingsControllerProvider.notifier,
+                      );
+                      unawaited(
+                        notifier
+                            .setSfxVolume(value)
+                            .then((_) => notifier.previewSfxVolume()),
+                      );
+                    }
+                  : null,
+            ),
+          ],
         ),
       ),
     );
