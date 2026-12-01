@@ -20,6 +20,7 @@ import 'variant_ui_adapter.dart';
 final class HexaLinesSessionController implements IGameSessionController {
   final GameViewModel<HexColor, PlacePiece, LinesState, HexaLinesBoardView>
   viewModel;
+  final IAudioService? audioService;
   final Map<
     GameSessionStateListener,
     GameStateListener<HexaLinesBoardView>
@@ -27,7 +28,7 @@ final class HexaLinesSessionController implements IGameSessionController {
   _listenerMap =
       <GameSessionStateListener, GameStateListener<HexaLinesBoardView>>{};
 
-  HexaLinesSessionController({required this.viewModel});
+  HexaLinesSessionController({required this.viewModel, this.audioService});
 
   @override
   GameViewState<Object?> get state => viewModel.state;
@@ -195,7 +196,10 @@ final class HexaLinesUiAdapter extends IVariantUiAdapter {
           presenter: _presenter,
           audioService: audioService,
         );
-    return HexaLinesSessionController(viewModel: viewModel);
+    return HexaLinesSessionController(
+      viewModel: viewModel,
+      audioService: audioService,
+    );
   }
 
   @override
@@ -214,6 +218,7 @@ final class HexaLinesUiAdapter extends IVariantUiAdapter {
       controller: controller,
       state: state,
       boardView: boardView,
+      audioService: controller.audioService,
       highlightDuration: highlightDuration,
       snapBackDuration: snapBackDuration,
       wideBreakpoint: _wideBreakpoint,
@@ -225,6 +230,7 @@ final class _HexaLinesPlayArea extends StatefulWidget {
   final HexaLinesSessionController controller;
   final GameViewState<Object?> state;
   final HexaLinesBoardView boardView;
+  final IAudioService? audioService;
   final Duration highlightDuration;
   final Duration snapBackDuration;
   final double wideBreakpoint;
@@ -233,6 +239,7 @@ final class _HexaLinesPlayArea extends StatefulWidget {
     required this.controller,
     required this.state,
     required this.boardView,
+    required this.audioService,
     required this.highlightDuration,
     required this.snapBackDuration,
     required this.wideBreakpoint,
@@ -388,21 +395,21 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea>
     return playAreaBox.globalToLocal(slotCenterGlobal);
   }
 
-  void _startSnapBack(int slotIndex, Offset pointerGlobal) {
+  bool _startSnapBack(int slotIndex, Offset pointerGlobal) {
     if (slotIndex < 0 || slotIndex >= widget.boardView.tray.length) {
-      return;
+      return false;
     }
     final piece = widget.boardView.tray[slotIndex];
     if (piece == null) {
-      return;
+      return false;
     }
     final playAreaObject = _playAreaKey.currentContext?.findRenderObject();
     if (playAreaObject is! RenderBox || !playAreaObject.hasSize) {
-      return;
+      return false;
     }
     final toSlotCenterLocal = _slotCenterInPlayArea(slotIndex, playAreaObject);
     if (toSlotCenterLocal == null) {
-      return;
+      return false;
     }
     final fromAnchorLocal = playAreaObject.globalToLocal(
       pointerGlobal + HexaLinesUiAdapter.dragTouchOffset,
@@ -413,6 +420,7 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea>
     _snapBackFromAnchorLocal = fromAnchorLocal;
     _snapBackToSlotCenterLocal = toSlotCenterLocal;
     _snapBackController.forward(from: 0.0);
+    return true;
   }
 
   void _resetDragFields() {
@@ -456,6 +464,22 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea>
     widget.controller.completeResolution();
   }
 
+  void _playCue(SoundCue cue) {
+    final audioService = widget.audioService;
+    if (audioService == null) {
+      return;
+    }
+    unawaited(_safePlayCue(audioService, cue));
+  }
+
+  Future<void> _safePlayCue(IAudioService audioService, SoundCue cue) async {
+    try {
+      await audioService.play(cue);
+    } catch (_) {
+      // Audio playback errors must never disrupt tray interactions.
+    }
+  }
+
   void _onTraySlotTap(int index) {
     if (widget.state.isResolving || widget.state.isPaused) {
       return;
@@ -466,9 +490,13 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea>
     if (widget.boardView.tray[index] == null) {
       return;
     }
+    final willSelect = _selectedSlot != index;
     setState(() {
-      _selectedSlot = _selectedSlot == index ? null : index;
+      _selectedSlot = willSelect ? index : null;
     });
+    if (willSelect) {
+      _playCue(HexaLinesSoundCues.piecePickup);
+    }
   }
 
   void _onTrayPanStart(int index, DragStartDetails details) {
@@ -486,6 +514,7 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea>
       _selectedSlot = null;
       _updateDragState(index, details.globalPosition);
     });
+    _playCue(HexaLinesSoundCues.piecePickup);
   }
 
   void _onTrayPanUpdate(int index, DragUpdateDetails details) {
@@ -517,14 +546,18 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea>
         targetOrigin != null &&
         wasValid;
 
+    var snappedBack = false;
     setState(() {
       _resetDragFields();
       if (shouldPlace) {
         _cancelSnapBack();
       } else if (releasePointerGlobal != null) {
-        _startSnapBack(index, releasePointerGlobal);
+        snappedBack = _startSnapBack(index, releasePointerGlobal);
       }
     });
+    if (snappedBack) {
+      _playCue(HexaLinesSoundCues.pieceSnapBack);
+    }
 
     if (!widget.state.isResolving && wasOverBoard && targetOrigin != null) {
       unawaited(_submitSlotPlacement(index, targetOrigin));
@@ -536,12 +569,16 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea>
       return;
     }
     final releasePointerGlobal = _dragPointerGlobal;
+    var snappedBack = false;
     setState(() {
       _resetDragFields();
       if (releasePointerGlobal != null) {
-        _startSnapBack(index, releasePointerGlobal);
+        snappedBack = _startSnapBack(index, releasePointerGlobal);
       }
     });
+    if (snappedBack) {
+      _playCue(HexaLinesSoundCues.pieceSnapBack);
+    }
   }
 
   void _updateDragState(int slotIndex, Offset pointerGlobal) {

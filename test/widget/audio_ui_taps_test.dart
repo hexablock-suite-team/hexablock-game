@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hexa/adapters/adapters.dart';
 import 'package:hexa/application/application.dart';
 import 'package:hexa/domain/domain.dart';
 import 'package:hexa/domain/variants/hexa_lines/hexa_lines.dart';
@@ -158,7 +159,14 @@ void main() {
         // When — Trigger Game Over again and tap overlay Home
         await robot.placePieceByTap(0, const Coord(0, 0));
         await tester.pumpAndSettle();
-        expect(audio.playedCues, equals(const <SoundCue>[SoundCue.gameOver]));
+        expect(
+          audio.playedCues,
+          equals(const <SoundCue>[
+            HexaLinesSoundCues.piecePickup,
+            HexaLinesSoundCues.piecePlace,
+            SoundCue.gameOver,
+          ]),
+        );
         audio.clear();
         await robot.tapOverlayHome();
 
