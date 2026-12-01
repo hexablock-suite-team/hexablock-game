@@ -1,4 +1,9 @@
+export 'levels/catalog_fit_level_catalog.dart';
+export 'levels/catalog_level_repository.dart';
+export 'levels/hexa_fit_level_mapper.dart';
 export 'levels/in_memory_fit_level_catalog.dart';
+export 'levels/level_document_source.dart';
+export 'levels/level_mapper.dart';
 export 'persistence/hexa_lines_session_state_codec.dart';
 export 'persistence/hexa_merge_session_state_codec.dart';
 export 'persistence/level_record_dto.dart';

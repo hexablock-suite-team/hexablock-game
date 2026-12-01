@@ -1,3 +1,4 @@
+export 'ports/level_catalog_repository.dart';
 export 'ports/progress_repository.dart';
 export 'ports/saved_session_repository.dart';
 export 'ports/seed_generator.dart';
