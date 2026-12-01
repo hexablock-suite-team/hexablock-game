@@ -82,8 +82,8 @@ final class StartGameUseCase<
     this._assembler = const GameEngineAssembler(),
     this._savedSessionRepository,
     this._persistSessionUseCase,
-    GameObserverFactory? observerFactory,
-  }) : _observerFactory = observerFactory;
+    this._observerFactory,
+  });
 
   @override
   Future<StartGameOutput<TCell, TMove, TState>> call(

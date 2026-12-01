@@ -386,7 +386,7 @@ void main() {
     );
 
     test(
-      'should_subscribe_audio_observer_on_start_and_unsubscribe_and_dispose_on_running_game_dispose',
+      'should_subscribe_audio_observer_when_started_and_dispose_on_running_game_dispose',
       () async {
         // Given
         final factory = _makeFakeVariantFactory(

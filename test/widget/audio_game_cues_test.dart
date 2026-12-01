@@ -31,7 +31,7 @@ VariantUiRegistry _singleCellLinesRegistry() {
 void main() {
   group('Audio game cues widget integration', () {
     testWidgets(
-      'should_register_all_core_audio_assets_in_sound_asset_registry_provider',
+      'should_register_all_core_audio_assets_when_reading_sound_asset_registry_provider',
       (tester) async {
         // Given
         final container = ProviderContainer();

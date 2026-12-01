@@ -55,12 +55,11 @@ final class GameViewModel<
     >?
     undoMoveUseCase,
     required this._presenter,
-    IAudioService? audioService,
+    this._audioService,
   }) : _submitMoveUseCase =
            submitMoveUseCase ?? SubmitMoveUseCase<TCell, TMove, TState>(),
        _undoMoveUseCase =
            undoMoveUseCase ?? UndoMoveUseCase<TCell, TMove, TState>(),
-       _audioService = audioService,
        _state = GameViewState<TBoardView>.initial(gameId);
 
   GameViewState<TBoardView> get state => _state;

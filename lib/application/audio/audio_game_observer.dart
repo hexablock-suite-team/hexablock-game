@@ -35,12 +35,10 @@ final class AudioGameObserver implements IDisposableGameObserver {
 
   AudioGameObserver({
     required this.gameId,
-    required IAudioService audioService,
-    SoundEventMapperRegistry? mapperRegistry,
-    ISoundEventMapper engineMapper = const EngineSoundMapper(),
-  }) : _audioService = audioService,
-       _mapperRegistry = mapperRegistry,
-       _engineMapper = engineMapper;
+    required this._audioService,
+    this._mapperRegistry,
+    this._engineMapper = const EngineSoundMapper(),
+  });
 
   bool get isDisposed => _disposed;
 
