@@ -1794,7 +1794,99 @@ void main() {
         expect(viewModel.state.isPaused, isFalse);
       },
     );
+
+    test(
+      'should_queue_pause_while_start_is_loading_complete_paused_and_resume_when_resumed',
+      () async {
+        // Given
+        final clock = FakeClock();
+        final readGate = Completer<void>();
+        final progressRepo = _GatedProgressRepository(readGate);
+        final factory = StubVariantFactory<FakeCell, FakeMove, FakeState>(
+          gameId: 'fake_timed_loading_pause',
+          mode: GameMode.endless,
+          isTimed: true,
+          rulesBuilder: (rng) => StubRules(rng: rng),
+          scoring: const FixedScoringPolicy(10),
+          initialStateBuilder: (_) =>
+              FakeState(board: BoardBuilder.hex<FakeCell>(radius: 1).build()),
+          historyBuilder: () =>
+              BoundedUndoHistory<FakeState>(limit: 2, allowRedo: false),
+        );
+        final viewModel =
+            GameViewModel<
+              FakeCell,
+              FakeMove,
+              FakeState,
+              Map<Coord, FakeCell>
+            >(
+              gameId: factory.gameId,
+              factory: factory,
+              startGameUseCase: StartGameUseCase<FakeCell, FakeMove, FakeState>(
+                progressRepository: progressRepo,
+                seedGenerator: FakeSeedGenerator(const [42]),
+              ),
+              presenter: const _FakeBoardPresenter(),
+            );
+
+        // When — Start loading and call pause() before start() completes
+        final startFuture = viewModel.start(clock: clock);
+        expect(viewModel.state.isLoading, isTrue);
+        expect(viewModel.state.canPause, isTrue);
+
+        viewModel.pause();
+        expect(viewModel.state.isLoading, isTrue);
+        expect(viewModel.state.isPaused, isTrue);
+
+        readGate.complete();
+        final started = await startFuture;
+
+        // Then — Start finishes already paused; timer is frozen and moves ignored
+        expect(started.isLoading, isFalse);
+        expect(started.isPaused, isTrue);
+        expect(started.status, GameStatus.playing);
+        expect(started.canPause, isTrue);
+        expect(started.elapsed, Duration.zero);
+
+        clock.advance(const Duration(seconds: 10));
+        final ignoredMove = await viewModel.submitMove(
+          const FakeMove.place(Coord(0, 0), 'A'),
+        );
+        expect(ignoredMove.moveCount, 0);
+        expect(ignoredMove.boardView, isEmpty);
+
+        // When — Resume and advance 4s before playing
+        viewModel.resume();
+        expect(viewModel.state.isPaused, isFalse);
+        clock.advance(const Duration(seconds: 4));
+        final afterMove = await viewModel.submitMove(
+          const FakeMove.place(Coord(0, 0), 'A'),
+        );
+
+        // Then — Only post-resume 4s accrued
+        expect(afterMove.moveCount, 1);
+        expect(afterMove.elapsed, const Duration(seconds: 4));
+      },
+    );
   });
+}
+
+final class _GatedProgressRepository implements IProgressRepository {
+  final Completer<void> readGate;
+
+  _GatedProgressRepository(this.readGate);
+
+  @override
+  Future<Progress?> get(String gameId) async {
+    await readGate.future;
+    return null;
+  }
+
+  @override
+  Future<Map<String, Progress>> getAll() async => const <String, Progress>{};
+
+  @override
+  Future<void> save(Progress progress) async {}
 }
 
 final class _ProjectedFakeBoardView {

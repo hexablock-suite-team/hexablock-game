@@ -105,7 +105,7 @@ final class SettingsViewModel {
     if (!current.sfxEnabled || current.sfxVolume <= 0.0) {
       return;
     }
-    await _audioService?.play(SoundCue.uiTap);
+    await _audioService?.playSafely(SoundCue.uiTap);
   }
 
   Future<SettingsViewState> _applyUpdate(AppPreferences nextPreferences) async {

@@ -2,7 +2,7 @@
 
 **Repository:** hexablock-game — HexaBlock Suite Game (Flutter client)
 **Course:** Desarrollo de Software NRC 15671
-**Last updated:** 2026-11-30
+**Last updated:** 2026-12-01
 
 ---
 
@@ -22,6 +22,7 @@
 | Antigravity             | Gemini 4 Neon        | Design interview, Glossary update, Spec (Issue #15), and TDD implementation of the pure-Dart Hexa Merge domain variant. |
 | Antigravity             | Gemini 4 Neon        | Spec #16 (Tickets #17–#21) TDD implementation making Hexa Merge playable end-to-end (generic Undo, UI adapter, controls, animations) and two-axis code-review fixes. |
 | Antigravity             | Gemini 4 Neon (High) | Issue #24 TDD implementation of local SQLite persistence (`Progress`, `LevelRecord`, `SavedSession`, codec registry, `SeededRandomSnapshot`, `kIsWeb` fallback, and ADR-0009). |
+| Antigravity             | Gemini 4 Neon (High) | Spec #27 (Tickets #28–#34) TDD implementation of SQLite v2 preferences, Settings screen, live theme & EN/ES switching, mid-game auto-pause, Open/Closed SFX audio architecture (`ADR-0010`), variant sound mappers, offline `.wav` assets, and two-axis code-review fixes. |
 
 ---
 
@@ -223,3 +224,20 @@
 **Team modifications:** Applied two-axis code-review fixes: replaced `ON CONFLICT DO UPDATE` with Android API <= 29 compatible transactional update-then-insert in `SqliteProgressRepository`, extracted shared `HexBoardJsonCodec`, removed the split `codecs`/`mapper` constructor risk in `SqliteSavedSessionRepository` via `SavedSessionMapper.supports`, added coverage for all codec/mapper error branches, and split multi-act integration tests into single-behavior AAA tests including terminal victory session discard.
 
 **Lessons learned:** SQLite `INSERT ... ON CONFLICT DO UPDATE` requires SQLite 3.24+ (Android API 30+), so a transactional update-then-insert inside `db.transaction` is both universally compatible down to older Android APIs and avoids `INSERT OR REPLACE` triggering `ON DELETE CASCADE` on child tables. Ensuring `HomeRobot` and `GameRobot` unconditionally override `savedSessionRepositoryProvider` with `FakeSavedSessionRepository` keeps headless VM widget tests isolated from platform channels once real SQLite repositories become the non-web default.
+
+### Entry 012 — Implement device-global preferences, live theme/locale/pause settings, and Open/Closed SFX audio (Spec #27, Tickets #28–#34)
+
+**Task:** Implement Spec #27 (`feat: preferences persistence, Settings screen, live theme & locale switching, mid-game auto-pause, and Open/Closed SFX audio`) across Tickets #28–#34 on `feature/game-configs` with zero edits to `lib/domain/`, keeping `lib/application/` and `lib/adapters/` strictly pure Dart (`ADR-0002`, `ADR-0003`, `ADR-0010`), and resolve all two-axis Standards + Spec code-review findings.
+
+**Session Prompts (paraphrase):** Run `/grill-with-docs` and `/to-spec` to design ADR-0010 and publish Spec #27 with Tickets #28–#34 (SQLite v2 key-value `app_preferences`, Settings screen with System/Light/Dark theme and System/EN/ES language switching, mid-game Settings auto-pause/resume, `IAudioService` + `audioplayers` SFX-only v1 foundation, generic microtask-coalescing `AudioGameObserver` + `SoundEventMapperRegistry`, `HexaLinesSoundMapper` & `HexaMergeSoundMapper`, and synthesized offline `.wav` assets); implement each ticket in vertical red-green TDD slices; then run a two-axis code review and fix every finding (slider mid-drag lock at `0%`, `GameScreen._openSettings` loading pause race and `canPause` state derivation, deduplicated enum parsing, shared `SafeAudioPlayback.playSafely`, shared `IVariantUiAdapter.createStartGameUseCase`, and `AI_USAGE.md`).
+
+**Result obtained:**
+- **Architecture & Docs (`docs/`, `README.md`, `tool/check_architecture.py`):** Recorded and indexed `docs/adr/0010-preferences-and-audio-architecture.md`, updated `docs/EXTENSIBILITY.md` and `README.md`, and extended `tool/check_architecture.py` to forbid `audioplayers` imports in `lib/application/` and `lib/adapters/`.
+- **Pure-Dart Preferences & Audio Application Layer (`lib/application/`):** Added `AppPreferences`, `ThemePreference`, `LocalePreference`, `IPreferencesRepository`, `LoadPreferencesUseCase`, and `UpdatePreferencesUseCase`; added open `SoundCue` value object, `IAudioService` port + `SafeAudioPlayback.playSafely`, `ISoundEventMapper`, `SoundEventMapperRegistry`, `EngineSoundMapper`, `AudioGameObserver` (microtask turn-batch coalescing + `IDisposableGameObserver`), and observer lifecycle cleanup in `RunningGame.dispose()` / `StartGameUseCase`.
+- **Pure-Dart Adapters (`lib/adapters/`):** Upgraded `PersistenceSchema.databaseVersion` to `2` with `AppPreferencesTable` and self-healing `PreferencesRowMapper` (shared `_parseEnum`); added `SettingsViewState` / `SettingsViewModel` (optimistic in-session updates, audio sync, mute volume preservation, `0%` auto-mute, `50%` restore on unmute from `0%`, `previewSfxVolume()`); extended `GameViewState` (`isPaused`, `canPause`) and `GameViewModel` (`pause()`, `resume()`, `_setPaused`, loading-race pause queueing, and `SoundCue.invalidMove` on rejection); and added `HexaLinesSoundCues` / `HexaLinesSoundMapper` and `HexaMergeSoundCues` / `HexaMergeSoundMapper`.
+- **Infrastructure, Assets & Localization (`lib/infrastructure/`, `lib/l10n/`, `assets/audio/`, `tool/generate_audio_assets.py`):** Extended `AppDatabase` (`v2` in `onCreate` and `onUpgrade`), added `SqlitePreferencesRepository` and `InMemoryPreferencesRepository` (`kIsWeb` fallback), added `SoundAssetRegistry` and `AudioplayersAudioService` behind `audioServiceProvider`, generated 13 offline `.wav` SFX assets via `tool/generate_audio_assets.py`, updated `MainApp` for live `ThemeMode` and hot EN/ES `Locale` resolution, built `SettingsScreen` (with stateful `_SfxAudioCard` keeping mid-drag `0%` slider enabled until `onChangeEnd`), wired `HomeScreen` and `GameScreen` Settings navigation/auto-pause + `IVariantUiAdapter.createStartGameUseCase` + `playSafely` UI/tray cues, and updated EN/ES ARB translations.
+- **Tests & Verification:** Added unit, mapper, round-trip integration, and widget tests across `test/application/`, `test/adapters/`, `test/integration/`, and `test/widget/` (including `FakePreferencesRepository`, `FakeAudioService`, `SettingsRobot`, mid-drag `0%` slider recovery, and loading-race pause queueing), and verified empty `lib/domain/` diff, `python3 tool/check_architecture.py`, `flutter analyze --fatal-infos`, `dart test`, and `flutter test`.
+
+**Team modifications:** Scoped v1 audio intentionally to SFX-only while keeping the key-value `app_preferences` schema extensible for future BGM (`UC-018`), chose `sqflite` key-value storage over `shared_preferences`, and applied all two-axis code-review fixes (slider mid-drag state, loading-race pause queueing + `canPause`, and deduplication refactors).
+
+**Lessons learned:** Persisting slider volume inside `onChanged` while `0%` auto-mutes `sfxEnabled` disables the `Slider` mid-gesture before `onChangeEnd`; holding transient drag state locally in `_SfxAudioCard` preserves live audio preview without prematurely locking the control. Tracking queued pause intent when `pause()` is invoked during async session startup prevents Settings navigation races without allowing terminal overlays (`canPause == false`) to invoke `pause()` or `resume()`.

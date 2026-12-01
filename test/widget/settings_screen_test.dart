@@ -670,5 +670,58 @@ void main() {
         expect(audio.playedCues, equals(const <SoundCue>[SoundCue.uiTap]));
       },
     );
+
+    testWidgets(
+      'should_keep_slider_enabled_and_commit_final_volume_when_dragged_to_zero_and_back_up_before_release',
+      (tester) async {
+        // Given
+        final prefsRepo = FakePreferencesRepository(
+          initial: const AppPreferences(sfxEnabled: true, sfxVolume: 0.8),
+        );
+        final audio = FakeAudioService();
+        final robot = SettingsRobot(tester);
+        await robot.pumpApp(
+          preferencesRepository: prefsRepo,
+          audioService: audio,
+          locale: const Locale('en'),
+        );
+        await robot.openFromHome();
+        audio.clear();
+
+        // When — Drag momentarily down to 0% without releasing
+        final sliderBox = tester.getRect(robot.sfxSlider);
+        final gesture = await tester.startGesture(sliderBox.center);
+        await gesture.moveTo(Offset(sliderBox.left - 20.0, sliderBox.center.dy));
+        await tester.pump();
+
+        // Then — Slider stays enabled mid-drag and does not auto-mute before release
+        expect(robot.readSfxSwitch().value, isTrue);
+        expect(robot.readSfxSlider().onChanged, isNotNull);
+        expect(robot.readSfxSlider().value, closeTo(0.0, 0.001));
+        expect(find.text('0%'), findsOneWidget);
+        expect(prefsRepo.current.sfxEnabled, isTrue);
+        expect(audio.playedCues, isEmpty);
+
+        // When — Continue the same gesture back up to ~60% and release
+        await gesture.moveTo(
+          Offset(sliderBox.left + sliderBox.width * 0.6, sliderBox.center.dy),
+        );
+        await tester.pump();
+        expect(robot.readSfxSlider().value, greaterThan(0.3));
+
+        await gesture.up();
+        await tester.pumpAndSettle();
+
+        // Then — Final non-zero volume is committed with preview chime
+        expect(robot.readSfxSwitch().value, isTrue);
+        expect(robot.readSfxSlider().onChanged, isNotNull);
+        expect(robot.readSfxSlider().value, greaterThan(0.3));
+        expect(prefsRepo.current.sfxEnabled, isTrue);
+        expect(prefsRepo.current.sfxVolume, greaterThan(0.3));
+        expect(audio.sfxEnabled, isTrue);
+        expect(audio.sfxVolume, equals(prefsRepo.current.sfxVolume));
+        expect(audio.playedCues, equals(const <SoundCue>[SoundCue.uiTap]));
+      },
+    );
   });
 }

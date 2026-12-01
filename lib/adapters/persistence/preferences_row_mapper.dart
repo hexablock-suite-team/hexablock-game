@@ -51,13 +51,15 @@ final class PreferencesRowMapper {
 
     const defaults = AppPreferences();
     return AppPreferences(
-      theme: _parseTheme(
+      theme: _parseEnum(
         values[AppPreferencesTable.keyThemeMode],
-        fallback: defaults.theme,
+        ThemePreference.values,
+        defaults.theme,
       ),
-      locale: _parseLocale(
+      locale: _parseEnum(
         values[AppPreferencesTable.keyLocale],
-        fallback: defaults.locale,
+        LocalePreference.values,
+        defaults.locale,
       ),
       sfxEnabled: _parseBool(
         values[AppPreferencesTable.keySfxEnabled],
@@ -70,23 +72,9 @@ final class PreferencesRowMapper {
     );
   }
 
-  ThemePreference _parseTheme(
-    String? raw, {
-    required ThemePreference fallback,
-  }) {
+  T _parseEnum<T extends Enum>(String? raw, List<T> values, T fallback) {
     if (raw == null) return fallback;
-    for (final value in ThemePreference.values) {
-      if (value.name == raw) return value;
-    }
-    return fallback;
-  }
-
-  LocalePreference _parseLocale(
-    String? raw, {
-    required LocalePreference fallback,
-  }) {
-    if (raw == null) return fallback;
-    for (final value in LocalePreference.values) {
+    for (final value in values) {
       if (value.name == raw) return value;
     }
     return fallback;

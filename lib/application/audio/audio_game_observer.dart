@@ -92,15 +92,7 @@ final class AudioGameObserver implements IDisposableGameObserver {
     }
 
     for (final cue in cues) {
-      unawaited(_safePlay(cue));
-    }
-  }
-
-  Future<void> _safePlay(SoundCue cue) async {
-    try {
-      await _audioService.play(cue);
-    } catch (_) {
-      // Audio playback errors must never propagate out of an observer.
+      unawaited(_audioService.playSafely(cue));
     }
   }
 }
