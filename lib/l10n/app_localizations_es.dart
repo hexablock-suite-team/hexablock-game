@@ -215,4 +215,13 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get settingsSaveWarning =>
       'No se pudieron guardar tus preferencias. Los cambios seguirán aplicándose en esta sesión.';
+
+  @override
+  String get settingsAudioTitle => 'Audio';
+
+  @override
+  String get settingsSfxLabel => 'Efectos de sonido';
+
+  @override
+  String get settingsSfxVolumeLabel => 'Volumen';
 }

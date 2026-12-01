@@ -4,6 +4,7 @@ import 'package:hexa/adapters/adapters.dart';
 import 'package:hexa/application/application.dart';
 import 'package:test/test.dart';
 
+import '../../_support/fakes/fake_audio_service.dart';
 import '../../_support/fakes/fake_preferences_repository.dart';
 
 void main() {
@@ -230,6 +231,259 @@ void main() {
         );
         expect(recoveredState.saveFailed, isFalse);
         expect(repo.current.locale, equals(LocalePreference.en));
+      },
+    );
+
+    test(
+      'should_sync_audio_service_on_startup_load_when_preferences_hydrate',
+      () async {
+        // Given
+        const stored = AppPreferences(sfxEnabled: false, sfxVolume: 0.35);
+        final repo = FakePreferencesRepository(initial: stored);
+        final audio = FakeAudioService();
+        final viewModel = SettingsViewModel(
+          loadPreferencesUseCase: LoadPreferencesUseCase(
+            preferencesRepository: repo,
+          ),
+          updatePreferencesUseCase: UpdatePreferencesUseCase(
+            preferencesRepository: repo,
+          ),
+          audioService: audio,
+        );
+
+        // When
+        await viewModel.load();
+
+        // Then
+        expect(audio.sfxEnabled, isFalse);
+        expect(audio.sfxVolume, equals(0.35));
+      },
+    );
+
+    test(
+      'should_preserve_volume_and_sync_audio_service_when_sfx_is_muted_and_unmuted',
+      () async {
+        // Given
+        final repo = FakePreferencesRepository(
+          initial: const AppPreferences(sfxEnabled: true, sfxVolume: 0.65),
+        );
+        final audio = FakeAudioService();
+        final viewModel = SettingsViewModel(
+          loadPreferencesUseCase: LoadPreferencesUseCase(
+            preferencesRepository: repo,
+          ),
+          updatePreferencesUseCase: UpdatePreferencesUseCase(
+            preferencesRepository: repo,
+          ),
+          audioService: audio,
+        );
+        await viewModel.load();
+
+        // When — Mute SFX
+        final mutedState = await viewModel.setSfxEnabled(false);
+
+        // Then — Stored volume is preserved while audio is muted
+        expect(mutedState.preferences.sfxEnabled, isFalse);
+        expect(mutedState.preferences.sfxVolume, equals(0.65));
+        expect(audio.sfxEnabled, isFalse);
+        expect(audio.sfxVolume, equals(0.65));
+        expect(repo.current.sfxEnabled, isFalse);
+        expect(repo.current.sfxVolume, equals(0.65));
+
+        // When — Unmute SFX
+        final unmutedState = await viewModel.setSfxEnabled(true);
+
+        // Then — Preserved volume is restored
+        expect(unmutedState.preferences.sfxEnabled, isTrue);
+        expect(unmutedState.preferences.sfxVolume, equals(0.65));
+        expect(audio.sfxEnabled, isTrue);
+        expect(audio.sfxVolume, equals(0.65));
+        expect(repo.current.sfxEnabled, isTrue);
+        expect(repo.current.sfxVolume, equals(0.65));
+      },
+    );
+
+    test(
+      'should_restore_half_volume_when_sfx_is_unmuted_from_zero_percent',
+      () async {
+        // Given
+        final repo = FakePreferencesRepository(
+          initial: const AppPreferences(sfxEnabled: false, sfxVolume: 0.0),
+        );
+        final audio = FakeAudioService();
+        final viewModel = SettingsViewModel(
+          loadPreferencesUseCase: LoadPreferencesUseCase(
+            preferencesRepository: repo,
+          ),
+          updatePreferencesUseCase: UpdatePreferencesUseCase(
+            preferencesRepository: repo,
+          ),
+          audioService: audio,
+        );
+        await viewModel.load();
+
+        // When
+        final state = await viewModel.setSfxEnabled(true);
+
+        // Then
+        expect(state.preferences.sfxEnabled, isTrue);
+        expect(state.preferences.sfxVolume, equals(0.5));
+        expect(audio.sfxEnabled, isTrue);
+        expect(audio.sfxVolume, equals(0.5));
+        expect(repo.current.sfxEnabled, isTrue);
+        expect(repo.current.sfxVolume, equals(0.5));
+      },
+    );
+
+    test(
+      'should_clamp_volume_and_auto_mute_at_zero_when_set_sfx_volume_is_called',
+      () async {
+        // Given
+        final repo = FakePreferencesRepository();
+        final audio = FakeAudioService();
+        final viewModel = SettingsViewModel(
+          loadPreferencesUseCase: LoadPreferencesUseCase(
+            preferencesRepository: repo,
+          ),
+          updatePreferencesUseCase: UpdatePreferencesUseCase(
+            preferencesRepository: repo,
+          ),
+          audioService: audio,
+        );
+        await viewModel.load();
+
+        // When — Exceed upper bound
+        final clampedHigh = await viewModel.setSfxVolume(1.5);
+
+        // Then
+        expect(clampedHigh.preferences.sfxEnabled, isTrue);
+        expect(clampedHigh.preferences.sfxVolume, equals(1.0));
+        expect(audio.sfxVolume, equals(1.0));
+
+        // When — Drag below or to 0.0
+        final mutedAtZero = await viewModel.setSfxVolume(-0.2);
+
+        // Then — Auto-mutes at 0.0
+        expect(mutedAtZero.preferences.sfxEnabled, isFalse);
+        expect(mutedAtZero.preferences.sfxVolume, equals(0.0));
+        expect(audio.sfxEnabled, isFalse);
+        expect(audio.sfxVolume, equals(0.0));
+        expect(repo.current.sfxEnabled, isFalse);
+        expect(repo.current.sfxVolume, equals(0.0));
+      },
+    );
+
+    test(
+      'should_ignore_non_finite_volume_when_set_sfx_volume_receives_nan_or_infinity',
+      () async {
+        // Given
+        final repo = FakePreferencesRepository(
+          initial: const AppPreferences(sfxEnabled: true, sfxVolume: 0.7),
+        );
+        final audio = FakeAudioService();
+        final viewModel = SettingsViewModel(
+          loadPreferencesUseCase: LoadPreferencesUseCase(
+            preferencesRepository: repo,
+          ),
+          updatePreferencesUseCase: UpdatePreferencesUseCase(
+            preferencesRepository: repo,
+          ),
+          audioService: audio,
+        );
+        await viewModel.load();
+
+        // When
+        await viewModel.setSfxVolume(double.nan);
+        await viewModel.setSfxVolume(double.infinity);
+
+        // Then
+        expect(viewModel.state.preferences.sfxEnabled, isTrue);
+        expect(viewModel.state.preferences.sfxVolume, equals(0.7));
+        expect(audio.sfxVolume, equals(0.7));
+      },
+    );
+
+    test(
+      'should_play_ui_tap_preview_only_when_sfx_enabled_and_volume_positive',
+      () async {
+        // Given
+        final repo = FakePreferencesRepository(
+          initial: const AppPreferences(sfxEnabled: true, sfxVolume: 0.45),
+        );
+        final audio = FakeAudioService();
+        final viewModel = SettingsViewModel(
+          loadPreferencesUseCase: LoadPreferencesUseCase(
+            preferencesRepository: repo,
+          ),
+          updatePreferencesUseCase: UpdatePreferencesUseCase(
+            preferencesRepository: repo,
+          ),
+          audioService: audio,
+        );
+        await viewModel.load();
+
+        // When — Enabled with positive volume
+        await viewModel.previewSfxVolume();
+
+        // Then
+        expect(audio.playedCues, equals(const <SoundCue>[SoundCue.uiTap]));
+
+        // When — Muted
+        audio.clear();
+        await viewModel.setSfxEnabled(false);
+        await viewModel.previewSfxVolume();
+
+        // Then — Neither attempted nor played
+        expect(audio.attemptedCues, isEmpty);
+        expect(audio.playedCues, isEmpty);
+
+        // When — Enabled at zero volume (forced via repo)
+        final zeroRepo = FakePreferencesRepository(
+          initial: const AppPreferences(sfxEnabled: true, sfxVolume: 0.0),
+        );
+        final zeroAudio = FakeAudioService();
+        final zeroViewModel = SettingsViewModel(
+          loadPreferencesUseCase: LoadPreferencesUseCase(
+            preferencesRepository: zeroRepo,
+          ),
+          updatePreferencesUseCase: UpdatePreferencesUseCase(
+            preferencesRepository: zeroRepo,
+          ),
+          audioService: zeroAudio,
+        );
+        await zeroViewModel.load();
+        await zeroViewModel.previewSfxVolume();
+
+        // Then
+        expect(zeroAudio.attemptedCues, isEmpty);
+        expect(zeroAudio.playedCues, isEmpty);
+      },
+    );
+
+    test(
+      'should_keep_audio_changes_in_session_and_expose_save_failed_when_persistence_throws',
+      () async {
+        // Given
+        final repo = FakePreferencesRepository(throwOnSave: true);
+        final audio = FakeAudioService();
+        final viewModel = SettingsViewModel(
+          loadPreferencesUseCase: LoadPreferencesUseCase(
+            preferencesRepository: repo,
+          ),
+          updatePreferencesUseCase: UpdatePreferencesUseCase(
+            preferencesRepository: repo,
+          ),
+          audioService: audio,
+        );
+        await viewModel.load();
+
+        // When
+        final state = await viewModel.setSfxVolume(0.4);
+
+        // Then
+        expect(state.preferences.sfxVolume, equals(0.4));
+        expect(state.saveFailed, isTrue);
+        expect(audio.sfxVolume, equals(0.4));
       },
     );
   });

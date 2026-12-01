@@ -16,6 +16,9 @@ final class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final state = ref.watch(settingsControllerProvider);
+    final prefs = state.preferences;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
 
     return Scaffold(
       appBar: AppBar(
@@ -23,7 +26,10 @@ final class SettingsScreen extends ConsumerWidget {
           key: const Key('settings_back_button'),
           icon: const Icon(Icons.arrow_back),
           tooltip: l10n.settingsBackTooltip,
-          onPressed: () => Navigator.of(context).maybePop(),
+          onPressed: () {
+            unawaited(ref.read(audioServiceProvider).play(SoundCue.uiTap));
+            Navigator.of(context).maybePop();
+          },
         ),
         title: Text(l10n.settingsTitle),
       ),
@@ -41,23 +47,137 @@ final class SettingsScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 16),
                 ],
+                Card(
+                  key: const Key('settings_audio_section'),
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              prefs.sfxEnabled
+                                  ? Icons.volume_up_outlined
+                                  : Icons.volume_off_outlined,
+                              color: colors.primary,
+                            ),
+                            const SizedBox(width: 12),
+                            Text(
+                              l10n.settingsAudioTitle,
+                              style: theme.textTheme.titleMedium,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                l10n.settingsSfxLabel,
+                                style: theme.textTheme.bodyLarge,
+                              ),
+                            ),
+                            Switch(
+                              key: const Key('settings_sfx_switch'),
+                              value: prefs.sfxEnabled,
+                              onChanged: (enabled) {
+                                unawaited(
+                                  ref
+                                      .read(settingsControllerProvider.notifier)
+                                      .setSfxEnabled(enabled)
+                                      .then((_) {
+                                        if (enabled) {
+                                          unawaited(
+                                            ref
+                                                .read(audioServiceProvider)
+                                                .play(SoundCue.uiTap),
+                                          );
+                                        }
+                                      }),
+                                );
+                              },
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                l10n.settingsSfxVolumeLabel,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: prefs.sfxEnabled
+                                      ? colors.onSurfaceVariant
+                                      : colors.onSurfaceVariant.withValues(
+                                          alpha: 0.5,
+                                        ),
+                                ),
+                              ),
+                            ),
+                            Text(
+                              '${(prefs.sfxVolume * 100).round()}%',
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                color: prefs.sfxEnabled
+                                    ? colors.onSurface
+                                    : colors.onSurfaceVariant.withValues(
+                                        alpha: 0.5,
+                                      ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        Slider(
+                          key: const Key('settings_sfx_slider'),
+                          value: prefs.sfxVolume.clamp(0.0, 1.0).toDouble(),
+                          onChanged: prefs.sfxEnabled
+                              ? (value) {
+                                  unawaited(
+                                    ref
+                                        .read(
+                                          settingsControllerProvider.notifier,
+                                        )
+                                        .setSfxVolume(value),
+                                  );
+                                }
+                              : null,
+                          onChangeEnd: prefs.sfxEnabled
+                              ? (_) {
+                                  unawaited(
+                                    ref
+                                        .read(
+                                          settingsControllerProvider.notifier,
+                                        )
+                                        .previewSfxVolume(),
+                                  );
+                                }
+                              : null,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
                 _SettingsChoiceCard<ThemePreference>(
                   key: const Key('settings_appearance_section'),
                   selectorKey: const Key('settings_theme_selector'),
                   icon: Icons.palette_outlined,
                   title: l10n.settingsAppearanceTitle,
                   label: l10n.settingsThemeLabel,
-                  selected: state.preferences.theme,
+                  selected: prefs.theme,
                   options: <({ThemePreference value, String label})>[
                     (value: ThemePreference.system, label: l10n.themeSystem),
                     (value: ThemePreference.light, label: l10n.themeLight),
                     (value: ThemePreference.dark, label: l10n.themeDark),
                   ],
-                  onSelected: (theme) {
+                  onSelected: (selectedTheme) {
+                    unawaited(
+                      ref.read(audioServiceProvider).play(SoundCue.uiTap),
+                    );
                     unawaited(
                       ref
                           .read(settingsControllerProvider.notifier)
-                          .setTheme(theme),
+                          .setTheme(selectedTheme),
                     );
                   },
                 ),
@@ -68,7 +188,7 @@ final class SettingsScreen extends ConsumerWidget {
                   icon: Icons.language_outlined,
                   title: l10n.settingsLanguageTitle,
                   label: l10n.settingsLanguageLabel,
-                  selected: state.preferences.locale,
+                  selected: prefs.locale,
                   options: <({LocalePreference value, String label})>[
                     (
                       value: LocalePreference.system,
@@ -77,11 +197,14 @@ final class SettingsScreen extends ConsumerWidget {
                     (value: LocalePreference.en, label: l10n.languageEnglish),
                     (value: LocalePreference.es, label: l10n.languageSpanish),
                   ],
-                  onSelected: (locale) {
+                  onSelected: (selectedLocale) {
+                    unawaited(
+                      ref.read(audioServiceProvider).play(SoundCue.uiTap),
+                    );
                     unawaited(
                       ref
                           .read(settingsControllerProvider.notifier)
-                          .setLocale(locale),
+                          .setLocale(selectedLocale),
                     );
                   },
                 ),

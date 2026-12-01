@@ -216,4 +216,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsSaveWarning =>
       'Could not save your preferences. Changes still apply for this session.';
+
+  @override
+  String get settingsAudioTitle => 'Audio';
+
+  @override
+  String get settingsSfxLabel => 'Sound effects';
+
+  @override
+  String get settingsSfxVolumeLabel => 'Volume';
 }

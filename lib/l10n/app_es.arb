@@ -61,5 +61,8 @@
   "languageSystem": "Sistema",
   "languageEnglish": "English",
   "languageSpanish": "Español",
+  "settingsAudioTitle": "Audio",
+  "settingsSfxLabel": "Efectos de sonido",
+  "settingsSfxVolumeLabel": "Volumen",
   "settingsSaveWarning": "No se pudieron guardar tus preferencias. Los cambios seguirán aplicándose en esta sesión."
 }

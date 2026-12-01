@@ -470,6 +470,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not save your preferences. Changes still apply for this session.'**
   String get settingsSaveWarning;
+
+  /// Section title for audio preferences in Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get settingsAudioTitle;
+
+  /// Label for the sound effects mute toggle in Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound effects'**
+  String get settingsSfxLabel;
+
+  /// Label for the sound effects volume slider in Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume'**
+  String get settingsSfxVolumeLabel;
 }
 
 class _AppLocalizationsDelegate

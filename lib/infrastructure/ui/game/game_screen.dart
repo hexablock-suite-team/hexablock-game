@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hexa/adapters/adapters.dart';
+import 'package:hexa/application/application.dart';
 import 'package:hexa/domain/domain.dart';
 import 'package:hexa/infrastructure/di/providers.dart';
 import 'package:hexa/infrastructure/ui/l10n/variant_l10n.dart';
@@ -87,7 +88,10 @@ final class _GameScreenState extends ConsumerState<GameScreen> {
           key: const Key('game_back_button'),
           icon: const Icon(Icons.arrow_back),
           tooltip: l10n.backToHomeTooltip,
-          onPressed: () => Navigator.of(context).maybePop(),
+          onPressed: () {
+            unawaited(ref.read(audioServiceProvider).play(SoundCue.uiTap));
+            Navigator.of(context).maybePop();
+          },
         ),
         title: Text(copy.title),
         actions: [
@@ -195,9 +199,22 @@ final class _GameScreenState extends ConsumerState<GameScreen> {
                                       finalScore: state.score,
                                       bestScore: state.bestScore,
                                       isNewBest: state.isNewBest,
-                                      onPlayAgain: () =>
-                                          unawaited(controller.playAgain()),
-                                      onHome: () => Navigator.of(context).pop(),
+                                      onPlayAgain: () {
+                                        unawaited(
+                                          ref
+                                              .read(audioServiceProvider)
+                                              .play(SoundCue.uiTap),
+                                        );
+                                        unawaited(controller.playAgain());
+                                      },
+                                      onHome: () {
+                                        unawaited(
+                                          ref
+                                              .read(audioServiceProvider)
+                                              .play(SoundCue.uiTap),
+                                        );
+                                        Navigator.of(context).pop();
+                                      },
                                     ),
                                 ],
                               ),
