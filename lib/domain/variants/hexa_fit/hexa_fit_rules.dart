@@ -73,8 +73,20 @@ final class HexaFitRules implements IGameRules<PieceId, FitMove, FitState> {
         pool: {...state.pool, move.pieceId: rotated},
         placed: state.placed,
       ),
-      events: [FitPieceRotated(pieceId: move.pieceId, steps: steps)],
+      events: [
+        FitPieceRotated(
+          pieceId: move.pieceId,
+          steps: _shortestSignedSteps(state, steps),
+        ),
+      ],
     );
+  }
+
+  /// Maps normalised [steps] (`1..n-1`) to the equivalent signed turn of
+  /// smallest magnitude, e.g. `5 → -1`, `4 → -2`; a half turn stays positive.
+  static int _shortestSignedSteps(FitState state, int steps) {
+    final full = state.board.topology.rotationSteps;
+    return steps * 2 > full ? steps - full : steps;
   }
 
   static int _normalisedSteps(FitState state, FitRotatePiece move) =>

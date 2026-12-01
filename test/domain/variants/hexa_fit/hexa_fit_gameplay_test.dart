@@ -369,7 +369,7 @@ void main() {
       );
     });
 
-    test('should_rotate_counter_clockwise_and_normalise_steps_when_steps_is_negative', () {
+    test('should_rotate_counter_clockwise_and_report_signed_steps_when_steps_is_negative', () {
       // Given
       final scenario = _assemble();
 
@@ -385,9 +385,32 @@ void main() {
       );
       expect(
         result.events,
-        contains(const FitPieceRotated(pieceId: PieceId(0), steps: 5)),
+        contains(const FitPieceRotated(pieceId: PieceId(0), steps: -1)),
       );
     });
+
+    test(
+      'should_report_shortest_signed_steps_when_rotation_exceeds_half_turn',
+      () {
+        // Given
+        final scenario = _assemble();
+
+        // When
+        final results = scenario.playAll(const [
+          FitRotatePiece(pieceId: PieceId(0), steps: 4),
+          FitRotatePiece(pieceId: PieceId(0), steps: 7),
+          FitRotatePiece(pieceId: PieceId(0), steps: -3),
+        ]);
+
+        // Then: 4 → -2, 7 → 1, -3 → 3 (half turn reported clockwise)
+        expect(
+          results.map(
+            (r) => r.events.whereType<FitPieceRotated>().single.steps,
+          ),
+          equals([-2, 1, 3]),
+        );
+      },
+    );
 
     test('should_restore_original_orientation_when_rotated_six_times', () {
       // Given

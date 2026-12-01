@@ -52,8 +52,9 @@ final class FitPieceRemoved implements IDomainEvent {
   String toString() => 'FitPieceRemoved($pieceId, coords: $coords)';
 }
 
-/// Emitted when pool piece [pieceId] is rotated by [steps] × 60°
-/// (normalised to `1..5`, clockwise).
+/// Emitted when pool piece [pieceId] is rotated by [steps] × 60°, expressed as
+/// the shortest signed turn (`-2..3`; positive = clockwise, negative =
+/// counter-clockwise) so animations rotate the short way.
 final class FitPieceRotated implements IDomainEvent {
   final PieceId pieceId;
   final int steps;
