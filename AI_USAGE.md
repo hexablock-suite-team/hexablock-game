@@ -24,6 +24,7 @@
 | Antigravity             | Gemini 4 Neon (High) | Issue #24 TDD implementation of local SQLite persistence (`Progress`, `LevelRecord`, `SavedSession`, codec registry, `SeededRandomSnapshot`, `kIsWeb` fallback, and ADR-0009). |
 | Claude Code             | Claude Opus 5.5      | Design interview (glossary), Spec (Issue #25), TDD implementation of the pure-Dart Hexa Fit domain variant, and two-axis code-review fixes. |
 | Claude Code             | Claude Opus 5.5      | Design interview to make Hexa Fit playable: glossary terms, ADR-0010, Spec (Issue #35) and tickets #36–#41. |
+| Claude Code             | Claude Opus 5.5      | TDD implementation of the bundled Hexa Fit level catalog (Issue #36): 15 levels with verified solutions, generic catalog port and loader, two-axis code review. |
 
 ---
 
@@ -275,3 +276,22 @@
 **Team modifications:** Chose a single catalog document with a per-`gameId` section over one file per level, to match the documented level schema rule; asked to keep the "play a level" ticket unsplit and redo/pause unblocked.
 
 **Lessons learned:** Checking the existing ADR index and `CLAUDE.md` before writing an ADR caught a contradiction with an already agreed answer (one file per level vs. one schema with per-`gameId` sections). Engine-owned counters (move count restored by undo snapshots) constrain variant scoring choices, so trade-offs such as "undo is free for Par" are worth recording rather than fixing with an engine edit.
+
+### Entry 015 — Bundled Hexa Fit level catalog with verified solutions (Issue #36)
+
+**Task:** Ship at least 15 progressive Hexa Fit **Level**s in the single per-`gameId` catalog document (ADR-0010), load them through a generic catalog port that skips invalid entries, make the catalog the production source of **Par**, and register Hexa Fit in the composition root.
+
+**Session Prompts (paraphrase):** Implement ticket #36 test-first at the seams agreed in Spec #35, run the code review, and commit to the current branch.
+
+**Result obtained:**
+- `assets/levels/levels.json` (`schemaVersion: 1`, `games.hexa_fit`): 15 levels growing from 3 pieces on an 8-cell **Shape** to 9 pieces on a 30-cell **Shape**, with more pieces needing rotation in later levels. Each stores a `solution` read only by tests. Levels were authored with a seeded tiling generator (kept outside the repo), so every solution is correct by construction and then re-verified by the engine.
+- Application port `ILevelCatalogRepository` (`listLevels`, `findLevel`) with `LevelSummary`.
+- Adapters `CatalogLevelRepository` (memoized document read through `ILevelDocumentSource`; per-`gameId` `ILevelMapper`s; skips malformed, area-mismatched, duplicate-id and duplicate-order entries, `UC-002 E1`), `HexaFitLevelMapper` and `CatalogFitLevelCatalog` (production `IFitLevelCatalog`).
+- Infrastructure `BundledLevelDocumentSource` (asset bundle), providers for the document source and catalog, and `HexaFitFactory` registered in `gameVariantRegistryProvider`; asset declared in `pubspec.yaml`.
+- Tests: `test/integration/bundled_fit_levels_test.dart` (schema, ≥15 unique levels, area = Shape area, achievable **Par**, every solution replayed to `won`, difficulty growth) and `test/adapters/levels/catalog_level_repository_test.dart` (ordering, invalid-entry skipping, retry after a failed read, **Par** lookup and stars). Full suite green; `flutter analyze --fatal-infos` and `tool/check_architecture.py` clean.
+- Docs: `docs/EXTENSIBILITY.md` (level catalog section and mapper registration) and the class diagram (catalog port, repository, mapper and Fit catalog adapter).
+- Code review (Standards + Spec) follow-ups applied: Fit catalog adapter split from the generic repository, an untested catch removed, uniqueness asserted on the raw document, duplicated test parsing extracted, and the diagram completed.
+
+**Team modifications:** None yet.
+
+**Lessons learned:** Generating levels from a tiling guarantees solvability, but replaying the stored solutions through the real engine is what proves the document, mapper and rotation semantics agree. Registering a variant in the domain registry immediately surfaces it on Home, so UI routing (#37) has to follow before the branch is merged.
