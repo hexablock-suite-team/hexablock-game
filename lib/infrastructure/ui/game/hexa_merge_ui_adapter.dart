@@ -83,6 +83,16 @@ final class HexaMergeSessionController implements IGameSessionController {
     await viewModel.undo();
   }
 
+  @override
+  void pause() {
+    viewModel.pause();
+  }
+
+  @override
+  void resume() {
+    viewModel.resume();
+  }
+
   /// Submits a directional [Slide] move along [direction], recording the
   /// attempted direction uniformly for pad, swipe, and keyboard inputs so
   /// rejected slides trigger a directional shake (`UC-004 A1`).
@@ -90,6 +100,7 @@ final class HexaMergeSessionController implements IGameSessionController {
     final current = viewModel.state;
     if (current.isLoading ||
         current.isResolving ||
+        current.isPaused ||
         current.status != GameStatus.playing) {
       return;
     }
@@ -247,6 +258,7 @@ final class _HexaMergePlayArea extends StatelessWidget {
   bool get _isInputLocked =>
       state.isResolving ||
       state.isLoading ||
+      state.isPaused ||
       state.status != GameStatus.playing;
 
   bool get _canTriggerUndo =>

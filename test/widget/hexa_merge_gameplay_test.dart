@@ -774,6 +774,12 @@ final class _NeutralSessionController implements IGameSessionController {
   @override
   Future<void> undo() => viewModel.undo();
 
+  @override
+  void pause() => viewModel.pause();
+
+  @override
+  void resume() => viewModel.resume();
+
   Future<void> submitInvalid() => viewModel.submitMove(const FakeMove.invalid());
 
   @override
