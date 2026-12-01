@@ -28,20 +28,6 @@ final class HomeScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text(l10n.appTitle),
         actions: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Chip(
-              key: const Key('home_guest_badge'),
-              avatar: Icon(
-                Icons.cloud_off_outlined,
-                size: 16,
-                color: colors.onSecondaryContainer,
-              ),
-              label: Text(l10n.guestModeLabel),
-              backgroundColor: colors.secondaryContainer,
-              side: BorderSide.none,
-            ),
-          ),
           IconButton(
             key: const Key('home_settings_button'),
             icon: const Icon(Icons.settings_outlined),
@@ -70,11 +56,30 @@ final class HomeScreen extends ConsumerWidget {
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
                       sliver: SliverToBoxAdapter(
-                        child: Text(
-                          l10n.homeSubtitle,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
+                        child: Wrap(
+                          spacing: 12,
+                          runSpacing: 8,
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              l10n.homeSubtitle,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                            Chip(
+                              key: const Key('home_guest_badge'),
+                              avatar: Icon(
+                                Icons.cloud_off_outlined,
+                                size: 16,
+                                color: colors.onSecondaryContainer,
+                              ),
+                              label: Text(l10n.guestModeLabel),
+                              backgroundColor: colors.secondaryContainer,
+                              side: BorderSide.none,
+                            ),
+                          ],
                         ),
                       ),
                     ),
