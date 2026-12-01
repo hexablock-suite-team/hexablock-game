@@ -8,6 +8,8 @@ import 'package:hexa/domain/domain.dart';
 import 'package:hexa/domain/variants/hexa_lines/hexa_lines.dart';
 import 'package:hexa/domain/variants/hexa_merge/hexa_merge.dart';
 
+import '../audio/audioplayers_audio_service.dart';
+import '../audio/sound_asset_registry.dart';
 import '../persistence/app_database.dart';
 import '../persistence/in_memory_preferences_repository.dart';
 import '../persistence/in_memory_progress_repository.dart';
@@ -138,6 +140,25 @@ final updatePreferencesUseCaseProvider = Provider<UpdatePreferencesUseCase>((
   );
 });
 
+/// Composition-root registry mapping logical [SoundCue] IDs to bundled offline
+/// audio assets (`ADR-0010`).
+final soundAssetRegistryProvider = Provider<SoundAssetRegistry>((ref) {
+  return SoundAssetRegistry()
+    ..register(SoundCue.uiTap, 'audio/ui_tap.wav');
+});
+
+/// Root offline SFX playback port (`ADR-0010`). Override with [FakeAudioService]
+/// in widget tests.
+final audioServiceProvider = Provider<IAudioService>((ref) {
+  final service = AudioplayersAudioService(
+    assetRegistry: ref.watch(soundAssetRegistryProvider),
+  );
+  ref.onDispose(() {
+    unawaited(service.dispose());
+  });
+  return service;
+});
+
 /// App-lifetime Riverpod 3.x adapter bridging the Flutter-free
 /// [SettingsViewModel] (`ADR-0003`, `ADR-0010`).
 final settingsControllerProvider =
@@ -150,9 +171,11 @@ final class SettingsNotifier extends Notifier<SettingsViewState> {
   SettingsViewState build() {
     final loadUseCase = ref.watch(loadPreferencesUseCaseProvider);
     final updateUseCase = ref.watch(updatePreferencesUseCaseProvider);
+    final audioService = ref.watch(audioServiceProvider);
     _viewModel = SettingsViewModel(
       loadPreferencesUseCase: loadUseCase,
       updatePreferencesUseCase: updateUseCase,
+      audioService: audioService,
     );
 
     void onStateChanged(SettingsViewState next) {
@@ -180,6 +203,17 @@ final class SettingsNotifier extends Notifier<SettingsViewState> {
   /// Updates the active locale immediately and persists it asynchronously.
   Future<void> setLocale(LocalePreference locale) =>
       _viewModel.setLocale(locale);
+
+  /// Toggles SFX enabled state, preserving stored volume on mute and restoring
+  /// `50%` when unmuting from `0%`.
+  Future<void> setSfxEnabled(bool enabled) =>
+      _viewModel.setSfxEnabled(enabled);
+
+  /// Updates SFX volume clamped to `0.0..1.0`, auto-muting at `0.0`.
+  Future<void> setSfxVolume(double volume) => _viewModel.setSfxVolume(volume);
+
+  /// Plays a short preview cue at the current volume when SFX is enabled.
+  Future<void> previewSfxVolume() => _viewModel.previewSfxVolume();
 }
 
 /// Thin Riverpod 3.x adapter bridging the Flutter-free [HomeViewModel]

@@ -3,6 +3,7 @@ import 'package:hexa/application/application.dart';
 import 'package:hexa/infrastructure/ui/settings/settings_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../fakes/fake_audio_service.dart';
 import '../fakes/fake_preferences_repository.dart';
 import '../fakes/fake_progress_repository.dart';
 import 'home_robot.dart';
@@ -17,6 +18,7 @@ final class SettingsRobot {
 
   Future<void> pumpApp({
     IPreferencesRepository? preferencesRepository,
+    IAudioService? audioService,
     FakeProgressRepository? progressRepository,
     Locale? locale,
     ThemeMode? themeMode,
@@ -26,6 +28,7 @@ final class SettingsRobot {
       progressRepository: progressRepository ?? FakeProgressRepository(),
       preferencesRepository:
           preferencesRepository ?? FakePreferencesRepository(),
+      audioService: audioService ?? FakeAudioService(),
       locale: locale,
       themeMode: themeMode,
       settle: settle,
@@ -43,6 +46,12 @@ final class SettingsRobot {
       find.byKey(const Key('settings_appearance_section'));
 
   Finder get themeSelector => find.byKey(const Key('settings_theme_selector'));
+
+  Finder get audioSection => find.byKey(const Key('settings_audio_section'));
+
+  Finder get sfxSwitch => find.byKey(const Key('settings_sfx_switch'));
+
+  Finder get sfxSlider => find.byKey(const Key('settings_sfx_slider'));
 
   Finder get languageSection =>
       find.byKey(const Key('settings_language_section'));
@@ -65,6 +74,15 @@ final class SettingsRobot {
     );
     await tester.pumpAndSettle();
   }
+
+  Future<void> toggleSfxSwitch() async {
+    await tester.tap(sfxSwitch);
+    await tester.pumpAndSettle();
+  }
+
+  Switch readSfxSwitch() => tester.widget<Switch>(sfxSwitch);
+
+  Slider readSfxSlider() => tester.widget<Slider>(sfxSlider);
 
   Future<void> selectLanguageLabel(String label) async {
     await tester.tap(

@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hexa/application/ports/audio_service.dart';
 import 'package:hexa/application/ports/preferences_repository.dart';
 import 'package:hexa/application/ports/saved_session_repository.dart';
 import 'package:hexa/application/ports/seed_generator.dart';
@@ -17,6 +18,7 @@ import 'package:hexa/infrastructure/ui/widgets/hex_geometry.dart';
 import 'package:hexa/infrastructure/ui/widgets/hex_piece_preview.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../fakes/fake_audio_service.dart';
 import '../fakes/fake_preferences_repository.dart';
 import '../fakes/fake_progress_repository.dart';
 import '../fakes/fake_saved_session_repository.dart';
@@ -35,6 +37,7 @@ final class GameRobot {
     required FakeProgressRepository progressRepository,
     ISavedSessionRepository? savedSessionRepository,
     IPreferencesRepository? preferencesRepository,
+    IAudioService? audioService,
     ISeedGenerator? seedGenerator,
     GameVariantRegistry? registry,
     VariantUiRegistry? uiRegistry,
@@ -50,6 +53,9 @@ final class GameRobot {
           ),
           preferencesRepositoryProvider.overrideWithValue(
             preferencesRepository ?? FakePreferencesRepository(),
+          ),
+          audioServiceProvider.overrideWithValue(
+            audioService ?? FakeAudioService(),
           ),
           seedGeneratorProvider.overrideWithValue(
             seedGenerator ?? FakeSeedGenerator(const [42]),

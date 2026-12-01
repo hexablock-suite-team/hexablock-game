@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hexa/application/application.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../_support/fakes/fake_audio_service.dart';
 import '../_support/fakes/fake_preferences_repository.dart';
 import '../_support/robots/settings_robot.dart';
 
@@ -227,6 +228,7 @@ void main() {
 
         // Then
         expect(robot.settingsScreen, findsOneWidget);
+        expect(robot.audioSection, findsOneWidget);
         expect(robot.themeSelector, findsOneWidget);
         expect(robot.languageSelector, findsOneWidget);
         expect(tester.takeException(), isNull);
@@ -473,6 +475,199 @@ void main() {
           app.localeResolutionCallback!(null, supported),
           equals(const Locale('en')),
         );
+      },
+    );
+
+    testWidgets(
+      'should_render_localized_audio_section_without_bgm_toggle_when_opened',
+      (tester) async {
+        // Given
+        final robot = SettingsRobot(tester);
+        await robot.pumpApp(locale: const Locale('en'));
+
+        // When
+        await robot.openFromHome();
+
+        // Then
+        expect(robot.audioSection, findsOneWidget);
+        expect(robot.sfxSwitch, findsOneWidget);
+        expect(robot.sfxSlider, findsOneWidget);
+        expect(find.byType(Switch), findsOneWidget);
+        expect(find.text('Audio'), findsOneWidget);
+        expect(find.text('Sound effects'), findsOneWidget);
+        expect(find.text('Volume'), findsOneWidget);
+        expect(find.text('80%'), findsOneWidget);
+        expect(robot.readSfxSwitch().value, isTrue);
+        expect(robot.readSfxSlider().value, closeTo(0.8, 0.001));
+        expect(robot.readSfxSlider().onChanged, isNotNull);
+
+        // When — Return to Home and re-open in Spanish
+        await robot.tapBack();
+        await robot.pumpApp(locale: const Locale('es'));
+        await robot.openFromHome();
+
+        // Then
+        expect(find.text('Audio'), findsOneWidget);
+        expect(find.text('Efectos de sonido'), findsOneWidget);
+        expect(find.text('Volumen'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'should_hydrate_and_sync_audio_preferences_on_startup_when_load_completes',
+      (tester) async {
+        // Given
+        final loadGate = Completer<void>();
+        final prefsRepo = FakePreferencesRepository(
+          initial: const AppPreferences(sfxEnabled: false, sfxVolume: 0.35),
+          loadGate: loadGate,
+        );
+        final audio = FakeAudioService();
+        final robot = SettingsRobot(tester);
+
+        // When
+        await robot.pumpApp(
+          preferencesRepository: prefsRepo,
+          audioService: audio,
+          locale: const Locale('en'),
+          settle: false,
+        );
+
+        // Then — Home is unblocked
+        expect(robot.home.settingsButton, findsOneWidget);
+
+        // When — Startup hydration completes
+        loadGate.complete();
+        await tester.pumpAndSettle();
+
+        // Then — Audio service is synced and Settings reflects hydrated state
+        expect(audio.sfxEnabled, isFalse);
+        expect(audio.sfxVolume, closeTo(0.35, 0.001));
+
+        await robot.openFromHome();
+        expect(robot.readSfxSwitch().value, isFalse);
+        expect(robot.readSfxSlider().value, closeTo(0.35, 0.001));
+        expect(robot.readSfxSlider().onChanged, isNull);
+      },
+    );
+
+    testWidgets(
+      'should_mute_preserve_volume_disable_slider_and_restore_when_switch_toggled',
+      (tester) async {
+        // Given
+        final prefsRepo = FakePreferencesRepository(
+          initial: const AppPreferences(sfxEnabled: true, sfxVolume: 0.65),
+        );
+        final audio = FakeAudioService();
+        final robot = SettingsRobot(tester);
+        await robot.pumpApp(
+          preferencesRepository: prefsRepo,
+          audioService: audio,
+          locale: const Locale('en'),
+        );
+        await robot.openFromHome();
+        audio.clear();
+
+        // When — Mute SFX
+        await robot.toggleSfxSwitch();
+
+        // Then — Volume preserved, slider disabled, audio muted
+        expect(robot.readSfxSwitch().value, isFalse);
+        expect(robot.readSfxSlider().value, closeTo(0.65, 0.001));
+        expect(robot.readSfxSlider().onChanged, isNull);
+        expect(audio.sfxEnabled, isFalse);
+        expect(audio.sfxVolume, closeTo(0.65, 0.001));
+        expect(prefsRepo.current.sfxEnabled, isFalse);
+        expect(prefsRepo.current.sfxVolume, closeTo(0.65, 0.001));
+        expect(audio.playedCues, isEmpty);
+
+        // When — Unmute SFX
+        await robot.toggleSfxSwitch();
+
+        // Then — Preserved volume restored and slider re-enabled
+        expect(robot.readSfxSwitch().value, isTrue);
+        expect(robot.readSfxSlider().value, closeTo(0.65, 0.001));
+        expect(robot.readSfxSlider().onChanged, isNotNull);
+        expect(audio.sfxEnabled, isTrue);
+        expect(audio.sfxVolume, closeTo(0.65, 0.001));
+        expect(prefsRepo.current.sfxEnabled, isTrue);
+        expect(prefsRepo.current.sfxVolume, closeTo(0.65, 0.001));
+      },
+    );
+
+    testWidgets(
+      'should_auto_mute_at_zero_and_restore_half_volume_on_unmute_when_slider_dragged_to_zero',
+      (tester) async {
+        // Given
+        final prefsRepo = FakePreferencesRepository(
+          initial: const AppPreferences(sfxEnabled: true, sfxVolume: 0.8),
+        );
+        final audio = FakeAudioService();
+        final robot = SettingsRobot(tester);
+        await robot.pumpApp(
+          preferencesRepository: prefsRepo,
+          audioService: audio,
+          locale: const Locale('en'),
+        );
+        await robot.openFromHome();
+        audio.clear();
+
+        // When — Drag slider all the way to the left edge (0%)
+        final sliderBox = tester.getRect(robot.sfxSlider);
+        await tester.dragFrom(
+          sliderBox.center,
+          Offset(-(sliderBox.width + 20.0), 0.0),
+        );
+        await tester.pumpAndSettle();
+
+        // Then — Auto-muted at 0% without playing preview sound
+        expect(robot.readSfxSwitch().value, isFalse);
+        expect(robot.readSfxSlider().value, closeTo(0.0, 0.001));
+        expect(robot.readSfxSlider().onChanged, isNull);
+        expect(audio.sfxEnabled, isFalse);
+        expect(audio.sfxVolume, closeTo(0.0, 0.001));
+        expect(audio.playedCues, isEmpty);
+
+        // When — Toggle SFX back on
+        await robot.toggleSfxSwitch();
+
+        // Then — Restores 50% volume and re-enables slider
+        expect(robot.readSfxSwitch().value, isTrue);
+        expect(robot.readSfxSlider().value, closeTo(0.5, 0.001));
+        expect(robot.readSfxSlider().onChanged, isNotNull);
+        expect(audio.sfxEnabled, isTrue);
+        expect(audio.sfxVolume, closeTo(0.5, 0.001));
+        expect(prefsRepo.current.sfxVolume, closeTo(0.5, 0.001));
+      },
+    );
+
+    testWidgets(
+      'should_play_preview_sound_at_updated_volume_when_slider_adjustment_ends',
+      (tester) async {
+        // Given
+        final prefsRepo = FakePreferencesRepository(
+          initial: const AppPreferences(sfxEnabled: true, sfxVolume: 0.8),
+        );
+        final audio = FakeAudioService();
+        final robot = SettingsRobot(tester);
+        await robot.pumpApp(
+          preferencesRepository: prefsRepo,
+          audioService: audio,
+          locale: const Locale('en'),
+        );
+        await robot.openFromHome();
+        audio.clear();
+
+        // When — Drag slider slightly left and release (onChangeEnd)
+        final sliderBox = tester.getRect(robot.sfxSlider);
+        await tester.dragFrom(sliderBox.center, const Offset(-60.0, 0.0));
+        await tester.pumpAndSettle();
+
+        // Then — Volume changed and preview cue played at the updated volume
+        expect(audio.sfxEnabled, isTrue);
+        expect(audio.sfxVolume, lessThan(0.8));
+        expect(audio.sfxVolume, greaterThan(0.0));
+        expect(audio.playedCues, equals(const <SoundCue>[SoundCue.uiTap]));
       },
     );
   });
