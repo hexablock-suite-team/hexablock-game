@@ -1,3 +1,5 @@
+export 'audio/sound_cue.dart';
+export 'ports/audio_service.dart';
 export 'ports/preferences_repository.dart';
 export 'ports/progress_repository.dart';
 export 'ports/saved_session_repository.dart';

@@ -213,5 +213,35 @@ void main() {
         );
       },
     );
+
+    test(
+      'should_self_heal_corrupt_sfx_enabled_and_preserve_valid_sfx_volume_and_boundaries_when_decoding',
+      () {
+        // Given — Corrupt sfx_enabled with valid 0.0 volume, and valid false with 1.0 volume
+        final corruptEnabledRows = <Map<String, Object?>>[
+          <String, Object?>{
+            AppPreferencesTable.colKey: AppPreferencesTable.keySfxEnabled,
+            AppPreferencesTable.colValue: 'yes',
+          },
+          <String, Object?>{
+            AppPreferencesTable.colKey: AppPreferencesTable.keySfxVolume,
+            AppPreferencesTable.colValue: '0.0',
+          },
+        ];
+        final validBoundaryRows = mapper.toRows(
+          const AppPreferences(sfxEnabled: false, sfxVolume: 1.0),
+        );
+
+        // When
+        final healedFromEnabled = mapper.fromRows(corruptEnabledRows);
+        final boundaryRestored = mapper.fromRows(validBoundaryRows);
+
+        // Then
+        expect(healedFromEnabled.sfxEnabled, isTrue);
+        expect(healedFromEnabled.sfxVolume, equals(0.0));
+        expect(boundaryRestored.sfxEnabled, isFalse);
+        expect(boundaryRestored.sfxVolume, equals(1.0));
+      },
+    );
   });
 }
