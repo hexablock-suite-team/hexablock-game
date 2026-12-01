@@ -18,6 +18,7 @@ old one and mark the old one `superseded by ADR-NNNN`.
 | [0007](0007-factory-rng-and-piece-source-wiring.md) | Share `IRandomSource` and `IPieceSource` across factory setup and rules | accepted |
 | [0008](0008-variant-agnostic-application-and-presentation-seam.md) | Variant-agnostic application and presentation seam via registered variant adapters | accepted |
 | [0009](0009-local-sqlite-persistence.md) | Local SQLite persistence for Progress and SavedSession with codec registry and Web fallback | accepted |
+| [0010](0010-preferences-and-audio-architecture.md) | Device-global SQLite preferences and Open/Closed SFX audio architecture | accepted |
 
 ## Not yet recorded
 
