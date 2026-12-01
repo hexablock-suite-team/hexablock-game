@@ -4,6 +4,9 @@ import 'package:hexa/domain/domain.dart';
 import 'package:hexa/domain/variants/hexa_merge/hexa_merge.dart';
 import 'package:test/test.dart';
 
+import '../../_support/builders/board_builder.dart';
+import '../../_support/fakes/fake_audio_service.dart';
+
 void main() {
   group('HexaMergeSoundMapper', () {
     test('should_emit_tile_slide_when_tiles_slid_without_merge', () {
@@ -161,6 +164,67 @@ void main() {
         expect(HexaMergeSoundCues.tileSlide.id, startsWith('hexa_merge.'));
         expect(HexaMergeSoundCues.tileMerge.id, startsWith('hexa_merge.'));
         expect(cues, equals(const <SoundCue>[HexaMergeSoundCues.tileMerge]));
+      },
+    );
+
+    test(
+      'should_emit_slide_then_coalesced_merge_via_audio_game_observer_when_real_hexa_merge_engine_runs',
+      () async {
+        // Given — Real GameEngine assembled for Hexa Merge with AudioGameObserver
+        final audioService = FakeAudioService();
+        final registry = SoundEventMapperRegistry()
+          ..register(
+            HexaMergeFactory.defaultGameId,
+            const HexaMergeSoundMapper(),
+          );
+        final observer = AudioGameObserver(
+          gameId: HexaMergeFactory.defaultGameId,
+          audioService: audioService,
+          mapperRegistry: registry,
+        );
+        final factory = HexaMergeFactory(boardRadius: 2);
+        final rng = SeededRandom(42);
+        final engine = GameEngine<Tile, Slide, MergeState<Tile>>(
+          rules: factory.createRules(rng),
+          scoring: factory.createScoring(),
+        )..subscribe(observer);
+
+        final slideBoard = BoardBuilder.hex<Tile>(
+          radius: 2,
+        ).withCells(<Coord, Tile>{const Coord(-2, 0): Tile(2)}).buildHex();
+        engine.start(MergeState<Tile>(board: slideBoard, target: Tile(2048)));
+
+        // When — Slide without merge
+        engine.submit(const Slide(HexDirection.e));
+        await Future<void>.delayed(Duration.zero);
+
+        // Then
+        expect(
+          audioService.playedCues,
+          equals(const <SoundCue>[HexaMergeSoundCues.tileSlide]),
+        );
+
+        // Given — Merge turn with two parallel pairs
+        audioService.clear();
+        final mergeBoard = BoardBuilder.hex<Tile>(radius: 2).withCells(
+          <Coord, Tile>{
+            const Coord(-1, 0): Tile(2),
+            const Coord(0, 0): Tile(2),
+            const Coord(-1, 1): Tile(4),
+            const Coord(0, 1): Tile(4),
+          },
+        ).buildHex();
+        engine.start(MergeState<Tile>(board: mergeBoard, target: Tile(2048)));
+
+        // When
+        engine.submit(const Slide(HexDirection.e));
+        await Future<void>.delayed(Duration.zero);
+
+        // Then
+        expect(
+          audioService.playedCues,
+          equals(const <SoundCue>[HexaMergeSoundCues.tileMerge]),
+        );
       },
     );
   });
