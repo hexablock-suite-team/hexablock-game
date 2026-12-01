@@ -2,7 +2,7 @@
 
 **Repository:** hexablock-game — HexaBlock Suite Game (Flutter client)
 **Course:** Desarrollo de Software NRC 15671
-**Last updated:** 2026-11-29
+**Last updated:** 2026-11-30
 
 ---
 
@@ -21,6 +21,7 @@
 | Antigravity             | Gemini 4 Neon        | Re-enable conditional Android APK build in `.github/workflows/ci.yml` and add tag-triggered `.github/workflows/release.yml`. |
 | Antigravity             | Gemini 4 Neon        | Design interview, Glossary update, Spec (Issue #15), and TDD implementation of the pure-Dart Hexa Merge domain variant. |
 | Antigravity             | Gemini 4 Neon        | Spec #16 (Tickets #17–#21) TDD implementation making Hexa Merge playable end-to-end (generic Undo, UI adapter, controls, animations) and two-axis code-review fixes. |
+| Claude Code             | Claude Opus 5.5      | Design interview (glossary), Spec (Issue #25), TDD implementation of the pure-Dart Hexa Fit domain variant, and two-axis code-review fixes. |
 
 ---
 
@@ -206,3 +207,21 @@
 **Team modifications:** Applied all two-axis Standards and Spec code-review recommendations (managed keyboard focus reclamation, shared hex/label painting helpers, motion frame file split, shared pure-Dart saved-session test builder, and documentation sync).
 
 **Lessons learned:** A stateless `Focus(autofocus: true, skipTraversal: true)` loses keyboard focus permanently on same-route state transitions when a sibling control disables (AppBar Undo) or unmounts (Play Again overlay); managing an explicit `FocusNode` with `ModalRoute.of(context)?.isCurrent` and same-route focus-scope guards restores active-play shortcuts without interfering with modal dialogs or AppBar keyboard traversal. Sharing hex path construction and adaptive label layout helpers between static and animated `CustomPainter`s prevents visual drift between idle and transitioning tiles.
+
+### Entry 011 — Design and implement the Hexa Fit domain variant (Issue #25)
+
+**Task:** Add the Hexa Fit (`hexa_fit`) exact-cover level variant to `lib/domain/variants/hexa_fit/` following `docs/EXTENSIBILITY.md`, without editing the generic engine, use cases or other variants; domain layer only (no JSON level loader, presenter, UI, l10n or DI).
+
+**Session Prompts (paraphrase):** Grill the Hexa Fit domain design against `docs/EXTENSIBILITY.md` and RF-028–RF-034, updating the glossary; turn the agreed design into a spec issue; decide whether tickets were needed (no: single-session build); implement the spec test-first at the agreed seams (assembled engine via `EngineScenario`, progress model); prefix Fit moves/events to avoid a name clash with Hexa Lines; run a two-axis code review and fix its findings.
+
+**Result obtained:**
+- **Glossary:** added **Level** and **Piece Pool** (Figure avoided as an alias of **Shape**).
+- **Spec:** GitHub Issue #25 (`ready-for-agent`), plus a comment recording the `Fit` prefix rename.
+- **Domain (`lib/domain/variants/hexa_fit/`):** `PieceId` cell type; immutable `FitState` (board, Piece Pool, `PlacedPiece`s); sealed `FitMove` (`FitPlacePiece`, `FitRemovePiece`, `FitRotatePiece`); events `FitPiecePlaced`/`FitPieceRemoved`/`FitPieceRotated`; `HexaFitRules` with `hexa_fit.*` rejection codes, no resolution steps, win on full coverage and no loss; `HexaFitScoringPolicy` (Shape area on the winning turn only); `HexaFitFactory` (levels mode, timed, unlimited undo/redo, area validation on load, piece ids stamped by level order); `FitLevelGoals`, `IFitLevelCatalog` port + `InMemoryFitLevelCatalog`; `FitParStarRule` (3/2/1 stars from par moves and par time) wired into `LevelStarsProgress`.
+- **Tests:** `test/domain/variants/hexa_fit/` (36 tests) covering initialization and load validation, exact fit/overflow/overlap, remove with kept orientation, rotation wraparound and no-op rejection, victory/no-loss/scoring, deep undo/redo and immutability, pause-aware timing, and par-based stars with monotonic records.
+- **Docs:** `docs/domain-engine-class-diagram.puml` updated with the Hexa Fit classes.
+- Verified `flutter analyze --fatal-infos`, `python3 tool/check_architecture.py`, the full `flutter test` suite, and zero diff in `lib/domain/engine/`, `lib/application/`, `lib/adapters/` and `lib/infrastructure/`.
+
+**Team modifications:** Chose the `Fit` prefix for moves/events during implementation. Applied code-review fixes: factory accepts `LevelConfig` with any piece payload type, deduplicated piece coordinate translation, added explicit deep-undo and best-score assertions.
+
+**Lessons learned:** Dart generics are reified, so an `is LevelConfig<PieceId>` check silently rejects configs a JSON loader would build as `LevelConfig<Object?>`; check the raw type and normalise the payload instead. Variant barrels share one namespace at composition roots, so variant-specific move/event names need a variant prefix. Making rotation a real move keeps it undoable without engine changes, at the cost of counting toward the move-based star par.
