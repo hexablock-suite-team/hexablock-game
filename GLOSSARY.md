@@ -110,6 +110,14 @@ _Avoid_: Stage, Puzzle, Map, Figure (the area to cover is the **Shape**)
 The **Piece**s of a `hexa_fit` **Level** not currently placed on the **Board**, each keeping its current orientation; it is never refilled, and removed pieces return to it.
 _Avoid_: Tray, Hand, Inventory
 
+**Par**:
+The target move count and elapsed play time for a `hexa_fit` **Level**, against which a win is awarded 1–3 stars; every accepted **Move** (placement, removal or rotation) counts toward the move target, while undo and redo rewind or replay the count rather than adding to it.
+_Avoid_: Goal, Target, Benchmark
+
+**Level Status**:
+The derived availability of a **Level** for a player — `Locked`, `Available` or `Completed` — computed from **Progress** and **Level** order (the first **Level** is always available; each next one becomes available once the previous is completed), never stored.
+_Avoid_: LevelState, Unlocked flag, LevelLock
+
 ### Hexa Merge
 
 **Tile**:
