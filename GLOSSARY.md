@@ -100,6 +100,16 @@ _Avoid_: Streak, Cascade (when referring to same-turn simultaneous clears)
 The count of consecutive **Turn**s in `hexa_lines` that cleared at least one **Line**, resetting to zero on any **Turn** that clears none.
 _Avoid_: Chain, Combo (when referring to multi-turn consecutive clears)
 
+### Hexa Fit
+
+**Level**:
+A predefined `hexa_fit` puzzle consisting of a **Shape** to cover and a fixed set of **Piece**s whose total cell count equals the **Shape**'s cell count.
+_Avoid_: Stage, Puzzle, Map, Figure (the area to cover is the **Shape**)
+
+**Piece Pool**:
+The **Piece**s of a `hexa_fit` **Level** not currently placed on the **Board**, each keeping its current orientation; it is never refilled, and removed pieces return to it.
+_Avoid_: Tray, Hand, Inventory
+
 ### Hexa Merge
 
 **Tile**:
