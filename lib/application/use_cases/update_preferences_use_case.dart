@@ -34,9 +34,7 @@ final class UpdatePreferencesUseCase
     implements IUseCase<AppPreferences, UpdatePreferencesOutput> {
   final IPreferencesRepository _preferencesRepository;
 
-  const UpdatePreferencesUseCase({
-    required IPreferencesRepository preferencesRepository,
-  }) : _preferencesRepository = preferencesRepository;
+  const UpdatePreferencesUseCase({required this._preferencesRepository});
 
   @override
   Future<UpdatePreferencesOutput> call(AppPreferences input) async {

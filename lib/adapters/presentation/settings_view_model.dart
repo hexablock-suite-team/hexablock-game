@@ -15,10 +15,9 @@ final class SettingsViewModel {
   int _mutationEpoch = 0;
 
   SettingsViewModel({
-    required LoadPreferencesUseCase loadPreferencesUseCase,
-    required UpdatePreferencesUseCase updatePreferencesUseCase,
-  }) : _loadPreferencesUseCase = loadPreferencesUseCase,
-       _updatePreferencesUseCase = updatePreferencesUseCase;
+    required this._loadPreferencesUseCase,
+    required this._updatePreferencesUseCase,
+  });
 
   SettingsViewState get state => _state;
 

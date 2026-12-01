@@ -34,9 +34,7 @@ final class LoadPreferencesUseCase
     implements IUseCase<NoParams, LoadPreferencesOutput> {
   final IPreferencesRepository _preferencesRepository;
 
-  const LoadPreferencesUseCase({
-    required IPreferencesRepository preferencesRepository,
-  }) : _preferencesRepository = preferencesRepository;
+  const LoadPreferencesUseCase({required this._preferencesRepository});
 
   @override
   Future<LoadPreferencesOutput> call([
