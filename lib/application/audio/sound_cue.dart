@@ -6,6 +6,11 @@
 /// layers without modifying this type.
 final class SoundCue {
   static const SoundCue uiTap = SoundCue('core.ui_tap');
+  static const SoundCue undo = SoundCue('core.undo');
+  static const SoundCue redo = SoundCue('core.redo');
+  static const SoundCue invalidMove = SoundCue('core.invalid_move');
+  static const SoundCue victory = SoundCue('core.victory');
+  static const SoundCue gameOver = SoundCue('core.game_over');
 
   final String id;
 
