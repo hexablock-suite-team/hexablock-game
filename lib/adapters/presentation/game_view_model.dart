@@ -84,6 +84,7 @@ final class GameViewModel<
       _state.copyWith(
         isLoading: true,
         isResolving: false,
+        isPaused: false,
         isNewBest: false,
         lastRejection: null,
         errorCode: null,
@@ -161,7 +162,8 @@ final class GameViewModel<
     if (running == null ||
         _isUndoing ||
         _state.isLoading ||
-        _state.isResolving) {
+        _state.isResolving ||
+        _state.isPaused) {
       return _state;
     }
 
@@ -267,6 +269,7 @@ final class GameViewModel<
         _isUndoing ||
         _state.isLoading ||
         _state.isResolving ||
+        _state.isPaused ||
         !_state.canUndo ||
         _state.status == GameStatus.won ||
         _state.status == GameStatus.lost) {
@@ -327,6 +330,52 @@ final class GameViewModel<
     }
 
     return _state;
+  }
+
+  /// Pauses an actively playing [GameSession], freezing any active timer.
+  ///
+  /// Ignores calls when no session is running, while loading, or when the
+  /// session has already reached a terminal status ([GameStatus.won] or
+  /// [GameStatus.lost]).
+  void pause() {
+    final running = _runningGame;
+    if (running == null ||
+        _state.isLoading ||
+        _state.status != GameStatus.playing) {
+      return;
+    }
+    running.engine.pause();
+    _setState(
+      _state.copyWith(
+        isPaused: true,
+        canUndo: running.undoable?.canUndo ?? false,
+        canRedo: running.undoable?.canRedo ?? false,
+        elapsed: running.timed?.elapsed(),
+      ),
+    );
+  }
+
+  /// Resumes a paused [GameSession], restarting any active timer.
+  ///
+  /// Ignores calls when no session is running, while loading, or when the
+  /// session has already reached a terminal status ([GameStatus.won] or
+  /// [GameStatus.lost]).
+  void resume() {
+    final running = _runningGame;
+    if (running == null ||
+        _state.isLoading ||
+        _state.status != GameStatus.playing) {
+      return;
+    }
+    running.engine.resume();
+    _setState(
+      _state.copyWith(
+        isPaused: false,
+        canUndo: running.undoable?.canUndo ?? false,
+        canRedo: running.undoable?.canRedo ?? false,
+        elapsed: running.timed?.elapsed(),
+      ),
+    );
   }
 
   /// Releases the transient resolution lock (`isResolving`) after the UI

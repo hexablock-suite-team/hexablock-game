@@ -109,8 +109,15 @@ final class GameRobot {
 
   Finder get undoButton => find.byKey(const Key('game_undo_button'));
 
+  Finder get settingsButton => find.byKey(const Key('game_settings_button'));
+
   Future<void> tapUndo() async {
     await tester.tap(undoButton);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapSettings() async {
+    await tester.tap(settingsButton);
     await tester.pumpAndSettle();
   }
 

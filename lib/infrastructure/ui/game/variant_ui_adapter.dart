@@ -28,6 +28,12 @@ abstract interface class IGameSessionController {
   /// variant (`UC-005`).
   Future<void> undo();
 
+  /// Pauses the active [GameSession], freezing any active timers (`UC-018`).
+  void pause();
+
+  /// Resumes a paused [GameSession], restarting any active timers (`UC-018`).
+  void resume();
+
   /// Releases the transient resolution lock (`isResolving`) after a variant UI
   /// completes its post-turn feedback window (`UC-004 A2`).
   void completeResolution();
