@@ -198,6 +198,21 @@ class AppLocalizationsEs extends AppLocalizations {
   String get themeDark => 'Oscuro';
 
   @override
+  String get settingsLanguageTitle => 'Idioma';
+
+  @override
+  String get settingsLanguageLabel => 'Idioma de la aplicación';
+
+  @override
+  String get languageSystem => 'Sistema';
+
+  @override
+  String get languageEnglish => 'English';
+
+  @override
+  String get languageSpanish => 'Español';
+
+  @override
   String get settingsSaveWarning =>
       'No se pudieron guardar tus preferencias. Los cambios seguirán aplicándose en esta sesión.';
 }
