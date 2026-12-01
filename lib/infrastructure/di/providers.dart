@@ -146,6 +146,7 @@ final soundEventMapperRegistryProvider = Provider<SoundEventMapperRegistry>((
   ref,
 ) {
   return SoundEventMapperRegistry()
+    ..register(HexaLinesFactory.defaultGameId, const HexaLinesSoundMapper())
     ..register(HexaMergeFactory.defaultGameId, const HexaMergeSoundMapper());
 });
 
@@ -159,6 +160,11 @@ final soundAssetRegistryProvider = Provider<SoundAssetRegistry>((ref) {
     ..register(SoundCue.invalidMove, 'audio/invalid_move.wav')
     ..register(SoundCue.victory, 'audio/victory.wav')
     ..register(SoundCue.gameOver, 'audio/game_over.wav')
+    ..register(HexaLinesSoundCues.piecePlace, 'audio/piece_place.wav')
+    ..register(HexaLinesSoundCues.lineClear, 'audio/line_clear.wav')
+    ..register(HexaLinesSoundCues.comboClear, 'audio/combo_clear.wav')
+    ..register(HexaLinesSoundCues.piecePickup, 'audio/piece_pickup.wav')
+    ..register(HexaLinesSoundCues.pieceSnapBack, 'audio/piece_snap_back.wav')
     ..register(HexaMergeSoundCues.tileSlide, 'audio/tile_slide.wav')
     ..register(HexaMergeSoundCues.tileMerge, 'audio/tile_merge.wav');
 });

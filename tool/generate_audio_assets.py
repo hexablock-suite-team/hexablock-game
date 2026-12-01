@@ -179,6 +179,88 @@ def _synthesize_game_over() -> list[float]:
     return samples
 
 
+def _synthesize_piece_pickup() -> list[float]:
+    """Light quick upward pluck (~50 ms) when picking up or selecting a piece."""
+    return _render_tone_step(
+        duration_s=0.050,
+        start_freq=520.0,
+        end_freq=780.0,
+        decay_rate=42.0,
+        amplitude=0.35,
+        overtone_ratio=1.5,
+        overtone_mix=0.22,
+    )
+
+
+def _synthesize_piece_snap_back() -> list[float]:
+    """Soft descending return cue (~90 ms) when a drag snaps back to the tray."""
+    return _render_tone_step(
+        duration_s=0.090,
+        start_freq=420.0,
+        end_freq=210.0,
+        decay_rate=28.0,
+        amplitude=0.36,
+        overtone_ratio=1.5,
+        overtone_mix=0.20,
+    )
+
+
+def _synthesize_piece_place() -> list[float]:
+    """Warm tactile placement thud (~75 ms) when a piece settles on the board."""
+    return _render_tone_step(
+        duration_s=0.075,
+        start_freq=340.0,
+        end_freq=210.0,
+        decay_rate=34.0,
+        amplitude=0.44,
+        overtone_ratio=2.0,
+        overtone_mix=0.18,
+    )
+
+
+def _synthesize_line_clear() -> list[float]:
+    """Crisp ascending two-note chime (~180 ms) for clearing a single line."""
+    first = _render_tone_step(
+        duration_s=0.075,
+        start_freq=523.25,
+        end_freq=587.33,
+        decay_rate=22.0,
+        amplitude=0.38,
+        overtone_ratio=2.0,
+        overtone_mix=0.22,
+    )
+    second = _render_tone_step(
+        duration_s=0.105,
+        start_freq=783.99,
+        end_freq=880.00,
+        decay_rate=18.0,
+        amplitude=0.42,
+        overtone_ratio=2.0,
+        overtone_mix=0.24,
+    )
+    return first + second
+
+
+def _synthesize_combo_clear() -> list[float]:
+    """Sparkling ascending arpeggio (~280 ms) for multi-line combo clears."""
+    notes = (587.33, 739.99, 880.00, 1174.66)
+    samples: list[float] = []
+    for idx, freq in enumerate(notes):
+        is_last = idx == len(notes) - 1
+        samples.extend(
+            _render_tone_step(
+                duration_s=0.115 if is_last else 0.055,
+                start_freq=freq,
+                end_freq=freq * (1.03 if is_last else 1.0),
+                decay_rate=13.0 if is_last else 24.0,
+                amplitude=0.42,
+                overtone_ratio=2.0,
+                overtone_mix=0.26,
+            )
+        )
+    return samples
+
+
 def _synthesize_tile_slide() -> list[float]:
     """Soft airy upward glide (~95 ms) for Hexa Merge tile slides."""
     return _render_tone_step(
@@ -222,6 +304,11 @@ ASSET_GENERATORS: dict[str, Callable[[], list[float]]] = {
     "invalid_move.wav": _synthesize_invalid_move,
     "victory.wav": _synthesize_victory,
     "game_over.wav": _synthesize_game_over,
+    "piece_pickup.wav": _synthesize_piece_pickup,
+    "piece_snap_back.wav": _synthesize_piece_snap_back,
+    "piece_place.wav": _synthesize_piece_place,
+    "line_clear.wav": _synthesize_line_clear,
+    "combo_clear.wav": _synthesize_combo_clear,
     "tile_slide.wav": _synthesize_tile_slide,
     "tile_merge.wav": _synthesize_tile_merge,
 }
