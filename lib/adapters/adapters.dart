@@ -1,5 +1,7 @@
 export 'audio/hexa_lines_sound_cues.dart';
 export 'audio/hexa_lines_sound_mapper.dart';
+export 'audio/hexa_merge_sound_cues.dart';
+export 'audio/hexa_merge_sound_mapper.dart';
 export 'persistence/hexa_lines_session_state_codec.dart';
 export 'persistence/hexa_merge_session_state_codec.dart';
 export 'persistence/level_record_dto.dart';

@@ -261,6 +261,42 @@ def _synthesize_combo_clear() -> list[float]:
     return samples
 
 
+def _synthesize_tile_slide() -> list[float]:
+    """Soft airy upward glide (~95 ms) for Hexa Merge tile slides."""
+    return _render_tone_step(
+        duration_s=0.095,
+        start_freq=320.0,
+        end_freq=510.0,
+        decay_rate=22.0,
+        amplitude=0.30,
+        overtone_ratio=1.25,
+        overtone_mix=0.15,
+    )
+
+
+def _synthesize_tile_merge() -> list[float]:
+    """Crisp bright two-step harmonic chime (~145 ms) for Hexa Merge merges."""
+    first = _render_tone_step(
+        duration_s=0.055,
+        start_freq=523.25,
+        end_freq=587.33,
+        decay_rate=26.0,
+        amplitude=0.36,
+        overtone_ratio=2.0,
+        overtone_mix=0.22,
+    )
+    second = _render_tone_step(
+        duration_s=0.090,
+        start_freq=783.99,
+        end_freq=880.00,
+        decay_rate=18.0,
+        amplitude=0.40,
+        overtone_ratio=2.0,
+        overtone_mix=0.24,
+    )
+    return first + second
+
+
 ASSET_GENERATORS: dict[str, Callable[[], list[float]]] = {
     "ui_tap.wav": _synthesize_ui_tap,
     "undo.wav": _synthesize_undo,
@@ -273,6 +309,8 @@ ASSET_GENERATORS: dict[str, Callable[[], list[float]]] = {
     "piece_place.wav": _synthesize_piece_place,
     "line_clear.wav": _synthesize_line_clear,
     "combo_clear.wav": _synthesize_combo_clear,
+    "tile_slide.wav": _synthesize_tile_slide,
+    "tile_merge.wav": _synthesize_tile_merge,
 }
 
 

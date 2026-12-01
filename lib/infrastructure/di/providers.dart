@@ -146,7 +146,8 @@ final soundEventMapperRegistryProvider = Provider<SoundEventMapperRegistry>((
   ref,
 ) {
   return SoundEventMapperRegistry()
-    ..register(HexaLinesFactory.defaultGameId, const HexaLinesSoundMapper());
+    ..register(HexaLinesFactory.defaultGameId, const HexaLinesSoundMapper())
+    ..register(HexaMergeFactory.defaultGameId, const HexaMergeSoundMapper());
 });
 
 /// Composition-root registry mapping logical [SoundCue] IDs to bundled offline
@@ -163,7 +164,9 @@ final soundAssetRegistryProvider = Provider<SoundAssetRegistry>((ref) {
     ..register(HexaLinesSoundCues.lineClear, 'audio/line_clear.wav')
     ..register(HexaLinesSoundCues.comboClear, 'audio/combo_clear.wav')
     ..register(HexaLinesSoundCues.piecePickup, 'audio/piece_pickup.wav')
-    ..register(HexaLinesSoundCues.pieceSnapBack, 'audio/piece_snap_back.wav');
+    ..register(HexaLinesSoundCues.pieceSnapBack, 'audio/piece_snap_back.wav')
+    ..register(HexaMergeSoundCues.tileSlide, 'audio/tile_slide.wav')
+    ..register(HexaMergeSoundCues.tileMerge, 'audio/tile_merge.wav');
 });
 
 /// Root offline SFX playback port (`ADR-0010`). Override with [FakeAudioService]
