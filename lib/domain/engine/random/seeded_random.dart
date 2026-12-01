@@ -38,11 +38,11 @@ class SeededRandom implements IRandomSource, IRandomSeeded {
   }
 
   @override
-  RandomSnapshot snapshot() => _Mulberry32Snapshot(_state);
+  SeededRandomSnapshot snapshot() => SeededRandomSnapshot(_state);
 
   @override
   void restore(RandomSnapshot snapshot) {
-    if (snapshot is! _Mulberry32Snapshot) {
+    if (snapshot is! SeededRandomSnapshot) {
       throw ArgumentError.value(
         snapshot,
         'snapshot',
@@ -72,16 +72,31 @@ class SeededRandom implements IRandomSource, IRandomSeeded {
   }
 }
 
-final class _Mulberry32Snapshot extends RandomSnapshot {
+/// Immutable value object capturing the internal 32-bit unsigned integer state
+/// of a [SeededRandom] instance for deterministic undo and session persistence.
+final class SeededRandomSnapshot extends RandomSnapshot {
+  static const int maxState = 0xFFFFFFFF;
+
   final int state;
 
-  const _Mulberry32Snapshot(this.state);
+  SeededRandomSnapshot(this.state) {
+    if (state < 0 || state > maxState) {
+      throw ArgumentError.value(
+        state,
+        'state',
+        'Must be an unsigned 32-bit integer in 0..0xFFFFFFFF.',
+      );
+    }
+  }
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is _Mulberry32Snapshot && other.state == state;
+      other is SeededRandomSnapshot && other.state == state;
 
   @override
   int get hashCode => state.hashCode;
+
+  @override
+  String toString() => 'SeededRandomSnapshot($state)';
 }

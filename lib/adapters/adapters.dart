@@ -1,7 +1,15 @@
 export 'levels/in_memory_fit_level_catalog.dart';
+export 'persistence/hexa_lines_session_state_codec.dart';
+export 'persistence/hexa_merge_session_state_codec.dart';
 export 'persistence/level_record_dto.dart';
+export 'persistence/persistence_schema.dart';
 export 'persistence/progress_dto.dart';
 export 'persistence/progress_mapper.dart';
+export 'persistence/progress_row_mapper.dart';
+export 'persistence/saved_session_format_exception.dart';
+export 'persistence/saved_session_mapper.dart';
+export 'persistence/session_state_codec.dart';
+export 'persistence/session_state_codec_registry.dart';
 export 'presentation/game_view_model.dart';
 export 'presentation/game_view_state.dart';
 export 'presentation/hexa_lines_presenter.dart';
