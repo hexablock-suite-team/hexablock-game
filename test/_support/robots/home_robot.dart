@@ -1,11 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hexa/application/ports/preferences_repository.dart';
 import 'package:hexa/application/ports/saved_session_repository.dart';
 import 'package:hexa/domain/domain.dart';
 import 'package:hexa/infrastructure/app.dart';
 import 'package:hexa/infrastructure/di/providers.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../fakes/fake_preferences_repository.dart';
 import '../fakes/fake_progress_repository.dart';
 import '../fakes/fake_saved_session_repository.dart';
 
@@ -18,9 +20,11 @@ final class HomeRobot {
   Future<void> pumpApp({
     required FakeProgressRepository progressRepository,
     ISavedSessionRepository? savedSessionRepository,
+    IPreferencesRepository? preferencesRepository,
     GameVariantRegistry? registry,
     Locale? locale,
-    ThemeMode themeMode = ThemeMode.system,
+    ThemeMode? themeMode,
+    bool settle = true,
   }) async {
     await tester.pumpWidget(
       ProviderScope(
@@ -29,16 +33,25 @@ final class HomeRobot {
           savedSessionRepositoryProvider.overrideWithValue(
             savedSessionRepository ?? FakeSavedSessionRepository(),
           ),
+          preferencesRepositoryProvider.overrideWithValue(
+            preferencesRepository ?? FakePreferencesRepository(),
+          ),
           if (registry != null)
             gameVariantRegistryProvider.overrideWithValue(registry),
         ],
         child: MainApp(locale: locale, themeMode: themeMode),
       ),
     );
-    await tester.pumpAndSettle();
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump();
+    }
   }
 
   Finder get guestBadge => find.byKey(const Key('home_guest_badge'));
+
+  Finder get settingsButton => find.byKey(const Key('home_settings_button'));
 
   Finder get warningBanner =>
       find.byKey(const Key('home_progress_warning_banner'));
@@ -56,6 +69,11 @@ final class HomeRobot {
   Finder get continueButton => find.byKey(const Key('resume_continue_button'));
 
   Finder get newGameButton => find.byKey(const Key('resume_new_game_button'));
+
+  Future<void> tapSettings() async {
+    await tester.tap(settingsButton);
+    await tester.pumpAndSettle();
+  }
 
   Future<void> tapVariant(String gameId) async {
     await tester.tap(variantCard(gameId));

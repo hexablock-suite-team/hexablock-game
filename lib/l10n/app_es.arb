@@ -48,5 +48,13 @@
   "slideDirectionSouthWest": "Deslizar al suroeste",
   "slideDirectionWest": "Deslizar al oeste",
   "slideDirectionNorthWest": "Deslizar al noroeste",
-  "slideDirectionNorthEast": "Deslizar al noreste"
+  "slideDirectionNorthEast": "Deslizar al noreste",
+  "settingsTitle": "Ajustes",
+  "settingsBackTooltip": "Volver",
+  "settingsAppearanceTitle": "Apariencia",
+  "settingsThemeLabel": "Tema",
+  "themeSystem": "Sistema",
+  "themeLight": "Claro",
+  "themeDark": "Oscuro",
+  "settingsSaveWarning": "No se pudieron guardar tus preferencias. Los cambios seguirán aplicándose en esta sesión."
 }

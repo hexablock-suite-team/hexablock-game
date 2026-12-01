@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hexa/application/ports/preferences_repository.dart';
 import 'package:hexa/application/ports/saved_session_repository.dart';
 import 'package:hexa/application/ports/seed_generator.dart';
 import 'package:hexa/domain/domain.dart';
@@ -16,6 +17,7 @@ import 'package:hexa/infrastructure/ui/widgets/hex_geometry.dart';
 import 'package:hexa/infrastructure/ui/widgets/hex_piece_preview.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../fakes/fake_preferences_repository.dart';
 import '../fakes/fake_progress_repository.dart';
 import '../fakes/fake_saved_session_repository.dart';
 import '../fakes/fake_seed_generator.dart';
@@ -32,11 +34,12 @@ final class GameRobot {
   Future<void> pumpApp({
     required FakeProgressRepository progressRepository,
     ISavedSessionRepository? savedSessionRepository,
+    IPreferencesRepository? preferencesRepository,
     ISeedGenerator? seedGenerator,
     GameVariantRegistry? registry,
     VariantUiRegistry? uiRegistry,
     Locale? locale,
-    ThemeMode themeMode = ThemeMode.system,
+    ThemeMode? themeMode,
   }) async {
     await tester.pumpWidget(
       ProviderScope(
@@ -44,6 +47,9 @@ final class GameRobot {
           progressRepositoryProvider.overrideWithValue(progressRepository),
           savedSessionRepositoryProvider.overrideWithValue(
             savedSessionRepository ?? FakeSavedSessionRepository(),
+          ),
+          preferencesRepositoryProvider.overrideWithValue(
+            preferencesRepository ?? FakePreferencesRepository(),
           ),
           seedGeneratorProvider.overrideWithValue(
             seedGenerator ?? FakeSeedGenerator(const [42]),

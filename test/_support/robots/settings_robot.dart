@@ -1,0 +1,70 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hexa/application/ports/preferences_repository.dart';
+import 'package:hexa/infrastructure/ui/settings/settings_screen.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../fakes/fake_preferences_repository.dart';
+import '../fakes/fake_progress_repository.dart';
+import 'home_robot.dart';
+
+/// Thin Widget Robot for driving and asserting the shared [SettingsScreen]
+/// (`ADR-0004`).
+final class SettingsRobot {
+  final WidgetTester tester;
+  final HomeRobot home;
+
+  SettingsRobot(this.tester) : home = HomeRobot(tester);
+
+  Future<void> pumpApp({
+    IPreferencesRepository? preferencesRepository,
+    FakeProgressRepository? progressRepository,
+    Locale? locale,
+    ThemeMode? themeMode,
+    bool settle = true,
+  }) async {
+    await home.pumpApp(
+      progressRepository: progressRepository ?? FakeProgressRepository(),
+      preferencesRepository:
+          preferencesRepository ?? FakePreferencesRepository(),
+      locale: locale,
+      themeMode: themeMode,
+      settle: settle,
+    );
+  }
+
+  Finder get settingsScreen => find.byType(SettingsScreen);
+
+  Finder get backButton => find.byKey(const Key('settings_back_button'));
+
+  Finder get saveWarningBanner =>
+      find.byKey(const Key('settings_save_warning_banner'));
+
+  Finder get appearanceSection =>
+      find.byKey(const Key('settings_appearance_section'));
+
+  Finder get themeSelector => find.byKey(const Key('settings_theme_selector'));
+
+  Future<void> openFromHome() async {
+    await home.tapSettings();
+  }
+
+  Future<void> tapBack() async {
+    await tester.tap(backButton);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> selectThemeLabel(String label) async {
+    await tester.tap(
+      find.descendant(of: themeSelector, matching: find.text(label)),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Brightness currentBrightness(Finder target) {
+    return Theme.of(tester.element(target)).brightness;
+  }
+
+  ThemeMode? currentAppThemeMode() {
+    return tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode;
+  }
+}

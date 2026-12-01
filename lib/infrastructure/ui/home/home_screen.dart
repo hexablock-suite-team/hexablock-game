@@ -4,6 +4,7 @@ import 'package:hexa/infrastructure/di/providers.dart';
 import 'package:hexa/infrastructure/ui/game/game_screen.dart';
 import 'package:hexa/infrastructure/ui/game/variant_ui_registry.dart';
 import 'package:hexa/infrastructure/ui/l10n/variant_l10n.dart';
+import 'package:hexa/infrastructure/ui/settings/settings_screen.dart';
 import 'package:hexa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -27,19 +28,15 @@ final class HomeScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text(l10n.appTitle),
         actions: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Chip(
-              key: const Key('home_guest_badge'),
-              avatar: Icon(
-                Icons.cloud_off_outlined,
-                size: 16,
-                color: colors.onSecondaryContainer,
-              ),
-              label: Text(l10n.guestModeLabel),
-              backgroundColor: colors.secondaryContainer,
-              side: BorderSide.none,
-            ),
+          IconButton(
+            key: const Key('home_settings_button'),
+            icon: const Icon(Icons.settings_outlined),
+            tooltip: l10n.settingsTitle,
+            onPressed: () {
+              Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+              );
+            },
           ),
         ],
       ),
@@ -59,11 +56,30 @@ final class HomeScreen extends ConsumerWidget {
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
                       sliver: SliverToBoxAdapter(
-                        child: Text(
-                          l10n.homeSubtitle,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
+                        child: Wrap(
+                          spacing: 12,
+                          runSpacing: 8,
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              l10n.homeSubtitle,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                            Chip(
+                              key: const Key('home_guest_badge'),
+                              avatar: Icon(
+                                Icons.cloud_off_outlined,
+                                size: 16,
+                                color: colors.onSecondaryContainer,
+                              ),
+                              label: Text(l10n.guestModeLabel),
+                              backgroundColor: colors.secondaryContainer,
+                              side: BorderSide.none,
+                            ),
+                          ],
                         ),
                       ),
                     ),
