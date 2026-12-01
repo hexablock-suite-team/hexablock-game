@@ -4,6 +4,7 @@ import 'package:hexa/infrastructure/di/providers.dart';
 import 'package:hexa/infrastructure/ui/game/game_screen.dart';
 import 'package:hexa/infrastructure/ui/game/variant_ui_registry.dart';
 import 'package:hexa/infrastructure/ui/l10n/variant_l10n.dart';
+import 'package:hexa/infrastructure/ui/settings/settings_screen.dart';
 import 'package:hexa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -28,7 +29,7 @@ final class HomeScreen extends ConsumerWidget {
         title: Text(l10n.appTitle),
         actions: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Chip(
               key: const Key('home_guest_badge'),
               avatar: Icon(
@@ -40,6 +41,16 @@ final class HomeScreen extends ConsumerWidget {
               backgroundColor: colors.secondaryContainer,
               side: BorderSide.none,
             ),
+          ),
+          IconButton(
+            key: const Key('home_settings_button'),
+            icon: const Icon(Icons.settings_outlined),
+            tooltip: l10n.settingsTitle,
+            onPressed: () {
+              Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+              );
+            },
           ),
         ],
       ),

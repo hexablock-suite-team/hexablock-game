@@ -9,8 +9,10 @@ import 'package:hexa/domain/variants/hexa_lines/hexa_lines.dart';
 import 'package:hexa/domain/variants/hexa_merge/hexa_merge.dart';
 
 import '../persistence/app_database.dart';
+import '../persistence/in_memory_preferences_repository.dart';
 import '../persistence/in_memory_progress_repository.dart';
 import '../persistence/in_memory_saved_session_repository.dart';
+import '../persistence/sqlite_preferences_repository.dart';
 import '../persistence/sqlite_progress_repository.dart';
 import '../persistence/sqlite_saved_session_repository.dart';
 import '../random/system_seed_generator.dart';
@@ -109,6 +111,72 @@ final recordGameResultUseCaseProvider = Provider<RecordGameResultUseCase>((
     progressRepository: ref.watch(progressRepositoryProvider),
   );
 });
+
+/// Root persistence port for device-global [AppPreferences] (`UC-015`, `UC-018`,
+/// `ADR-0010`). Uses SQLite on mobile/desktop and falls back to volatile
+/// memory on Flutter Web (`ADR-0001`, `ADR-0009`). Override in tests.
+final preferencesRepositoryProvider = Provider<IPreferencesRepository>((ref) {
+  if (kIsWeb) {
+    return InMemoryPreferencesRepository();
+  }
+  return SqlitePreferencesRepository(database: ref.watch(appDatabaseProvider));
+});
+
+/// Generic use case for loading persisted [AppPreferences] (`UC-015`).
+final loadPreferencesUseCaseProvider = Provider<LoadPreferencesUseCase>((ref) {
+  return LoadPreferencesUseCase(
+    preferencesRepository: ref.watch(preferencesRepositoryProvider),
+  );
+});
+
+/// Generic use case for updating persisted [AppPreferences] (`UC-018`).
+final updatePreferencesUseCaseProvider = Provider<UpdatePreferencesUseCase>((
+  ref,
+) {
+  return UpdatePreferencesUseCase(
+    preferencesRepository: ref.watch(preferencesRepositoryProvider),
+  );
+});
+
+/// App-lifetime Riverpod 3.x adapter bridging the Flutter-free
+/// [SettingsViewModel] (`ADR-0003`, `ADR-0010`).
+final settingsControllerProvider =
+    NotifierProvider<SettingsNotifier, SettingsViewState>(SettingsNotifier.new);
+
+final class SettingsNotifier extends Notifier<SettingsViewState> {
+  late SettingsViewModel _viewModel;
+
+  @override
+  SettingsViewState build() {
+    final loadUseCase = ref.watch(loadPreferencesUseCaseProvider);
+    final updateUseCase = ref.watch(updatePreferencesUseCaseProvider);
+    _viewModel = SettingsViewModel(
+      loadPreferencesUseCase: loadUseCase,
+      updatePreferencesUseCase: updateUseCase,
+    );
+
+    void onStateChanged(SettingsViewState next) {
+      if (ref.mounted) {
+        state = next;
+      }
+    }
+
+    _viewModel.addListener(onStateChanged);
+    ref.onDispose(() {
+      _viewModel.removeListener(onStateChanged);
+      _viewModel.dispose();
+    });
+
+    unawaited(Future<void>.microtask(_viewModel.load));
+    return _viewModel.state;
+  }
+
+  /// Reloads persisted preferences from storage.
+  Future<void> refresh() => _viewModel.load();
+
+  /// Updates the active theme immediately and persists it asynchronously.
+  Future<void> setTheme(ThemePreference theme) => _viewModel.setTheme(theme);
+}
 
 /// Thin Riverpod 3.x adapter bridging the Flutter-free [HomeViewModel]
 /// (`ADR-0003`).

@@ -54,6 +54,7 @@ final class AppDatabase {
       version: PersistenceSchema.databaseVersion,
       onConfigure: _onConfigure,
       onCreate: _onCreate,
+      onUpgrade: _onUpgrade,
     );
   }
 
@@ -109,6 +110,23 @@ final class AppDatabase {
         ${SavedSessionsTable.colSchemaVersion} INTEGER NOT NULL,
         ${SavedSessionsTable.colUpdatedAt} INTEGER NOT NULL,
         PRIMARY KEY (${SavedSessionsTable.colProfileId}, ${SavedSessionsTable.colGameId})
+      )
+    ''');
+
+    await _createAppPreferencesTable(db);
+  }
+
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await _createAppPreferencesTable(db);
+    }
+  }
+
+  Future<void> _createAppPreferencesTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS ${AppPreferencesTable.tableName} (
+        ${AppPreferencesTable.colKey} TEXT PRIMARY KEY,
+        ${AppPreferencesTable.colValue} TEXT NOT NULL
       )
     ''');
   }
