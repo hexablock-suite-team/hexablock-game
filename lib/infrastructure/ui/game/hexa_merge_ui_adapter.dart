@@ -191,18 +191,8 @@ final class HexaMergeUiAdapter extends IVariantUiAdapter {
   IGameSessionController createController(WidgetRef ref) {
     final persistSessionUseCase = ref.read(persistSessionUseCaseProvider);
     final audioService = ref.read(audioServiceProvider);
-    final mapperRegistry = ref.read(soundEventMapperRegistryProvider);
-    final startGameUseCase = StartGameUseCase<Tile, Slide, MergeState<Tile>>(
-      progressRepository: ref.read(progressRepositoryProvider),
-      seedGenerator: ref.read(seedGeneratorProvider),
-      savedSessionRepository: ref.read(savedSessionRepositoryProvider),
-      persistSessionUseCase: persistSessionUseCase,
-      observerFactory: (gameId) => AudioGameObserver(
-        gameId: gameId,
-        audioService: audioService,
-        mapperRegistry: mapperRegistry,
-      ),
-    );
+    final startGameUseCase =
+        createStartGameUseCase<Tile, Slide, MergeState<Tile>>(ref);
     final submitMoveUseCase = SubmitMoveUseCase<Tile, Slide, MergeState<Tile>>(
       recordGameResultUseCase: ref.read(recordGameResultUseCaseProvider),
       persistSessionUseCase: persistSessionUseCase,
@@ -317,7 +307,9 @@ final class _HexaMergePlayArea extends ConsumerWidget {
           final directionPad = HexaMergeDirectionPad(
             enabled: !_isInputLocked,
             onDirectionSelected: (direction) {
-              unawaited(ref.read(audioServiceProvider).play(SoundCue.uiTap));
+              unawaited(
+                ref.read(audioServiceProvider).playSafely(SoundCue.uiTap),
+              );
               _onDirectionSelected(direction);
             },
           );

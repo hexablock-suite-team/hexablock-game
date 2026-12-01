@@ -275,10 +275,7 @@ final class GameViewModel<
             errorCode: null,
           ),
         );
-        final audioService = _audioService;
-        if (audioService != null) {
-          unawaited(_safePlay(audioService, SoundCue.invalidMove));
-        }
+        unawaited(_audioService?.playSafely(SoundCue.invalidMove));
       }
     } catch (_) {
       if (!identical(_runningGame, running)) {
@@ -422,14 +419,6 @@ final class GameViewModel<
       return;
     }
     _setState(_state.copyWith(isResolving: false));
-  }
-
-  Future<void> _safePlay(IAudioService audioService, SoundCue cue) async {
-    try {
-      await audioService.play(cue);
-    } catch (_) {
-      // Audio playback failures must not disrupt gameplay state.
-    }
   }
 
   void _setState(GameViewState<TBoardView> next) {

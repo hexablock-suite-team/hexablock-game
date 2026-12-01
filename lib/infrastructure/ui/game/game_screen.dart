@@ -73,7 +73,7 @@ final class _GameScreenState extends ConsumerState<GameScreen> {
   }
 
   Future<void> _openSettings() async {
-    unawaited(ref.read(audioServiceProvider).play(SoundCue.uiTap));
+    unawaited(ref.read(audioServiceProvider).playSafely(SoundCue.uiTap));
     final controller = _controller;
     final state = _state;
     final shouldPause = controller != null && (state?.canPause ?? false);
@@ -107,7 +107,7 @@ final class _GameScreenState extends ConsumerState<GameScreen> {
           icon: const Icon(Icons.arrow_back),
           tooltip: l10n.backToHomeTooltip,
           onPressed: () {
-            unawaited(ref.read(audioServiceProvider).play(SoundCue.uiTap));
+            unawaited(ref.read(audioServiceProvider).playSafely(SoundCue.uiTap));
             Navigator.of(context).maybePop();
           },
         ),
@@ -228,7 +228,7 @@ final class _GameScreenState extends ConsumerState<GameScreen> {
                                         unawaited(
                                           ref
                                               .read(audioServiceProvider)
-                                              .play(SoundCue.uiTap),
+                                              .playSafely(SoundCue.uiTap),
                                         );
                                         unawaited(controller.playAgain());
                                       },
@@ -236,7 +236,7 @@ final class _GameScreenState extends ConsumerState<GameScreen> {
                                         unawaited(
                                           ref
                                               .read(audioServiceProvider)
-                                              .play(SoundCue.uiTap),
+                                              .playSafely(SoundCue.uiTap),
                                         );
                                         Navigator.of(context).pop();
                                       },

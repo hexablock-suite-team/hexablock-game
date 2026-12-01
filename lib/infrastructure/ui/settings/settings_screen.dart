@@ -25,7 +25,9 @@ final class SettingsScreen extends ConsumerWidget {
           icon: const Icon(Icons.arrow_back),
           tooltip: l10n.settingsBackTooltip,
           onPressed: () {
-            unawaited(ref.read(audioServiceProvider).play(SoundCue.uiTap));
+            unawaited(
+              ref.read(audioServiceProvider).playSafely(SoundCue.uiTap),
+            );
             Navigator.of(context).maybePop();
           },
         ),
@@ -65,7 +67,7 @@ final class SettingsScreen extends ConsumerWidget {
                   ],
                   onSelected: (selectedTheme) {
                     unawaited(
-                      ref.read(audioServiceProvider).play(SoundCue.uiTap),
+                      ref.read(audioServiceProvider).playSafely(SoundCue.uiTap),
                     );
                     unawaited(
                       ref
@@ -92,7 +94,7 @@ final class SettingsScreen extends ConsumerWidget {
                   ],
                   onSelected: (selectedLocale) {
                     unawaited(
-                      ref.read(audioServiceProvider).play(SoundCue.uiTap),
+                      ref.read(audioServiceProvider).playSafely(SoundCue.uiTap),
                     );
                     unawaited(
                       ref
@@ -187,7 +189,7 @@ final class _SfxAudioCardState extends ConsumerState<_SfxAudioCard> {
                               unawaited(
                                 ref
                                     .read(audioServiceProvider)
-                                    .play(SoundCue.uiTap),
+                                    .playSafely(SoundCue.uiTap),
                               );
                             }
                           }),

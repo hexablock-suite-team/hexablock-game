@@ -170,18 +170,8 @@ final class HexaLinesUiAdapter extends IVariantUiAdapter {
   IGameSessionController createController(WidgetRef ref) {
     final persistSessionUseCase = ref.read(persistSessionUseCaseProvider);
     final audioService = ref.read(audioServiceProvider);
-    final mapperRegistry = ref.read(soundEventMapperRegistryProvider);
-    final startGameUseCase = StartGameUseCase<HexColor, PlacePiece, LinesState>(
-      progressRepository: ref.read(progressRepositoryProvider),
-      seedGenerator: ref.read(seedGeneratorProvider),
-      savedSessionRepository: ref.read(savedSessionRepositoryProvider),
-      persistSessionUseCase: persistSessionUseCase,
-      observerFactory: (gameId) => AudioGameObserver(
-        gameId: gameId,
-        audioService: audioService,
-        mapperRegistry: mapperRegistry,
-      ),
-    );
+    final startGameUseCase =
+        createStartGameUseCase<HexColor, PlacePiece, LinesState>(ref);
     final submitMoveUseCase =
         SubmitMoveUseCase<HexColor, PlacePiece, LinesState>(
           recordGameResultUseCase: ref.read(recordGameResultUseCaseProvider),
@@ -465,19 +455,7 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea>
   }
 
   void _playCue(SoundCue cue) {
-    final audioService = widget.audioService;
-    if (audioService == null) {
-      return;
-    }
-    unawaited(_safePlayCue(audioService, cue));
-  }
-
-  Future<void> _safePlayCue(IAudioService audioService, SoundCue cue) async {
-    try {
-      await audioService.play(cue);
-    } catch (_) {
-      // Audio playback errors must never disrupt tray interactions.
-    }
+    unawaited(widget.audioService?.playSafely(cue));
   }
 
   void _onTraySlotTap(int index) {

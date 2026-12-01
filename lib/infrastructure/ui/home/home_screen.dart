@@ -36,7 +36,7 @@ final class HomeScreen extends ConsumerWidget {
             icon: const Icon(Icons.settings_outlined),
             tooltip: l10n.settingsTitle,
             onPressed: () {
-              unawaited(ref.read(audioServiceProvider).play(SoundCue.uiTap));
+              unawaited(ref.read(audioServiceProvider).playSafely(SoundCue.uiTap));
               Navigator.of(context).push<void>(
                 MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
               );
@@ -163,7 +163,7 @@ final class HomeScreen extends ConsumerWidget {
     WidgetRef ref,
     String gameId,
   ) async {
-    unawaited(ref.read(audioServiceProvider).play(SoundCue.uiTap));
+    unawaited(ref.read(audioServiceProvider).playSafely(SoundCue.uiTap));
     final selected = ref
         .read(homeControllerProvider.notifier)
         .selectVariant(gameId);
@@ -200,7 +200,7 @@ final class HomeScreen extends ConsumerWidget {
           OutlinedButton(
             key: const Key('resume_new_game_button'),
             onPressed: () {
-              unawaited(ref.read(audioServiceProvider).play(SoundCue.uiTap));
+              unawaited(ref.read(audioServiceProvider).playSafely(SoundCue.uiTap));
               Navigator.of(dialogContext).pop(false);
             },
             child: Text(l10n.newGameAction),
@@ -208,7 +208,7 @@ final class HomeScreen extends ConsumerWidget {
           FilledButton(
             key: const Key('resume_continue_button'),
             onPressed: () {
-              unawaited(ref.read(audioServiceProvider).play(SoundCue.uiTap));
+              unawaited(ref.read(audioServiceProvider).playSafely(SoundCue.uiTap));
               Navigator.of(dialogContext).pop(true);
             },
             child: Text(l10n.continueAction),

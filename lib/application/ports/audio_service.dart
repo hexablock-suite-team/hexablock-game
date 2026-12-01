@@ -22,3 +22,16 @@ abstract interface class IAudioService {
   /// Releases any underlying platform audio resources.
   Future<void> dispose();
 }
+
+/// Non-throwing convenience playback helpers for [IAudioService] callers.
+extension SafeAudioPlayback on IAudioService {
+  /// Plays [cue], absorbing any unexpected error so audio failures never
+  /// disrupt gameplay or UI interactions.
+  Future<void> playSafely(SoundCue cue) async {
+    try {
+      await play(cue);
+    } catch (_) {
+      // Audio playback errors must not propagate out of callers.
+    }
+  }
+}
