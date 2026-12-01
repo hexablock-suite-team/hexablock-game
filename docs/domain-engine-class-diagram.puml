@@ -434,6 +434,22 @@ package "Variantes = INSTANCIACIONES (aqui solo hay clases nuevas, el motor no s
   class "FitLevelGoals\n(parMoves : int, parTime : Duration)" as FitLevelGoals <<Variant>>
   interface "IFitLevelCatalog\n+goalsFor(levelId) : FitLevelGoals?" as IFitLevelCatalog <<Port>>
   class FitParStarRule <<Variant>>
+  class "CatalogFitLevelCatalog
+(adapters/levels: Par from levels.json
+via CatalogLevelRepository, ADR-0010)" as CatalogFitLevelCatalog <<Adapter>>
+  interface "ILevelCatalogRepository
+(application port, keyed by gameId)
++listLevels(gameId) : List<LevelSummary>
++findLevel(gameId, levelId) : IGameConfig?" as ILevelCatalogRepository <<Port>>
+  class "CatalogLevelRepository
+(adapters/levels: one document,
+section per gameId, skips invalid levels)" as CatalogLevelRepository <<Adapter>>
+  interface "ILevelMapper
++gameId
++map(json) : LevelConfig" as ILevelMapper <<Port>>
+  class HexaFitLevelMapper <<Adapter>>
+  interface "ILevelDocumentSource
++read() : String" as ILevelDocumentSource <<Port>>
 
   ' ---- Hexa Sort ----
   class "HexaSortRules" as HexaSortRules <<Variant>>
@@ -564,6 +580,14 @@ HexaFitFactory   ..> FitParStarRule : <<create>>
 HexaFitFactory   o-- IFitLevelCatalog
 IFitLevelCatalog ..> FitLevelGoals
 FitParStarRule ..> IFitLevelCatalog
+IFitLevelCatalog <|.. CatalogFitLevelCatalog
+ILevelCatalogRepository <|.. CatalogLevelRepository
+CatalogLevelRepository o-- ILevelMapper
+CatalogLevelRepository o-- ILevelDocumentSource
+ILevelMapper <|.. HexaFitLevelMapper
+HexaFitLevelMapper ..> LevelConfig : <<create>>
+HexaFitLevelMapper ..> FitLevelGoals : <<create>>
+CatalogFitLevelCatalog o-- CatalogLevelRepository
 IStarRule <|.. FitParStarRule
 ILevelGoals <|.. FitLevelGoals
 FitState o-- PlacedPiece

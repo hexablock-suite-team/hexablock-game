@@ -29,7 +29,7 @@ Create a self-contained folder under `lib/domain/variants/<variant>/` with zero 
    - Expose canonical `gameId` and `GameMode` (`endless` or `levels`).
    - Implement `createRules`, `createScoring`, `createInitialState`, `createProgressModel`, optional `createPieceSource`, and optional capability factories (`undoLimit`, `allowRedo`, `timeLimit`) (`ADR-0006`, `ADR-0007`).
    - Add a barrel export file `lib/domain/variants/<variant>/<variant>.dart`.
-   - If the variant uses levels (e.g., Hexa Fit), load and validate level JSON assets via a builder without hardcoding level definitions in the engine.
+   - If the variant uses levels (e.g., Hexa Fit), never hardcode level definitions in the engine: levels live in the shared catalog document (see step 2.4 and `ADR-0010`).
 
 ### 2. Presentation & Persistence Adapters (`lib/adapters/`) — Pure Dart only
 
@@ -46,6 +46,12 @@ Isolate variant-specific state projection and pure-Dart interaction helpers behi
 3. **Optional Session State Codec (`lib/adapters/persistence/<variant>_session_state_codec.dart`):**
    - If the variant supports resuming mid-game `SavedSession`s, implement `ISessionStateCodec<TState>` (validating decoded fields and throwing `SavedSessionFormatException` on corrupt payloads) and export it from `lib/adapters/adapters.dart`.
    - `Progress` and per-level `LevelRecord` SQLite persistence work automatically via `ProgressRowMapper` even if no session state codec is registered yet (`SqliteSavedSessionRepository` safely no-ops for unregistered `gameId`s).
+   - Level-based variants (`GameMode.levels`) have no `SavedSession` and need no codec: leaving a **Level** mid-play discards the attempt (`ADR-0010`).
+4. **Level catalog section (level-based variants only, `ADR-0010`):**
+   - Add a `"<gameId>": [ level, … ]` section to the single catalog document `assets/levels/levels.json` (`{ "schemaVersion": 1, "games": { … } }`). Every level has a unique `levelId` and `order`, plus the variant's own fields and a `solution` that only tests read.
+   - Implement `ILevelMapper` in `lib/adapters/levels/<variant>_level_mapper.dart`, mapping one entry into the variant's `LevelConfig` (with its `ILevelGoals`) and throwing `FormatException` for invalid entries. `CatalogLevelRepository` (the generic `ILevelCatalogRepository`) then lists levels sorted by `order` and skips invalid or duplicate entries without blocking the rest (`UC-002 E1`).
+   - If the variant's star rule needs per-level goals synchronously, expose them through a domain port backed by `CatalogLevelRepository.cachedGoals` (see `CatalogFitLevelCatalog`).
+   - Add an integration test that loads the real document and replays every stored `solution` through the real engine until `won` (see `test/integration/bundled_fit_levels_test.dart`).
 
 ### 3. Infrastructure UI, Localization & DI (`lib/infrastructure/` & `lib/l10n/`)
 
@@ -66,6 +72,7 @@ Bind the typed domain factory and pure-Dart presenter to the shared Flutter shel
    - `GameScreen` automatically shows or hides the AppBar Undo control based on `GameViewState.supportsUndo` / `canUndo` and delegates taps to `IGameSessionController.undo()`.
 3. **Composition-Root Registration (`lib/infrastructure/di/providers.dart`):**
    - Register `<Variant>Factory()` in `gameVariantRegistryProvider`.
+   - For level-based variants, add `const <Variant>LevelMapper()` to the mappers of `catalogLevelRepositoryProvider`; the bundled document is read through `ILevelDocumentSource` (`BundledLevelDocumentSource`, overridable in tests via `levelDocumentSourceProvider`).
    - Register `<Variant>UiAdapter()` in `variantUiRegistryProvider`.
    - If the variant implements `ISessionStateCodec<TState>`, register `const <Variant>SessionStateCodec()` in `sessionStateCodecRegistryProvider`.
 
