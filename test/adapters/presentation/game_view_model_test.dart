@@ -8,6 +8,7 @@ import 'package:test/test.dart';
 
 import '../../_support/builders/board_builder.dart';
 import '../../_support/fakes/fake_cell.dart';
+import '../../_support/fakes/fake_clock.dart';
 import '../../_support/fakes/fake_move.dart';
 import '../../_support/fakes/fake_progress_repository.dart';
 import '../../_support/fakes/fake_saved_session_repository.dart';
@@ -1424,6 +1425,238 @@ void main() {
 
         final afterUndoAttempt = await resumedVm.undo();
         expect(afterUndoAttempt.moveCount, 1);
+      },
+    );
+  });
+
+  group('GameViewModel pause and resume', () {
+    test(
+      'should_freeze_elapsed_time_and_guard_mutations_when_paused_and_resume_ticking_when_resumed',
+      () async {
+        // Given
+        final clock = FakeClock();
+        final factory = StubVariantFactory<FakeCell, FakeMove, FakeState>(
+          gameId: 'fake_timed_undoable',
+          mode: GameMode.endless,
+          isTimed: true,
+          rulesBuilder: (rng) => StubRules(rng: rng),
+          scoring: const FixedScoringPolicy(10),
+          initialStateBuilder: (_) =>
+              FakeState(board: BoardBuilder.hex<FakeCell>(radius: 1).build()),
+          historyBuilder: () =>
+              BoundedUndoHistory<FakeState>(limit: 2, allowRedo: false),
+        );
+        final viewModel =
+            GameViewModel<
+              FakeCell,
+              FakeMove,
+              FakeState,
+              Map<Coord, FakeCell>
+            >(
+              gameId: factory.gameId,
+              factory: factory,
+              startGameUseCase: StartGameUseCase<FakeCell, FakeMove, FakeState>(
+                progressRepository: FakeProgressRepository(),
+                seedGenerator: FakeSeedGenerator(const [42]),
+              ),
+              presenter: const _FakeBoardPresenter(),
+            );
+
+        final started = await viewModel.start(clock: clock);
+        expect(started.isPaused, isFalse);
+        expect(started.elapsed, Duration.zero);
+
+        clock.advance(const Duration(seconds: 4));
+        final afterFirstMove = await viewModel.submitMove(
+          const FakeMove.place(Coord(0, 0), 'A'),
+        );
+        expect(afterFirstMove.moveCount, 1);
+        expect(afterFirstMove.score, 10);
+        expect(afterFirstMove.canUndo, isTrue);
+        expect(afterFirstMove.elapsed, const Duration(seconds: 4));
+
+        // When — Advance 2s then pause, then advance 10s while paused
+        clock.advance(const Duration(seconds: 2));
+        viewModel.pause();
+        final pausedState = viewModel.state;
+        clock.advance(const Duration(seconds: 10));
+
+        // Then — Elapsed froze at 6s, isPaused is true, moves/undo are ignored
+        expect(pausedState.isPaused, isTrue);
+        expect(pausedState.elapsed, const Duration(seconds: 6));
+        expect(pausedState.canUndo, isFalse);
+
+        final moveWhilePaused = await viewModel.submitMove(
+          const FakeMove.place(Coord(1, 0), 'B'),
+        );
+        expect(moveWhilePaused.moveCount, 1);
+        expect(moveWhilePaused.score, 10);
+        expect(moveWhilePaused.boardView!.containsKey(const Coord(1, 0)), isFalse);
+        expect(moveWhilePaused.lastRejection, isNull);
+
+        final undoWhilePaused = await viewModel.undo();
+        expect(undoWhilePaused.moveCount, 1);
+
+        // When — Resume and advance 3s before submitting next move
+        viewModel.resume();
+        expect(viewModel.state.isPaused, isFalse);
+        expect(viewModel.state.elapsed, const Duration(seconds: 6));
+        expect(viewModel.state.canUndo, isTrue);
+
+        clock.advance(const Duration(seconds: 3));
+        final afterResumeMove = await viewModel.submitMove(
+          const FakeMove.place(Coord(1, 0), 'B'),
+        );
+
+        // Then — Only post-resume 3s accrued (6s + 3s = 9s)
+        expect(afterResumeMove.isPaused, isFalse);
+        expect(afterResumeMove.moveCount, 2);
+        expect(afterResumeMove.score, 20);
+        expect(afterResumeMove.elapsed, const Duration(seconds: 9));
+      },
+    );
+
+    test(
+      'should_ignore_pause_and_resume_when_not_started_or_in_terminal_status',
+      () async {
+        // Given
+        final clock = FakeClock();
+        final factory = StubVariantFactory<FakeCell, FakeMove, FakeState>(
+          gameId: 'fake_timed',
+          mode: GameMode.endless,
+          isTimed: true,
+          rulesBuilder: (rng) => StubRules(rng: rng),
+          scoring: const FixedScoringPolicy(10),
+          initialStateBuilder: (_) =>
+              FakeState(board: BoardBuilder.hex<FakeCell>(radius: 1).build()),
+        );
+        final viewModel =
+            GameViewModel<
+              FakeCell,
+              FakeMove,
+              FakeState,
+              Map<Coord, FakeCell>
+            >(
+              gameId: factory.gameId,
+              factory: factory,
+              startGameUseCase: StartGameUseCase<FakeCell, FakeMove, FakeState>(
+                progressRepository: FakeProgressRepository(),
+                seedGenerator: FakeSeedGenerator(const [1, 2]),
+              ),
+              presenter: const _FakeBoardPresenter(),
+            );
+
+        // When / Then — Before start
+        viewModel.pause();
+        expect(viewModel.state.isPaused, isFalse);
+        viewModel.resume();
+        expect(viewModel.state.isPaused, isFalse);
+
+        // Given — Reach Victory
+        await viewModel.start(clock: clock);
+        clock.advance(const Duration(seconds: 5));
+        final won = await viewModel.submitMove(const FakeMove.win());
+        expect(won.status, GameStatus.won);
+        expect(won.elapsed, const Duration(seconds: 5));
+
+        // When — Attempt pause/resume on Victory
+        viewModel.pause();
+        expect(viewModel.state.isPaused, isFalse);
+        clock.advance(const Duration(seconds: 7));
+        viewModel.resume();
+
+        // Then — Still won, not paused, frozen timer did not restart
+        expect(viewModel.state.isPaused, isFalse);
+        expect(viewModel.state.status, GameStatus.won);
+        expect(viewModel.state.elapsed, const Duration(seconds: 5));
+
+        // Given — Play again and reach GameOver
+        await viewModel.playAgain(clock: clock);
+        clock.advance(const Duration(seconds: 2));
+        final lost = await viewModel.submitMove(const FakeMove.lose());
+        expect(lost.status, GameStatus.lost);
+        expect(lost.elapsed, const Duration(seconds: 2));
+
+        // When — Attempt pause/resume on GameOver
+        viewModel.pause();
+        expect(viewModel.state.isPaused, isFalse);
+        clock.advance(const Duration(seconds: 8));
+        viewModel.resume();
+
+        // Then
+        expect(viewModel.state.isPaused, isFalse);
+        expect(viewModel.state.status, GameStatus.lost);
+        expect(viewModel.state.elapsed, const Duration(seconds: 2));
+      },
+    );
+
+    test(
+      'should_reset_is_paused_to_false_when_start_or_play_again_called_while_paused',
+      () async {
+        // Given
+        final viewModel = _createHexaLinesViewModel(
+          progressRepo: FakeProgressRepository(),
+          seedGenerator: FakeSeedGenerator(const [11, 22]),
+        );
+        await viewModel.start();
+        viewModel.pause();
+        expect(viewModel.state.isPaused, isTrue);
+
+        // When
+        final restarted = await viewModel.playAgain();
+
+        // Then
+        expect(restarted.isPaused, isFalse);
+        expect(restarted.status, GameStatus.playing);
+      },
+    );
+
+    test(
+      'should_preserve_is_paused_when_complete_resolution_called_while_paused',
+      () async {
+        // Given
+        final factory = StubVariantFactory<FakeCell, FakeMove, FakeState>(
+          gameId: 'fake_resolving_pause',
+          mode: GameMode.endless,
+          rulesBuilder: (rng) => StubRules(rng: rng),
+          scoring: const FixedScoringPolicy(10),
+          initialStateBuilder: (_) =>
+              FakeState(board: BoardBuilder.hex<FakeCell>(radius: 1).build()),
+        );
+        final viewModel =
+            GameViewModel<
+              FakeCell,
+              FakeMove,
+              FakeState,
+              _ProjectedFakeBoardView
+            >(
+              gameId: factory.gameId,
+              factory: factory,
+              startGameUseCase: StartGameUseCase<FakeCell, FakeMove, FakeState>(
+                progressRepository: FakeProgressRepository(),
+                seedGenerator: FakeSeedGenerator(const [77]),
+              ),
+              presenter: const _ProjectedFakePresenter(resolveOnEvent: true),
+            );
+        await viewModel.start();
+        final resolving = await viewModel.submitMove(
+          const FakeMove.place(Coord(0, 0), 'A'),
+        );
+        expect(resolving.isResolving, isTrue);
+
+        // When — Pause while UI resolution window is active, then complete resolution
+        viewModel.pause();
+        expect(viewModel.state.isPaused, isTrue);
+        expect(viewModel.state.isResolving, isTrue);
+
+        viewModel.completeResolution();
+
+        // Then — Resolution lock clears while session remains paused until resume()
+        expect(viewModel.state.isResolving, isFalse);
+        expect(viewModel.state.isPaused, isTrue);
+
+        viewModel.resume();
+        expect(viewModel.state.isPaused, isFalse);
       },
     );
   });
