@@ -5,9 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hexa/adapters/adapters.dart';
 import 'package:hexa/application/application.dart';
 import 'package:hexa/domain/domain.dart';
+import 'package:hexa/domain/variants/hexa_fit/hexa_fit.dart';
 import 'package:hexa/domain/variants/hexa_lines/hexa_lines.dart';
 import 'package:hexa/domain/variants/hexa_merge/hexa_merge.dart';
 
+import '../levels/bundled_level_document_source.dart';
 import '../persistence/app_database.dart';
 import '../persistence/in_memory_progress_repository.dart';
 import '../persistence/in_memory_saved_session_repository.dart';
@@ -18,11 +20,41 @@ import '../ui/game/hexa_lines_ui_adapter.dart';
 import '../ui/game/hexa_merge_ui_adapter.dart';
 import '../ui/game/variant_ui_registry.dart';
 
+/// Source of the bundled level catalog document (`ADR-0010`). Override in
+/// tests with an in-memory document.
+final levelDocumentSourceProvider = Provider<ILevelDocumentSource>((ref) {
+  return BundledLevelDocumentSource();
+});
+
+/// Level catalog loaded from the single per-`gameId` document (`ADR-0010`).
+/// Loading starts eagerly so synchronous **Par** lookups are ready before a
+/// level ends; a failed read is retried on the next catalog call.
+final catalogLevelRepositoryProvider = Provider<CatalogLevelRepository>((ref) {
+  final repository = CatalogLevelRepository(
+    source: ref.watch(levelDocumentSourceProvider),
+    mappers: const [HexaFitLevelMapper()],
+  );
+  repository.load().ignore();
+  return repository;
+});
+
+/// Generic level catalog port keyed by `gameId` (`ADR-0010`).
+final levelCatalogRepositoryProvider = Provider<ILevelCatalogRepository>((ref) {
+  return ref.watch(catalogLevelRepositoryProvider);
+});
+
 /// Composition-root registry of enabled [IGameVariant] factories.
 final gameVariantRegistryProvider = Provider<GameVariantRegistry>((ref) {
   final registry = GameVariantRegistry()
     ..register(HexaLinesFactory())
-    ..register(HexaMergeFactory());
+    ..register(HexaMergeFactory())
+    ..register(
+      HexaFitFactory(
+        catalog: CatalogFitLevelCatalog(
+          repository: ref.watch(catalogLevelRepositoryProvider),
+        ),
+      ),
+    );
   return registry;
 });
 
