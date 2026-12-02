@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart'
+    show listEquals, mapEquals, setEquals;
 import 'package:hexa/domain/domain.dart';
 import 'package:hexa/infrastructure/ui/theme/app_theme.dart';
 import 'package:material_ui/material_ui.dart';
@@ -79,22 +81,24 @@ final class HexBoardWidget extends StatelessWidget {
                     onCellTap!(coord);
                   }
                 },
-          child: CustomPaint(
-            size: size,
-            painter: _HexBoardPainter(
-              geometry: geometry,
-              coords: coords,
-              cellColors: cellColors,
-              cellLabels: cellLabels,
-              cellLabelColors: cellLabelColors,
-              defaultLabelColor: defaultLabelColor,
-              textDirection: textDirection,
-              previewCellColors: previewCellColors,
-              previewBorderColor: previewBorderColor,
-              highlightedCoords: highlightedCoords,
-              emptyCellFill: palette.emptyCellFill,
-              hexOutline: palette.hexOutline,
-              highlightColor: highlightColor,
+          child: RepaintBoundary(
+            child: CustomPaint(
+              size: size,
+              painter: _HexBoardPainter(
+                geometry: geometry,
+                coords: coords,
+                cellColors: cellColors,
+                cellLabels: cellLabels,
+                cellLabelColors: cellLabelColors,
+                defaultLabelColor: defaultLabelColor,
+                textDirection: textDirection,
+                previewCellColors: previewCellColors,
+                previewBorderColor: previewBorderColor,
+                highlightedCoords: highlightedCoords,
+                emptyCellFill: palette.emptyCellFill,
+                hexOutline: palette.hexOutline,
+                highlightColor: highlightColor,
+              ),
             ),
           ),
         );
@@ -159,13 +163,14 @@ final class _HexBoardPainter extends CustomPainter {
             ..strokeWidth = (geometry.hexSize * 0.1).clamp(1.6, 2.8)
             ..strokeJoin = StrokeJoin.round);
 
+    final fillPaint = Paint()..style = PaintingStyle.fill;
+    final highlightFillColor = highlightColor.withValues(alpha: 0.45);
+
     for (final coord in coords) {
       final path = geometry.hexPath(coord, inset: inset);
       final cellColor = cellColors[coord];
       if (cellColor != null) {
-        final fillPaint = Paint()
-          ..color = cellColor
-          ..style = PaintingStyle.fill;
+        fillPaint.color = cellColor;
         canvas.drawPath(path, fillPaint);
       } else {
         canvas.drawPath(path, emptyFillPaint);
@@ -173,17 +178,13 @@ final class _HexBoardPainter extends CustomPainter {
 
       final previewColor = previewCellColors[coord];
       if (previewColor != null) {
-        final previewPaint = Paint()
-          ..color = previewColor
-          ..style = PaintingStyle.fill;
-        canvas.drawPath(path, previewPaint);
+        fillPaint.color = previewColor;
+        canvas.drawPath(path, fillPaint);
       }
 
       if (highlightedCoords.contains(coord)) {
-        final highlightPaint = Paint()
-          ..color = highlightColor.withValues(alpha: 0.45)
-          ..style = PaintingStyle.fill;
-        canvas.drawPath(path, highlightPaint);
+        fillPaint.color = highlightFillColor;
+        canvas.drawPath(path, fillPaint);
       }
 
       canvas.drawPath(path, strokePaint);
@@ -208,15 +209,15 @@ final class _HexBoardPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _HexBoardPainter oldDelegate) =>
       oldDelegate.geometry != geometry ||
-      oldDelegate.coords != coords ||
-      oldDelegate.cellColors != cellColors ||
-      oldDelegate.cellLabels != cellLabels ||
-      oldDelegate.cellLabelColors != cellLabelColors ||
+      !listEquals(oldDelegate.coords, coords) ||
+      !mapEquals(oldDelegate.cellColors, cellColors) ||
+      !mapEquals(oldDelegate.cellLabels, cellLabels) ||
+      !mapEquals(oldDelegate.cellLabelColors, cellLabelColors) ||
       oldDelegate.defaultLabelColor != defaultLabelColor ||
       oldDelegate.textDirection != textDirection ||
-      oldDelegate.previewCellColors != previewCellColors ||
+      !mapEquals(oldDelegate.previewCellColors, previewCellColors) ||
       oldDelegate.previewBorderColor != previewBorderColor ||
-      oldDelegate.highlightedCoords != highlightedCoords ||
+      !setEquals(oldDelegate.highlightedCoords, highlightedCoords) ||
       oldDelegate.emptyCellFill != emptyCellFill ||
       oldDelegate.hexOutline != hexOutline ||
       oldDelegate.highlightColor != highlightColor;
