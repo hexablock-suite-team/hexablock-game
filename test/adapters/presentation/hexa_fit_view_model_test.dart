@@ -262,6 +262,23 @@ void main() {
       expect(record.bestMoves, 2);
     });
 
+    test('should_record_two_stars_when_shape_is_covered_over_par_moves_but_within_par_time', () async {
+      // Given — one extra rotation makes 3 moves against a Par of 2
+      final progress = FakeProgressRepository();
+      final viewModel = await _started(progress);
+      await viewModel.submitMove(
+        const FitRotatePiece(pieceId: PieceId(1), steps: 1),
+      );
+
+      // When
+      await _solve(viewModel);
+
+      // Then
+      final record = progress.snapshot['hexa_fit']!.levelRecords[_levelId]!;
+      expect(record.stars, 2);
+      expect(record.bestMoves, 3);
+    });
+
     test(
       'should_keep_the_better_stored_record_when_a_retry_is_worse',
       () async {

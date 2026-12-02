@@ -15,8 +15,8 @@ import 'package:material_ui/material_ui.dart';
 import 'variant_ui_adapter.dart';
 
 /// Fixed per-piece palette indexed by [FitPoolPieceView.colorIndex] /
-/// [FitPlacedPieceView.colorIndex], so a piece keeps its color in the pool and
-/// on the board.
+/// [FitPlacedPieceView.colorIndex] (one entry per [FitBoardView.paletteSize]),
+/// so a piece keeps its color in the pool and on the board.
 const List<Color> hexaFitPieceColors = <Color>[
   Color(0xFFE53935),
   Color(0xFF1E88E5),
@@ -30,8 +30,10 @@ const List<Color> hexaFitPieceColors = <Color>[
   Color(0xFF7CB342),
 ];
 
-Color _pieceColor(int colorIndex) =>
-    hexaFitPieceColors[colorIndex % hexaFitPieceColors.length];
+Color _pieceColor(int colorIndex) {
+  assert(hexaFitPieceColors.length == FitBoardView.paletteSize);
+  return hexaFitPieceColors[colorIndex];
+}
 
 /// Strongly-typed session controller bridging the generic [GameViewModel] for
 /// `hexa_fit` to the shared [GameScreen] shell (`ADR-0008`).
@@ -61,6 +63,8 @@ final class HexaFitSessionController implements IGameSessionController {
     }
   }
 
+  /// Starts the **Level** in [config]. [resume] is ignored: level-based play
+  /// has no **SavedSession**, so every start is a clean attempt.
   @override
   Future<void> start({bool resume = false, IGameConfig? config}) async {
     await viewModel.start(config: config, clock: clock);
@@ -125,6 +129,7 @@ final class HexaFitUiAdapter extends IVariantUiAdapter {
 
   /// Uses [factory] when given; otherwise the `hexa_fit` factory registered in
   /// [gameVariantRegistryProvider], so **Par** comes from the level catalog.
+  /// A missing or mistyped registration fails loudly.
   const HexaFitUiAdapter({
     this._factory,
     this._presenter = const HexaFitPresenter(),
@@ -148,17 +153,9 @@ final class HexaFitUiAdapter extends IVariantUiAdapter {
         _ => null,
       };
 
-  HexaFitFactory _resolveFactory(WidgetRef ref) {
-    final injected = _factory;
-    if (injected != null) return injected;
-    final registered = ref.read(gameVariantRegistryProvider).tryGet(gameId);
-    if (registered is HexaFitFactory) return registered;
-    return HexaFitFactory(
-      catalog: CatalogFitLevelCatalog(
-        repository: ref.read(catalogLevelRepositoryProvider),
-      ),
-    );
-  }
+  HexaFitFactory _resolveFactory(WidgetRef ref) =>
+      _factory ??
+      ref.read(gameVariantRegistryProvider).get(gameId) as HexaFitFactory;
 
   @override
   IGameSessionController createController(WidgetRef ref) {
@@ -238,13 +235,8 @@ final class _HexaFitPlayAreaState extends State<_HexaFitPlayArea> {
       widget.state.isLoading ||
       widget.state.status != GameStatus.playing;
 
-  FitPoolPieceView? _poolPiece(int? pieceId) {
-    if (pieceId == null) return null;
-    for (final piece in widget.boardView.poolPieces) {
-      if (piece.pieceId == pieceId) return piece;
-    }
-    return null;
-  }
+  FitPoolPieceView? _poolPiece(int? pieceId) =>
+      pieceId == null ? null : widget.boardView.poolPiece(pieceId);
 
   @override
   void didUpdateWidget(covariant _HexaFitPlayArea oldWidget) {
@@ -290,8 +282,9 @@ final class _HexaFitPlayAreaState extends State<_HexaFitPlayArea> {
     final origin = _dragTargetOrigin;
     setState(_resetDrag);
     if (!_isLocked && origin != null) {
-      // Invalid drops are submitted too, so the player gets the localized
-      // rejection while the piece stays in the pool.
+      // Invalid drops over the board are submitted too, so the player gets
+      // the localized rejection while the piece stays in the pool. A drop
+      // entirely off the board is a cancel and submits nothing.
       unawaited(widget.controller.placePiece(pieceId, origin));
     }
   }
@@ -321,14 +314,11 @@ final class _HexaFitPlayAreaState extends State<_HexaFitPlayArea> {
     );
     final origin = geometry.pixelToAxial(anchorLocal);
     final preview = widget.boardView.previewPlacement(pieceId, origin);
-    final canvas = _canvasCoords.toSet();
+    final canvas = widget.boardView.canvasCoords.toSet();
     if (preview.isEmpty || !preview.coords.any(canvas.contains)) return;
     _dragTargetOrigin = origin;
     _dragPreview = preview;
   }
-
-  List<Coord> get _canvasCoords =>
-      HexagonShape(widget.boardView.boardRadius).cells().toList();
 
   void _onBoardCellTap(Coord coord) {
     if (_isLocked) return;
@@ -392,7 +382,7 @@ final class _HexaFitPlayAreaState extends State<_HexaFitPlayArea> {
     final l10n = AppLocalizations.of(context)!;
     final boardView = widget.boardView;
     final shape = boardView.shapeCoords.toSet();
-    final canvas = _canvasCoords;
+    final canvas = boardView.canvasCoords;
 
     // Cells outside the Shape blend into the background so the Shape reads as
     // an outlined target area.

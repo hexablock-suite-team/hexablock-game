@@ -87,6 +87,9 @@ final class FitPlacementPreview {
 /// Immutable presentation snapshot of a Hexa Fit **Level** in play: the
 /// **Shape**, the placed pieces and the **Piece Pool**, both in stable
 /// `PieceId` order (`ADR-0008`).
+///
+/// Delegates placement preview checks to the domain [HexaFitRules] so the
+/// view never duplicates game rules.
 final class FitBoardView {
   /// Number of entries in the fixed per-piece color palette; a piece's
   /// `colorIndex` is its `PieceId` modulo this size.
@@ -95,36 +98,51 @@ final class FitBoardView {
   /// Smallest hexagon radius around `(0,0)` enclosing every **Shape** cell,
   /// so the UI can lay the Shape out on a regular hex canvas.
   final int boardRadius;
+
+  /// Every cell of the regular hex canvas of [boardRadius]; the **Shape** is
+  /// the subset in [shapeCoords].
+  final List<Coord> canvasCoords;
   final List<Coord> shapeCoords;
   final List<FitPlacedPieceView> placedPieces;
   final List<FitPoolPieceView> poolPieces;
+  final FitState _state;
 
   FitBoardView({
     required this.boardRadius,
+    required Iterable<Coord> canvasCoords,
     required Iterable<Coord> shapeCoords,
     required Iterable<FitPlacedPieceView> placedPieces,
     required Iterable<FitPoolPieceView> poolPieces,
-  }) : shapeCoords = List<Coord>.unmodifiable(shapeCoords),
+    required this._state,
+  }) : canvasCoords = List<Coord>.unmodifiable(canvasCoords),
+       shapeCoords = List<Coord>.unmodifiable(shapeCoords),
        placedPieces = List<FitPlacedPieceView>.unmodifiable(placedPieces),
        poolPieces = List<FitPoolPieceView>.unmodifiable(poolPieces);
 
   static int colorIndexOf(int pieceId) => pieceId % paletteSize;
 
-  /// Previews placing pool piece [pieceId] with its `(0,0)` anchor at
-  /// [origin]: valid when every cell lies on an empty **Shape** cell. Empty
-  /// when [pieceId] is not in the **Piece Pool**.
-  FitPlacementPreview previewPlacement(int pieceId, Coord origin) {
-    FitPoolPieceView? piece;
-    for (final candidate in poolPieces) {
-      if (candidate.pieceId == pieceId) piece = candidate;
+  /// The **Piece Pool** piece [pieceId], or `null` when it is not in the pool.
+  FitPoolPieceView? poolPiece(int pieceId) {
+    for (final piece in poolPieces) {
+      if (piece.pieceId == pieceId) return piece;
     }
+    return null;
+  }
+
+  /// Previews placing pool piece [pieceId] with its `(0,0)` anchor at
+  /// [origin]; valid exactly when [HexaFitRules] would accept the placement.
+  /// Empty when [pieceId] is not in the **Piece Pool**.
+  FitPlacementPreview previewPlacement(int pieceId, Coord origin) {
+    final piece = poolPiece(pieceId);
     if (piece == null) return const FitPlacementPreview.empty();
-    final coords = [for (final offset in piece.offsets) offset + origin];
-    final shape = shapeCoords.toSet();
-    final isValid = coords.every(
-      (coord) => shape.contains(coord) && pieceAt(coord) == null,
+    final verdict = const HexaFitRules().validate(
+      _state,
+      FitPlacePiece(pieceId: PieceId(pieceId), origin: origin),
     );
-    return FitPlacementPreview(coords: coords, isValid: isValid);
+    return FitPlacementPreview(
+      coords: [for (final offset in piece.offsets) offset + origin],
+      isValid: verdict.ok,
+    );
   }
 
   /// Id of the placed piece covering [coord], or `null` when it is empty.
@@ -140,6 +158,7 @@ final class FitBoardView {
       identical(this, other) ||
       other is FitBoardView &&
           other.boardRadius == boardRadius &&
+          _sameList(other.canvasCoords, canvasCoords) &&
           _sameList(other.shapeCoords, shapeCoords) &&
           _sameList(other.placedPieces, placedPieces) &&
           _sameList(other.poolPieces, poolPieces);
@@ -147,6 +166,7 @@ final class FitBoardView {
   @override
   int get hashCode => Object.hash(
     boardRadius,
+    Object.hashAll(canvasCoords),
     Object.hashAll(shapeCoords),
     Object.hashAll(placedPieces),
     Object.hashAll(poolPieces),
@@ -182,6 +202,7 @@ final class HexaFitPresenter extends IVariantPresenter<FitState, FitBoardView> {
 
     return FitBoardView(
       boardRadius: radius,
+      canvasCoords: HexagonShape(radius).cells(),
       shapeCoords: shapeCoords,
       placedPieces: [
         for (final id in placedIds)
@@ -199,6 +220,7 @@ final class HexaFitPresenter extends IVariantPresenter<FitState, FitBoardView> {
             colorIndex: FitBoardView.colorIndexOf(id.value),
           ),
       ],
+      state: state,
     );
   }
 }
