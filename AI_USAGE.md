@@ -29,6 +29,7 @@
 | Claude Code             | Claude Opus 5.5      | TDD implementation of Hexa Fit level play (Issue #38): `HexaFitPresenter`, `HexaFitUiAdapter` (drag, rotate, remove), level config handoff, two-axis code review. |
 | Claude Code             | Claude Opus 5.5      | TDD implementation of the Par HUD and level victory screen (Issue #39): `IParGoals`, `LocateLevelUseCase`, level context in `GameViewState`, Next level / Retry / Levels, two-axis code review. |
 | Claude Code             | Claude Opus 5.5      | TDD implementation of generic redo (Issue #40): `RedoMoveUseCase`, `GameViewModel.redo()`, redo button on the shared Game screen, one-step redo for Hexa Merge, two-axis code review. |
+| Claude Code             | Claude Opus 5.5      | TDD implementation of pause and background auto-pause for all variants (Issue #41): `GameViewModel.pause()` / `resume()`, `isPaused`, pause button and menu on the shared Game screen, lifecycle observer, two-axis code review. |
 
 ---
 
@@ -377,3 +378,45 @@
 **Team modifications:** None yet.
 
 **Lessons learned:** An issue can overturn an earlier variant rule (here, "Merge has no redo" in UC-006 and ADR-0006). When that happens, amend the ADR and the use case instead of quietly diverging from them. Running `dart format` on a touched file still reflows lines the change never meant to edit. Check `git diff --stat` after formatting and re-apply only your own hunks.
+
+### Entry 020 — Pause and background auto-pause for all variants (Issue #41)
+
+**Task:** Let players of every variant pause during active play (UC-007). `GameViewModel` and the session controller gain `pause()` and `resume()`, delegating to the engine, which already freezes elapsed time. The view state exposes `isPaused`. The shared Game screen shows a pause button only during active play, covers the board with a Resume / Exit menu, and auto-pauses when the app goes to the background, staying paused until Resume.
+
+**Session Prompts (paraphrase):** Implement ticket #41 test-first at the seams the ticket names, run the two-axis code review, and commit to the current branch.
+
+**Result obtained:**
+- Domain and application: unchanged. The engine's `PausedPhase` and `TimedEngine` already covered pause and frozen time.
+- Adapters: `GameViewState.isPaused`, `GameViewModel.pause()` / `resume()`.
+  - While paused, moves, undo and redo are refused.
+  - A pause in the resolution feedback window completes the resolution first (UC-007 A1).
+  - Pausing twice, or at a terminal status, changes nothing (A3).
+  - A move or history step that finishes after a pause keeps the game paused and re-pauses the engine, unless that move ends the game; then the result screen shows instead.
+  - A pause requested while loading is applied once the session is ready.
+- Infrastructure:
+  - `IGameSessionController.pause()` / `resume()` in the three variant controllers.
+  - `GameScreen` observes the app lifecycle (`hidden` / `paused` → pause).
+  - The pause button shows only during active play.
+  - While paused, the play area is hidden but kept mounted, so the board keeps its widget state for Resume. Undo and redo are disabled and the HUD clock stops.
+  - The pause menu has Resume and Exit (Exit = back action). Settings is omitted until UC-018 exists.
+  - New strings in English and Spanish (`pauseTooltip`, `pausedTitle`, `resumeAction`, `exitAction`).
+- Tests:
+  - Sociable `GameViewModel` tests with `FakeClock` (Hexa Fit level): frozen time, refused moves, resume, A3, terminal status, pause while loading, a winning move completing after a pause.
+  - Sociable `GameViewModel` tests with Hexa Merge: resolution completed by pause, a move completing after a pause, undo blocked while paused.
+  - Widget robot tests for Lines and Merge: pause button and menu, Resume, background/foreground auto-pause, and Exit keeping the SavedSession.
+  - Widget test for a Hexa Fit level: background auto-pause with the HUD clock frozen.
+  - Spanish tooltip and menu; no pause button on the result overlay.
+  - Full suite green (538). `flutter analyze --fatal-infos` and `tool/check_architecture.py` are clean.
+- Docs: UC-007 now covers the hidden board, the omitted Settings, Exit = back action, and a new BR-007-3 (moves, undo and redo refused while paused; a move that finishes during the pause). `docs/EXTENSIBILITY.md` documents generic pause. The class diagram is unchanged because no engine classes changed.
+- Code review follow-ups applied:
+  - Reverted unrelated formatter reflows.
+  - Pause now calls `completeResolution()`.
+  - Applied pause requests made while loading.
+  - Renamed the pause helper.
+  - Added Hexa Fit auto-pause coverage.
+  - Tightened AAA in the widget tests.
+- Not done (judgement calls): collapsing the per-controller `pause` / `resume` pass-throughs into a shared base (same deferred Middle Man item as Entry 019); an `isInteractive` getter for the repeated button guards; a Hexa Fit Exit test, since Exit uses the same `maybePop` as the already-tested back action. Blocking undo and redo while paused goes beyond the ticket's "moves are blocked"; it is recorded as BR-007-3.
+
+**Team modifications:** None yet.
+
+**Lessons learned:** View-model flows that `await` persistence and then rebuild state from a captured `previousState` silently drop anything that changed during the await, such as a pause. Read such flags from the current state at completion, and re-pause the engine, because undo restores reset its phase. Hiding a widget with `Visibility(maintainState: true)` keeps the board's state for Resume and still makes it invisible to default test finders. Running `dart format` on touched files reflowed unrelated lines again, so compare against `dart format -o show` and keep only your own hunks.
