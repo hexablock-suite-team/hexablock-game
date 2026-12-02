@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:hexa/domain/domain.dart';
 import 'package:hexa/infrastructure/ui/theme/app_theme.dart';
 import 'package:material_ui/material_ui.dart';
@@ -74,11 +75,10 @@ final class _HexPiecePreviewPainter extends CustomPainter {
       ..strokeWidth = (geometry.hexSize * 0.08).clamp(0.9, 1.8)
       ..strokeJoin = StrokeJoin.round;
 
+    final fillPaint = Paint()..style = PaintingStyle.fill;
     for (final entry in cells.entries) {
       final path = geometry.hexPath(entry.key, inset: inset);
-      final fillPaint = Paint()
-        ..color = entry.value
-        ..style = PaintingStyle.fill;
+      fillPaint.color = entry.value;
       canvas.drawPath(path, fillPaint);
       canvas.drawPath(path, strokePaint);
     }
@@ -87,6 +87,6 @@ final class _HexPiecePreviewPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _HexPiecePreviewPainter oldDelegate) =>
       oldDelegate.geometry != geometry ||
-      oldDelegate.cells != cells ||
+      !mapEquals(oldDelegate.cells, cells) ||
       oldDelegate.hexOutline != hexOutline;
 }
