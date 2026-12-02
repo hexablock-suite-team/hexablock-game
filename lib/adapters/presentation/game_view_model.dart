@@ -28,6 +28,8 @@ final class GameViewModel<
     UndoMoveOutput<TCell, TState>
   >
   _undoMoveUseCase;
+  final IUseCase<LevelRef, LevelPosition?>? _locateLevelUseCase;
+  final IUseCase<LevelRef, IGameConfig?>? _findLevelUseCase;
   final IVariantPresenter<TState, TBoardView> _presenter;
   final List<GameStateListener<TBoardView>> _listeners =
       <GameStateListener<TBoardView>>[];
@@ -35,6 +37,7 @@ final class GameViewModel<
   GameViewState<TBoardView> _state;
   RunningGame<TCell, TMove, TState>? _runningGame;
   IGameConfig? _config;
+  IClock? _clock;
   bool _isUndoing = false;
 
   GameViewModel({
@@ -51,6 +54,8 @@ final class GameViewModel<
       UndoMoveOutput<TCell, TState>
     >?
     undoMoveUseCase,
+    this._locateLevelUseCase,
+    this._findLevelUseCase,
     required this._presenter,
   }) : _submitMoveUseCase =
            submitMoveUseCase ?? SubmitMoveUseCase<TCell, TMove, TState>(),
@@ -82,6 +87,7 @@ final class GameViewModel<
     bool resume = false,
   }) async {
     _config = config;
+    _clock = clock;
     _setState(
       _state.copyWith(
         isLoading: true,
@@ -109,6 +115,7 @@ final class GameViewModel<
       session.state,
       lastEvents: const <IDomainEvent>[],
     );
+    final level = await _levelView(output.runningGame, config);
 
     final nextState = GameViewState<TBoardView>(
       gameId: output.runningGame.gameId,
@@ -130,16 +137,40 @@ final class GameViewModel<
       canUndo: output.runningGame.undoable?.canUndo ?? false,
       canRedo: output.runningGame.undoable?.canRedo ?? false,
       elapsed: output.runningGame.timed?.elapsed(),
+      level: level,
     );
 
     _setState(nextState);
     return _state;
   }
 
+  /// Level context of a level-based [running] game: **Par** comes from the
+  /// started [config]'s [IParGoals], order and next level from the catalog.
+  Future<GameLevelView?> _levelView(
+    RunningGame<TCell, TMove, TState> running,
+    IGameConfig? config,
+  ) async {
+    final levelId = running.levelId;
+    if (levelId == null) return null;
+    final goals = config is LevelConfig ? config.goals : null;
+    final par = goals is IParGoals ? goals : null;
+    final position = await _locateLevelUseCase?.call((
+      gameId: running.gameId,
+      levelId: levelId,
+    ));
+    return GameLevelView(
+      levelId: levelId,
+      order: position?.order,
+      parMoves: par?.parMoves,
+      parTime: par?.parTime,
+      nextLevelId: position?.nextLevelId,
+    );
+  }
+
   /// Starts a fresh clean [GameSession] with refreshed [Progress], score `0`,
   /// cleared transient feedback, discarded saved session, and a newly dealt
-  /// initial state (`UC-004`). Without a [config] it replays the config of the
-  /// previous [start] (e.g. retrying the same **Level**).
+  /// initial state (`UC-004`). Without a [config] or [clock] it replays those
+  /// of the previous [start] (e.g. retrying the same **Level**).
   Future<GameViewState<TBoardView>> playAgain({
     IGameConfig? config,
     int? seedOverride,
@@ -147,9 +178,29 @@ final class GameViewModel<
   }) => start(
     config: config ?? _config,
     seedOverride: seedOverride,
-    clock: clock,
+    clock: clock ?? _clock,
     resume: false,
   );
+
+  /// Starts the **Level** that follows the current one by catalog `order`
+  /// (`UC-011`), with the same clock. Returns `false` and leaves [state]
+  /// untouched when there is no next level or it cannot be loaded
+  /// (`UC-011 A1`, `UC-011 E1`).
+  Future<bool> startNextLevel() async {
+    final running = _runningGame;
+    final nextLevelId = _state.level?.nextLevelId;
+    final findLevel = _findLevelUseCase;
+    if (running == null || nextLevelId == null || findLevel == null) {
+      return false;
+    }
+    final config = await findLevel((
+      gameId: running.gameId,
+      levelId: nextLevelId,
+    ));
+    if (config == null || !identical(_runningGame, running)) return false;
+    await start(config: config, clock: _clock);
+    return true;
+  }
 
   /// Submits a single [move] through the generic [SubmitMoveUseCase] (`UC-004`).
   ///
@@ -200,6 +251,8 @@ final class GameViewModel<
         final needsResolution = _presenter.hasResolutionFeedback(result.events);
         final updatedBestScore =
             output.updatedBestScore ?? previousState.bestScore;
+        final level = previousState.level;
+        final levelRecord = output.levelRecord;
         final persistenceWarningCode = output.progressSaveFailed
             ? GameWarningCodes.progressSaveFailed
             : output.sessionSaveFailed
@@ -225,6 +278,12 @@ final class GameViewModel<
             canUndo: running.undoable?.canUndo ?? false,
             canRedo: running.undoable?.canRedo ?? false,
             elapsed: running.timed?.elapsed(),
+            level: level != null && levelRecord != null
+                ? level.withResult(
+                    stars: levelRecord.stars,
+                    isNewRecord: output.isNewLevelRecord,
+                  )
+                : level,
           ),
         );
       } else {
@@ -329,6 +388,16 @@ final class GameViewModel<
       _isUndoing = false;
     }
 
+    return _state;
+  }
+
+  /// Re-reads elapsed play time from the [ITimed] capability so the HUD clock
+  /// advances between moves; a no-op for untimed variants or without a
+  /// running session.
+  GameViewState<TBoardView> refreshElapsed() {
+    final timed = _runningGame?.timed;
+    if (timed == null || _state.isLoading) return _state;
+    _setState(_state.copyWith(elapsed: timed.elapsed()));
     return _state;
   }
 
