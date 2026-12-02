@@ -8,6 +8,7 @@ export 'use_cases/load_level_list_use_case.dart';
 export 'use_cases/locate_level_use_case.dart';
 export 'use_cases/persist_session_use_case.dart';
 export 'use_cases/record_game_result_use_case.dart';
+export 'use_cases/redo_move_use_case.dart';
 export 'use_cases/running_game.dart';
 export 'use_cases/start_game_use_case.dart';
 export 'use_cases/submit_move_use_case.dart';
