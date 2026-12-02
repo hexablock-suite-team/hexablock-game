@@ -60,6 +60,14 @@ final class AppDatabase {
 
   Future<void> _onConfigure(Database db) async {
     await db.execute('PRAGMA foreign_keys = ON');
+    try {
+      // rawQuery is required on Android SQLite because PRAGMA journal_mode
+      // returns a result row.
+      await db.rawQuery('PRAGMA journal_mode = WAL');
+      await db.execute('PRAGMA synchronous = NORMAL');
+    } catch (_) {
+      // Fall back to default journal mode if a platform SQLite build rejects WAL.
+    }
   }
 
   Future<void> _onCreate(Database db, int version) async {

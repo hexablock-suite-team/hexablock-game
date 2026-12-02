@@ -54,6 +54,7 @@ final class _HexaMergeAnimatedBoardState extends State<HexaMergeAnimatedBoard>
     with TickerProviderStateMixin {
   late final AnimationController _resolutionController;
   late final AnimationController _shakeController;
+  late final Listenable _motionListenable;
 
   int? _resolvingMoveCount;
   bool _isSyncingResolution = false;
@@ -72,6 +73,10 @@ final class _HexaMergeAnimatedBoardState extends State<HexaMergeAnimatedBoard>
       vsync: this,
       duration: widget.shakeDuration,
     )..addStatusListener(_onShakeStatusChanged);
+    _motionListenable = Listenable.merge(<Listenable>[
+      _resolutionController,
+      _shakeController,
+    ]);
     _lastHandledRejectionVersion = widget.rejectionVersion;
     _syncResolutionAnimation();
   }
@@ -221,10 +226,7 @@ final class _HexaMergeAnimatedBoardState extends State<HexaMergeAnimatedBoard>
     final textDirection = Directionality.of(context);
 
     return AnimatedBuilder(
-      animation: Listenable.merge(<Listenable>[
-        _resolutionController,
-        _shakeController,
-      ]),
+      animation: _motionListenable,
       builder: (context, _) {
         final isAnimatingResolution =
             widget.isResolving &&

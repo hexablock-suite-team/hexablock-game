@@ -53,10 +53,14 @@ void paintHexCellLabel({
     textAlign: TextAlign.center,
     textDirection: textDirection,
     maxLines: 1,
-  )..layout(maxWidth: hexSize * 1.65 * scale);
-
-  painter.paint(
-    canvas,
-    Offset(center.dx - painter.width / 2.0, center.dy - painter.height / 2.0),
   );
+  try {
+    painter.layout(maxWidth: hexSize * 1.65 * scale);
+    painter.paint(
+      canvas,
+      Offset(center.dx - painter.width / 2.0, center.dy - painter.height / 2.0),
+    );
+  } finally {
+    painter.dispose();
+  }
 }
