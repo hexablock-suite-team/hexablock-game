@@ -31,6 +31,7 @@
 | Claude Code             | Claude Opus 5.5      | TDD implementation of the Par HUD and level victory screen (Issue #39): `IParGoals`, `LocateLevelUseCase`, level context in `GameViewState`, Next level / Retry / Levels, two-axis code review. |
 | Claude Code             | Claude Opus 5.5      | TDD implementation of generic redo (Issue #40): `RedoMoveUseCase`, `GameViewModel.redo()`, redo button on the shared Game screen, one-step redo for Hexa Merge, two-axis code review. |
 | Claude Code             | Claude Opus 5.5      | TDD implementation of pause and background auto-pause for all variants (Issue #41): `GameViewModel.pause()` / `resume()`, `isPaused`, pause button and menu on the shared Game screen, lifecycle observer, two-axis code review. |
+| Antigravity             | Gemini 4 Neon (High) | Integrate `feature/hexa-fit` into `feat/integrate-fit` (`develop` base), resolve conflicts & ADR-0011 collision, verify Hexa Fit SQLite `Progress`/`LevelRecord` persistence, and implement Hexa Fit SFX cues, mapper, and offline `.wav` assets. |
 
 ---
 
@@ -438,3 +439,19 @@
 **Team modifications:** None yet.
 
 **Lessons learned:** View-model flows that `await` persistence and then rebuild state from a captured `previousState` silently drop anything that changed during the await, such as a pause. Read such flags from the current state at completion, and re-pause the engine, because undo restores reset its phase. Hiding a widget with `Visibility(maintainState: true)` keeps the board's state for Resume and still makes it invisible to default test finders. Running `dart format` on touched files reflowed unrelated lines again, so compare against `dart format -o show` and keep only your own hunks.
+
+### Entry 022 — Integrate Hexa Fit with develop, local SQLite persistence, and SFX audio (`feat/integrate-fit`)
+
+**Task:** Merge `feature/hexa-fit` into `feat/integrate-fit` (branched from `develop` with `feature/game-configs` / Spec #27), resolve all merge conflicts and ADR/AI_USAGE numbering collisions, integrate Hexa Fit with local SQLite persistence (`Progress` + `LevelRecord` only, no `SavedSession`), and add Hexa Fit SFX cues, mapper, offline `.wav` assets, DI registration, and tests.
+
+**Session Prompts (paraphrase):** Use `/plan` to integrate `feature/hexa-fit` into `develop` via `feat/integrate-fit`, resolving all merge conflicts, integrating the new variant with local persistence, and adding its respective sounds. Confirmed during planning: keep Hexa Fit on `Progress` + `LevelRecord` SQLite persistence without mid-level `SavedSession` (`UC-007 E1`, `ADR-0011`), and keep Settings exclusively in the `GameScreen` AppBar while leaving the Pause menu with Resume and Exit only.
+
+**Result obtained:**
+- **Merge & Conflict Resolution (`8749689`):** Merged `feature/hexa-fit` cleanly across all 25 overlapping files (`pubspec.yaml`, `application.dart`, `adapters.dart`, `GameViewState`, `GameViewModel`, `IVariantUiAdapter`, `HexaLinesUiAdapter`, `HexaMergeUiAdapter`, `HomeScreen`, `GameScreen` with `wasAlreadyPaused` Settings guard, `providers.dart`, EN/ES ARB + regenerated `AppLocalizations`, `HomeRobot`, `GameRobot`, and widget/ViewModel tests). Renamed `feature/hexa-fit`'s level-catalog ADR to `docs/adr/0011-level-catalog-schema-and-generic-level-list.md`, indexed both `ADR-0010` and `ADR-0011` in `docs/adr/README.md`, merged `docs/EXTENSIBILITY.md`, and renumbered `feature/hexa-fit` log entries in `AI_USAGE.md` to `013`–`021`.
+- **Local SQLite Persistence & Settings Verification (`4bfdabc`):** Confirmed `HexaFit` persists completed levels, stars, `bestMoves`, and `bestElapsed` generically via `ProgressRowMapper` / `SqliteProgressRepository` without `SavedSession`. Added sociable round-trip tests against the bundled `assets/levels/levels.json` catalog in `test/integration/local_persistence_round_trip_test.dart` and Hexa Fit mid-level Settings auto-pause / pause-menu retention widget tests in `test/widget/game_settings_test.dart`.
+- **Hexa Fit SFX Audio (`fdb8922`):** Added `HexaFitSoundCues` and `HexaFitSoundMapper` in `lib/adapters/audio/`, synthesized `assets/audio/fit_piece_rotate.wav` and `assets/audio/fit_piece_remove.wav` in `tool/generate_audio_assets.py`, registered the mapper and all 5 cues in `providers.dart`, wired `AudioGameObserver` (`persistSession: false`), rejection SFX, pickup, and snap-back cues in `HexaFitUiAdapter`, added `uiTap`/`invalidMove` cues in `LevelListScreen` and Pause/Victory actions in `GameScreen`, and added unit (`test/adapters/audio/hexa_fit_sound_mapper_test.dart`) and widget (`test/widget/hexa_fit_audio_test.dart`, `test/widget/audio_ui_taps_test.dart`) test coverage.
+- **Verification:** `python3 tool/check_architecture.py` passed, `flutter analyze --fatal-infos` reported 0 issues, and all `dart test` and `flutter test` suites passed.
+
+**Team modifications:** Confirmed Progress + `LevelRecord` persistence (no `SavedSession`) for Hexa Fit and keeping Settings in the `GameScreen` AppBar rather than duplicating it inside `_GamePauseMenu`.
+
+**Lessons learned:** Merging two independent `pause()` designs surfaced two subtle edge cases: (1) `GameScreen._openSettings` must check `wasAlreadyPaused` before auto-pausing so returning from Settings while on the Pause menu does not auto-resume play, and (2) `HomeRobot.tapVariant` needs `ensureVisible` once a 3rd variant card wraps onto a second row below a warning banner on the default 800×600 test viewport.
