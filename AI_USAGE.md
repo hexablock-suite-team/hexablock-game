@@ -26,6 +26,7 @@
 | Claude Code             | Claude Opus 5.5      | Design interview to make Hexa Fit playable: glossary terms, ADR-0010, Spec (Issue #35) and tickets #36–#41. |
 | Claude Code             | Claude Opus 5.5      | TDD implementation of the bundled Hexa Fit level catalog (Issue #36): 15 levels with verified solutions, generic catalog port and loader, two-axis code review. |
 | Claude Code             | Claude Opus 5.5      | TDD implementation of the generic level list (Issue #37): `LoadLevelListUseCase`, `FindLevelUseCase`, `LevelListViewModel`, `LevelListScreen`, Home level progress and routing by `GameMode`, two-axis code review. |
+| Claude Code             | Claude Opus 5.5      | TDD implementation of Hexa Fit level play (Issue #38): `HexaFitPresenter`, `HexaFitUiAdapter` (drag, rotate, remove), level config handoff, two-axis code review. |
 
 ---
 
@@ -314,3 +315,20 @@
 **Team modifications:** None yet.
 
 **Lessons learned:** Running `dart format` over the whole tree reformats unrelated files with this SDK, so format only new files to keep commits granular. Numbering levels by catalog `order` rather than list position keeps numbers stable when an invalid entry is skipped or server levels are appended (BR-002-3).
+
+### Entry 017 — Play a Hexa Fit level (Issue #38)
+
+**Task:** Make an available Hexa Fit **Level** playable from the level list: project the **Shape**, placed pieces and **Piece Pool**, let the player drag pieces in with snap-to-hex and a valid/invalid preview, tap to rotate (plus ⟳/⟲ on the selected piece), tap a placed piece to return it, undo without limit, and record the win through the existing generic flow.
+
+**Session Prompts (paraphrase):** Implement ticket #38 test-first at the seams the ticket names, run the two-axis code review, and commit to the current branch.
+
+**Result obtained:**
+- Adapters: Flutter-free `HexaFitPresenter` / `FitBoardView` (Shape, canvas, placed pieces and pool in stable `PieceId` order, palette color index, `pieceAt`, drag preview delegated to `HexaFitRules`). `GameViewModel.playAgain()` now replays the started config, so retrying restarts the same level.
+- Infrastructure: `HexaFitUiAdapter` and `HexaFitSessionController` registered in the UI registry; `StopwatchClock` behind `clockProvider` for the timed engine; `IGameSessionController.start` and `GameScreen` take an optional `IGameConfig`, and Home wires `LevelListScreen.onPlayLevel` to open the selected level (no `gameId` checks). No session persistence for Fit, so leaving mid-level discards the attempt. New English and Spanish strings (title, description, pool label, rotate tooltips, out-of-shape and overlap rejections).
+- Tests: sociable `GameViewModel` tests with the real `HexaFitFactory` and `HexaFitPresenter` (clean start, place, six rotations, remove in current orientation, out-of-shape and overlap rejections, drag preview, unlimited undo, 3- and 2-star wins, monotonic retry). `HexaFitRobot` widget tests for level list → level → rotate/⟲ → drag → tap to remove → win → level list (Completed / next Available), off-shape rejection, Spanish overlap message and discarding a mid-level exit. Full suite green; `flutter analyze --fatal-infos` and `tool/check_architecture.py` clean.
+- Docs: `docs/EXTENSIBILITY.md` (config handoff, clock, no session persistence for levels) and the class diagram (`HexaFitPresenter`, `FitBoardView`, `StopwatchClock`).
+- Code review (Standards + Spec) follow-ups applied: the preview no longer duplicates domain rules, the view owns canvas coords and pool lookup, the palette is indexed once, the factory lookup fails loudly, `resume` is documented as ignored, and a 2-star test was added. Not done: the README has no Design Patterns table to update, and the Shape is shown by contrast rather than a drawn outline.
+
+**Team modifications:** None yet.
+
+**Lessons learned:** Wrapping a `GestureDetector` in a different parent when its selection changes (for example, adding rotate buttons around the selected piece) re-creates it mid-gesture and silently drops the drag, so the widget tree shape must not depend on selection. Asking the domain rules for preview validity keeps the drag outline and the actual move verdict from drifting apart.
