@@ -25,6 +25,7 @@
 | Claude Code             | Claude Opus 5.5      | Design interview (glossary), Spec (Issue #25), TDD implementation of the pure-Dart Hexa Fit domain variant, and two-axis code-review fixes. |
 | Claude Code             | Claude Opus 5.5      | Design interview to make Hexa Fit playable: glossary terms, ADR-0010, Spec (Issue #35) and tickets #36–#41. |
 | Claude Code             | Claude Opus 5.5      | TDD implementation of the bundled Hexa Fit level catalog (Issue #36): 15 levels with verified solutions, generic catalog port and loader, two-axis code review. |
+| Claude Code             | Claude Opus 5.5      | TDD implementation of the generic level list (Issue #37): `LoadLevelListUseCase`, `FindLevelUseCase`, `LevelListViewModel`, `LevelListScreen`, Home level progress and routing by `GameMode`, two-axis code review. |
 
 ---
 
@@ -295,3 +296,21 @@
 **Team modifications:** None yet.
 
 **Lessons learned:** Generating levels from a tiling guarantees solvability, but replaying the stored solutions through the real engine is what proves the document, mapper and rotation semantics agree. Registering a variant in the domain registry immediately surfaces it on Home, so UI routing (#37) has to follow before the branch is merged.
+
+### Entry 016 — Browse Hexa Fit levels from Home (Issue #37)
+
+**Task:** Let a player open any level-based variant (Hexa Fit today) from Home and see its level list with derived **Level Status** (`Locked` / `Available` / `Completed`), stars and overall progress, with a localized message when a locked level is tapped, and show level progress on the Home card instead of a best score.
+
+**Session Prompts (paraphrase):** Implement ticket #37 test-first at the seams the ticket names, run the two-axis code review, and commit to the current branch.
+
+**Result obtained:**
+- Application: `LoadLevelListUseCase` (keyed by `gameId`; `LevelStatus`, `LevelListItem`, `LevelList.derive`, `LevelProgressSummary` with 3 stars per level; unreadable catalog or **Progress** flagged, never blocking), `FindLevelUseCase`, and `LoadHomeUseCase` adding a `LevelProgressSummary` (no resume lookup) for `GameMode.levels` variants.
+- Adapters: Flutter-free `LevelListViewModel` with `selectLevel` returning `PlayableLevel` (config handed onward), `LockedLevel` (level to complete first) or `UnavailableLevel`; `levelProgress` on `VariantSummaryView`.
+- Infrastructure: generic `LevelListScreen` with an `onPlayLevel` hook for ticket #38, `levelListControllerProvider` family owning the ViewModel, Home routing by `GameMode` and the "Levels 4/15 · ★ 10/45" card label; new English and Spanish strings.
+- Tests: sociable `LevelListViewModel` tests over the real use cases with an in-memory fake catalog and **Progress** (including the real `CatalogLevelRepository` skipping an invalid entry), new `LoadHomeUseCase` cases, and `HomeRobot` widget tests for Home → level list, the locked-level message, Spanish copy, catalog failure and unchanged endless routing. Full suite green; `flutter analyze --fatal-infos` and `tool/check_architecture.py` clean.
+- Docs: `docs/EXTENSIBILITY.md` (generic level list) and the class diagram (level list use cases and ViewModel).
+- Code review (Standards + Spec) follow-ups applied: the ViewModel now goes through `FindLevelUseCase`, a Riverpod provider owns it, untested error paths gained tests, a catalog read failure is shown on the list and flagged on Home, and the robot takes a typed `LevelStatus`.
+
+**Team modifications:** None yet.
+
+**Lessons learned:** Running `dart format` over the whole tree reformats unrelated files with this SDK, so format only new files to keep commits granular. Numbering levels by catalog `order` rather than list position keeps numbers stable when an invalid entry is skipped or server levels are appended (BR-002-3).
