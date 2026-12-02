@@ -2,7 +2,7 @@
 
 **Repository:** hexablock-game — HexaBlock Suite Game (Flutter client)
 **Course:** Desarrollo de Software NRC 15671
-**Last updated:** 2026-12-01
+**Last updated:** 2026-12-02
 
 ---
 
@@ -28,6 +28,7 @@
 | Claude Code             | Claude Opus 5.5      | TDD implementation of the generic level list (Issue #37): `LoadLevelListUseCase`, `FindLevelUseCase`, `LevelListViewModel`, `LevelListScreen`, Home level progress and routing by `GameMode`, two-axis code review. |
 | Claude Code             | Claude Opus 5.5      | TDD implementation of Hexa Fit level play (Issue #38): `HexaFitPresenter`, `HexaFitUiAdapter` (drag, rotate, remove), level config handoff, two-axis code review. |
 | Claude Code             | Claude Opus 5.5      | TDD implementation of the Par HUD and level victory screen (Issue #39): `IParGoals`, `LocateLevelUseCase`, level context in `GameViewState`, Next level / Retry / Levels, two-axis code review. |
+| Claude Code             | Claude Opus 5.5      | TDD implementation of generic redo (Issue #40): `RedoMoveUseCase`, `GameViewModel.redo()`, redo button on the shared Game screen, one-step redo for Hexa Merge, two-axis code review. |
 
 ---
 
@@ -352,3 +353,27 @@
 **Team modifications:** None yet.
 
 **Lessons learned:** Running the variant's own progress model against empty progress gives the attempt's stars without duplicating the star rule in presentation. A "not found" catalog lookup must not be read as "last level": the two need separate states, or a catalog error turns into a false "all levels completed". Running `dart format` over the whole tree rewrites files the change never touched, so format only the files you edit.
+
+### Entry 019 — Redo for undoable variants (Issue #40)
+
+**Task:** Let players of any variant that supports undo redo the moves they undid. A generic `RedoMoveUseCase` mirrors `UndoMoveUseCase`. The ViewModel and the session controller gain `redo()`. The shared HUD shows a redo button next to undo only for `IUndoable` games, enabled by `canRedo`. Hexa Merge gets one-step redo, Hexa Fit unlimited redo, and Hexa Lines no buttons. Undo and redo never add to the move count (**Par**).
+
+**Session Prompts (paraphrase):** Implement ticket #40 test-first at the seams the ticket names, run the two-axis code review, and commit to the current branch.
+
+**Result obtained:**
+- Domain: `HexaMergeFactory.createHistory()` now uses `BoundedUndoHistory(limit: 1)` with redo allowed. Before, it was `allowRedo: false` (see Entry 009 and ADR-0006). This is a variant configuration change only. The engine (`UndoableEngine`, `BoundedUndoHistory`) is untouched.
+- Application: a generic `RedoMoveUseCase` (`UC-006`) that redoes through the `IUndoable` facet and re-syncs the `SavedSession` checkpoint without blocking.
+- Adapters: `GameViewModel.redo()`. Undo and redo share one private history-step flow, with the same guards (loading, resolving, terminal) and the same state projection.
+- Infrastructure: `IGameSessionController.redo()` in the three variant controllers. A redo button in the shared `GameScreen` app bar, shown only when `supportsUndo` and enabled by `canRedo` while playing. Merge wires redo with session persistence. New `redoTooltip` strings in English ("Redo") and Spanish ("Rehacer").
+- Tests:
+  - Unit: `RedoMoveUseCase` (restore and checkpoint, save failure, no redo or no undo support).
+  - Sociable `GameViewModel`: Merge undo→redo restores score, board and spawned tile, and a new move disables redo. Lines has no undo or redo. Fit has unlimited redo, and a new move clears it.
+  - Merge domain tests updated to the redo policy, plus redo and new-move-clears-redo cases.
+  - Widget: the redo button is hidden for Lines; shown and disabled for Merge; redo replays a move; Spanish tooltip; enabled-state matrix; Fit undo→redo replays a rotation.
+  - Full suite green (517); `flutter analyze --fatal-infos` and `tool/check_architecture.py` clean.
+- Docs: ADR-0006 amendment (Merge redo). UC-005 and UC-006 now cover redo in both undoable variants and Par (BR-006-2, AC-006-3). `docs/EXTENSIBILITY.md` and the class diagram (`RedoMoveUseCase`, Merge history policy).
+- Code review follow-ups applied: UC-006 references in doc comments, removed unrelated formatting reflows, a corrected test name, and Fit redo coverage in the ViewModel and widget tests. Not done (judgement calls): merging the undo/redo Input/Output types into one shared type; moving undo/redo out of the controller contract so they stop being per-controller pass-throughs; adding a pause check to the redo button, which belongs to the pause ticket (#41). The README is still a stub with no feature sections, so there was nothing redo-specific to add there.
+
+**Team modifications:** None yet.
+
+**Lessons learned:** An issue can overturn an earlier variant rule (here, "Merge has no redo" in UC-006 and ADR-0006). When that happens, amend the ADR and the use case instead of quietly diverging from them. Running `dart format` on a touched file still reflows lines the change never meant to edit. Check `git diff --stat` after formatting and re-apply only your own hunks.
