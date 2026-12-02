@@ -209,4 +209,28 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get levelsLoadWarning =>
       'No se pudieron cargar los niveles. Inténtalo más tarde.';
+
+  @override
+  String get variantHexaFitTitle => 'Hexa Fit';
+
+  @override
+  String get variantHexaFitDescription =>
+      'Gira y encaja todas las piezas para cubrir la figura exactamente, nivel a nivel.';
+
+  @override
+  String get piecePoolLabel => 'Piezas disponibles';
+
+  @override
+  String get rotateClockwiseTooltip => 'Girar en sentido horario';
+
+  @override
+  String get rotateCounterClockwiseTooltip => 'Girar en sentido antihorario';
+
+  @override
+  String get rejectionHexaFitOutOfShape =>
+      'Esa pieza no cabe dentro de la figura.';
+
+  @override
+  String get rejectionHexaFitOverlap =>
+      'Esa pieza se superpone con otra pieza.';
 }

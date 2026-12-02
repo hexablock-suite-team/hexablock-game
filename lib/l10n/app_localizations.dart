@@ -446,6 +446,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not load the levels. Try again later.'**
   String get levelsLoadWarning;
+
+  /// Display title for the Hexa Fit variant.
+  ///
+  /// In en, this message translates to:
+  /// **'Hexa Fit'**
+  String get variantHexaFitTitle;
+
+  /// Short description for the Hexa Fit variant.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate and fit every piece to cover the shape exactly, level by level.'**
+  String get variantHexaFitDescription;
+
+  /// Header of the Hexa Fit Piece Pool panel listing unplaced pieces.
+  ///
+  /// In en, this message translates to:
+  /// **'Piece pool'**
+  String get piecePoolLabel;
+
+  /// Tooltip for the button rotating the selected Hexa Fit pool piece 60° clockwise.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate clockwise'**
+  String get rotateClockwiseTooltip;
+
+  /// Tooltip for the button rotating the selected Hexa Fit pool piece 60° counter-clockwise.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate counter-clockwise'**
+  String get rotateCounterClockwiseTooltip;
+
+  /// Rejection shown when a Hexa Fit piece is dropped partly outside the Shape.
+  ///
+  /// In en, this message translates to:
+  /// **'That piece does not fit inside the shape.'**
+  String get rejectionHexaFitOutOfShape;
+
+  /// Rejection shown when a Hexa Fit piece is dropped over a placed piece.
+  ///
+  /// In en, this message translates to:
+  /// **'That piece overlaps another piece.'**
+  String get rejectionHexaFitOverlap;
 }
 
 class _AppLocalizationsDelegate

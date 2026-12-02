@@ -57,5 +57,12 @@
   "levelStatusAvailable": "Disponible",
   "levelStatusCompleted": "Completado",
   "emptyLevelsMessage": "Todavía no hay niveles disponibles.",
-  "levelsLoadWarning": "No se pudieron cargar los niveles. Inténtalo más tarde."
+  "levelsLoadWarning": "No se pudieron cargar los niveles. Inténtalo más tarde.",
+  "variantHexaFitTitle": "Hexa Fit",
+  "variantHexaFitDescription": "Gira y encaja todas las piezas para cubrir la figura exactamente, nivel a nivel.",
+  "piecePoolLabel": "Piezas disponibles",
+  "rotateClockwiseTooltip": "Girar en sentido horario",
+  "rotateCounterClockwiseTooltip": "Girar en sentido antihorario",
+  "rejectionHexaFitOutOfShape": "Esa pieza no cabe dentro de la figura.",
+  "rejectionHexaFitOverlap": "Esa pieza se superpone con otra pieza."
 }

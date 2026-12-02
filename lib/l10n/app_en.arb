@@ -273,5 +273,33 @@
   "levelsLoadWarning": "Could not load the levels. Try again later.",
   "@levelsLoadWarning": {
     "description": "Shown on the level list when the level catalog cannot be read."
+  },
+  "variantHexaFitTitle": "Hexa Fit",
+  "@variantHexaFitTitle": {
+    "description": "Display title for the Hexa Fit variant."
+  },
+  "variantHexaFitDescription": "Rotate and fit every piece to cover the shape exactly, level by level.",
+  "@variantHexaFitDescription": {
+    "description": "Short description for the Hexa Fit variant."
+  },
+  "piecePoolLabel": "Piece pool",
+  "@piecePoolLabel": {
+    "description": "Header of the Hexa Fit Piece Pool panel listing unplaced pieces."
+  },
+  "rotateClockwiseTooltip": "Rotate clockwise",
+  "@rotateClockwiseTooltip": {
+    "description": "Tooltip for the button rotating the selected Hexa Fit pool piece 60\u00b0 clockwise."
+  },
+  "rotateCounterClockwiseTooltip": "Rotate counter-clockwise",
+  "@rotateCounterClockwiseTooltip": {
+    "description": "Tooltip for the button rotating the selected Hexa Fit pool piece 60\u00b0 counter-clockwise."
+  },
+  "rejectionHexaFitOutOfShape": "That piece does not fit inside the shape.",
+  "@rejectionHexaFitOutOfShape": {
+    "description": "Rejection shown when a Hexa Fit piece is dropped partly outside the Shape."
+  },
+  "rejectionHexaFitOverlap": "That piece overlaps another piece.",
+  "@rejectionHexaFitOverlap": {
+    "description": "Rejection shown when a Hexa Fit piece is dropped over a placed piece."
   }
 }

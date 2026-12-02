@@ -209,4 +209,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get levelsLoadWarning => 'Could not load the levels. Try again later.';
+
+  @override
+  String get variantHexaFitTitle => 'Hexa Fit';
+
+  @override
+  String get variantHexaFitDescription =>
+      'Rotate and fit every piece to cover the shape exactly, level by level.';
+
+  @override
+  String get piecePoolLabel => 'Piece pool';
+
+  @override
+  String get rotateClockwiseTooltip => 'Rotate clockwise';
+
+  @override
+  String get rotateCounterClockwiseTooltip => 'Rotate counter-clockwise';
+
+  @override
+  String get rejectionHexaFitOutOfShape =>
+      'That piece does not fit inside the shape.';
+
+  @override
+  String get rejectionHexaFitOverlap => 'That piece overlaps another piece.';
 }
