@@ -193,6 +193,11 @@ void main() {
             bestScore: 0,
             hasRecord: true,
             hasSavedSession: false,
+            levelProgress: LevelProgressSummary(
+              completedCount: 0,
+              levelCount: 0,
+              earnedStars: 0,
+            ),
           ),
         ]);
       },

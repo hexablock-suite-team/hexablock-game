@@ -21,7 +21,7 @@
 
 1. El sistema verifica que la variante permite deshacer y que existe un movimiento reversible disponible.  
 2. El sistema restaura el tablero, la bandeja y el puntaje al estado exacto previo al último movimiento.  
-3. Si la variante es `hexa_fit`, el sistema mueve esa acción al historial de rehacer (**UC-006**).  
+3. Si la variante admite rehacer (`hexa_fit`, `hexa_merge`), el sistema mueve esa acción al historial de rehacer (**UC-006**).  
 4. Si la variante es `hexa_merge`, el sistema restaura también el estado del generador aleatorio al punto previo al movimiento y deshabilita un segundo deshacer consecutivo.  
 5. El sistema actualiza la vista del juego con el estado restaurado.
 

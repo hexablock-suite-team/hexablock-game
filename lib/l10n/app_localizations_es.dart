@@ -75,6 +75,21 @@ class AppLocalizationsEs extends AppLocalizations {
   String get undoTooltip => 'Deshacer';
 
   @override
+  String get redoTooltip => 'Rehacer';
+
+  @override
+  String get pauseTooltip => 'Pausar';
+
+  @override
+  String get pausedTitle => 'Pausa';
+
+  @override
+  String get resumeAction => 'Reanudar';
+
+  @override
+  String get exitAction => 'Salir';
+
+  @override
   String get variantUnavailableMessage =>
       'Esta variante de juego aún no está disponible.';
 
@@ -175,4 +190,141 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get slideDirectionNorthEast => 'Deslizar al noreste';
+
+  @override
+  String get settingsTitle => 'Ajustes';
+
+  @override
+  String get settingsBackTooltip => 'Volver';
+
+  @override
+  String get settingsAppearanceTitle => 'Apariencia';
+
+  @override
+  String get settingsThemeLabel => 'Tema';
+
+  @override
+  String get themeSystem => 'Sistema';
+
+  @override
+  String get themeLight => 'Claro';
+
+  @override
+  String get themeDark => 'Oscuro';
+
+  @override
+  String get settingsLanguageTitle => 'Idioma';
+
+  @override
+  String get settingsLanguageLabel => 'Idioma de la aplicación';
+
+  @override
+  String get languageSystem => 'Sistema';
+
+  @override
+  String get languageEnglish => 'English';
+
+  @override
+  String get languageSpanish => 'Español';
+
+  @override
+  String get settingsSaveWarning =>
+      'No se pudieron guardar tus preferencias. Los cambios seguirán aplicándose en esta sesión.';
+
+  @override
+  String get settingsAudioTitle => 'Audio';
+
+  @override
+  String get settingsSfxLabel => 'Efectos de sonido';
+
+  @override
+  String get settingsSfxVolumeLabel => 'Volumen';
+
+  @override
+  String levelProgressLabel(int completed, int total, int stars, int maxStars) {
+    return 'Niveles $completed/$total · ★ $stars/$maxStars';
+  }
+
+  @override
+  String levelNumberLabel(int number) {
+    return 'Nivel $number';
+  }
+
+  @override
+  String levelLockedMessage(int number) {
+    return 'Completa primero el nivel $number';
+  }
+
+  @override
+  String get levelUnavailableMessage => 'No se pudo cargar este nivel.';
+
+  @override
+  String get levelStatusLocked => 'Bloqueado';
+
+  @override
+  String get levelStatusAvailable => 'Disponible';
+
+  @override
+  String get levelStatusCompleted => 'Completado';
+
+  @override
+  String get emptyLevelsMessage => 'Todavía no hay niveles disponibles.';
+
+  @override
+  String get levelsLoadWarning =>
+      'No se pudieron cargar los niveles. Inténtalo más tarde.';
+
+  @override
+  String get variantHexaFitTitle => 'Hexa Fit';
+
+  @override
+  String get variantHexaFitDescription =>
+      'Gira y encaja todas las piezas para cubrir la figura exactamente, nivel a nivel.';
+
+  @override
+  String get piecePoolLabel => 'Piezas disponibles';
+
+  @override
+  String get rotateClockwiseTooltip => 'Girar en sentido horario';
+
+  @override
+  String get rotateCounterClockwiseTooltip => 'Girar en sentido antihorario';
+
+  @override
+  String get rejectionHexaFitOutOfShape =>
+      'Esa pieza no cabe dentro de la figura.';
+
+  @override
+  String get rejectionHexaFitOverlap =>
+      'Esa pieza se superpone con otra pieza.';
+
+  @override
+  String get hudLevelLabel => 'Nivel';
+
+  @override
+  String get hudTimeLabel => 'Tiempo';
+
+  @override
+  String get hudMovesLabel => 'Movimientos';
+
+  @override
+  String get nextLevelAction => 'Siguiente nivel';
+
+  @override
+  String get retryAction => 'Reintentar';
+
+  @override
+  String get levelsAction => 'Niveles';
+
+  @override
+  String get allLevelsCompletedMessage => '¡Completaste todos los niveles!';
+
+  @override
+  String get nextLevelUnavailableMessage =>
+      'No se pudo cargar el siguiente nivel.';
+
+  @override
+  String levelStarsLabel(int stars, int maxStars) {
+    return '$stars de $maxStars estrellas';
+  }
 }

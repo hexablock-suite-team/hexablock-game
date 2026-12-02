@@ -213,6 +213,36 @@ abstract class AppLocalizations {
   /// **'Undo'**
   String get undoTooltip;
 
+  /// Tooltip for the generic redo button on the Game screen when supported by the active variant.
+  ///
+  /// In en, this message translates to:
+  /// **'Redo'**
+  String get redoTooltip;
+
+  /// Tooltip for the pause button on the Game screen, shown during active play.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get pauseTooltip;
+
+  /// Title of the pause menu that covers the board while the game is paused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get pausedTitle;
+
+  /// Pause menu button that resumes play.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get resumeAction;
+
+  /// Pause menu button that leaves the game like the back action.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit'**
+  String get exitAction;
+
   /// Fallback message shown if a variant has no registered UI adapter.
   ///
   /// In en, this message translates to:
@@ -392,6 +422,252 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Slide northeast'**
   String get slideDirectionNorthEast;
+
+  /// Title of the shared Settings screen and tooltip for Settings navigation buttons.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settingsTitle;
+
+  /// Tooltip for the back navigation button on the Settings screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get settingsBackTooltip;
+
+  /// Section title for theme appearance preferences in Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get settingsAppearanceTitle;
+
+  /// Label describing the theme selector in Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme'**
+  String get settingsThemeLabel;
+
+  /// Option label for following the system theme.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get themeSystem;
+
+  /// Option label for the light theme.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get themeLight;
+
+  /// Option label for the dark theme.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get themeDark;
+
+  /// Section title for language preferences in Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get settingsLanguageTitle;
+
+  /// Label describing the language selector in Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'App language'**
+  String get settingsLanguageLabel;
+
+  /// Option label for following the device system language.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get languageSystem;
+
+  /// Option label for English localization.
+  ///
+  /// In en, this message translates to:
+  /// **'English'**
+  String get languageEnglish;
+
+  /// Option label for Spanish localization.
+  ///
+  /// In en, this message translates to:
+  /// **'Español'**
+  String get languageSpanish;
+
+  /// Non-blocking warning shown in Settings when saving preferences to local storage fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save your preferences. Changes still apply for this session.'**
+  String get settingsSaveWarning;
+
+  /// Section title for audio preferences in Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get settingsAudioTitle;
+
+  /// Label for the sound effects mute toggle in Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound effects'**
+  String get settingsSfxLabel;
+
+  /// Label for the sound effects volume slider in Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume'**
+  String get settingsSfxVolumeLabel;
+
+  /// Level catalog progress: completed levels and earned stars out of the total.
+  ///
+  /// In en, this message translates to:
+  /// **'Levels {completed}/{total} · ★ {stars}/{maxStars}'**
+  String levelProgressLabel(int completed, int total, int stars, int maxStars);
+
+  /// Display name of a level in the level list.
+  ///
+  /// In en, this message translates to:
+  /// **'Level {number}'**
+  String levelNumberLabel(int number);
+
+  /// Shown when the player taps a locked level.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete level {number} first'**
+  String levelLockedMessage(int number);
+
+  /// Shown when a selected level cannot be loaded.
+  ///
+  /// In en, this message translates to:
+  /// **'This level could not be loaded.'**
+  String get levelUnavailableMessage;
+
+  /// Accessibility label for a locked level.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked'**
+  String get levelStatusLocked;
+
+  /// Accessibility label for an available level.
+  ///
+  /// In en, this message translates to:
+  /// **'Available'**
+  String get levelStatusAvailable;
+
+  /// Accessibility label for a completed level.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get levelStatusCompleted;
+
+  /// Shown when a level-based variant has no valid levels.
+  ///
+  /// In en, this message translates to:
+  /// **'No levels are available yet.'**
+  String get emptyLevelsMessage;
+
+  /// Shown on the level list when the level catalog cannot be read.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the levels. Try again later.'**
+  String get levelsLoadWarning;
+
+  /// Display title for the Hexa Fit variant.
+  ///
+  /// In en, this message translates to:
+  /// **'Hexa Fit'**
+  String get variantHexaFitTitle;
+
+  /// Short description for the Hexa Fit variant.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate and fit every piece to cover the shape exactly, level by level.'**
+  String get variantHexaFitDescription;
+
+  /// Header of the Hexa Fit Piece Pool panel listing unplaced pieces.
+  ///
+  /// In en, this message translates to:
+  /// **'Piece pool'**
+  String get piecePoolLabel;
+
+  /// Tooltip for the button rotating the selected Hexa Fit pool piece 60° clockwise.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate clockwise'**
+  String get rotateClockwiseTooltip;
+
+  /// Tooltip for the button rotating the selected Hexa Fit pool piece 60° counter-clockwise.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate counter-clockwise'**
+  String get rotateCounterClockwiseTooltip;
+
+  /// Rejection shown when a Hexa Fit piece is dropped partly outside the Shape.
+  ///
+  /// In en, this message translates to:
+  /// **'That piece does not fit inside the shape.'**
+  String get rejectionHexaFitOutOfShape;
+
+  /// Rejection shown when a Hexa Fit piece is dropped over a placed piece.
+  ///
+  /// In en, this message translates to:
+  /// **'That piece overlaps another piece.'**
+  String get rejectionHexaFitOverlap;
+
+  /// HUD label for the number of the level being played.
+  ///
+  /// In en, this message translates to:
+  /// **'Level'**
+  String get hudLevelLabel;
+
+  /// HUD and result label for elapsed play time against par time.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get hudTimeLabel;
+
+  /// HUD and result label for the move count against par moves.
+  ///
+  /// In en, this message translates to:
+  /// **'Moves'**
+  String get hudMovesLabel;
+
+  /// Victory screen button starting the following level.
+  ///
+  /// In en, this message translates to:
+  /// **'Next level'**
+  String get nextLevelAction;
+
+  /// Victory screen button restarting the same level from a clean state.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get retryAction;
+
+  /// Victory screen button returning to the level list.
+  ///
+  /// In en, this message translates to:
+  /// **'Levels'**
+  String get levelsAction;
+
+  /// Shown on the victory screen of the last level instead of the Next level button.
+  ///
+  /// In en, this message translates to:
+  /// **'You completed every level!'**
+  String get allLevelsCompletedMessage;
+
+  /// Shown on the level list when the next level fails to load from the victory screen.
+  ///
+  /// In en, this message translates to:
+  /// **'The next level could not be loaded.'**
+  String get nextLevelUnavailableMessage;
+
+  /// Accessibility label for the stars earned on the victory screen.
+  ///
+  /// In en, this message translates to:
+  /// **'{stars} of {maxStars} stars'**
+  String levelStarsLabel(int stars, int maxStars);
 }
 
 class _AppLocalizationsDelegate

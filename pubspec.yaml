@@ -7,6 +7,7 @@ environment:
   sdk: ^3.14.0
 
 dependencies:
+  audioplayers: ^6.8.1
   flutter:
     sdk: flutter
   flutter_localizations:
@@ -14,6 +15,8 @@ dependencies:
   flutter_riverpod: ^3.5.0
   intl: any
   material_ui: ^1.11.1
+  path: ^1.9.1
+  sqflite: ^2.4.6
 
 dev_dependencies:
   flutter_test:
@@ -24,3 +27,6 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   generate: true
+  assets:
+    - assets/audio/
+    - assets/levels/levels.json

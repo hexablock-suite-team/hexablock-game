@@ -1,11 +1,15 @@
 import 'package:hexa/domain/domain.dart';
 
+import '../audio/audio_game_observer.dart';
 import '../ports/progress_repository.dart';
 import '../ports/saved_session_repository.dart';
 import '../ports/seed_generator.dart';
 import 'persist_session_use_case.dart';
 import 'running_game.dart';
 import 'use_case.dart';
+
+/// Factory callback creating a session-scoped [IGameObserver] for a `gameId`.
+typedef GameObserverFactory = IGameObserver Function(String gameId);
 
 /// Input parameters for [StartGameUseCase].
 final class StartGameInput<
@@ -70,6 +74,7 @@ final class StartGameUseCase<
   final GameEngineAssembler _assembler;
   final ISavedSessionRepository? _savedSessionRepository;
   final IUseCase<PersistSessionInput, void>? _persistSessionUseCase;
+  final GameObserverFactory? _observerFactory;
 
   const StartGameUseCase({
     required this._progressRepository,
@@ -77,6 +82,7 @@ final class StartGameUseCase<
     this._assembler = const GameEngineAssembler(),
     this._savedSessionRepository,
     this._persistSessionUseCase,
+    this._observerFactory,
   });
 
   @override
@@ -156,6 +162,11 @@ final class StartGameUseCase<
     }
 
     final progress = stored ?? Progress.empty(input.factory.gameId);
+    final observer = _observerFactory?.call(input.factory.gameId);
+    if (observer != null) {
+      assembled.engine.subscribe(observer);
+    }
+
     final runningGame = RunningGame<TCell, TMove, TState>(
       gameId: input.factory.gameId,
       seed: seed,
@@ -163,6 +174,16 @@ final class StartGameUseCase<
       rng: rng,
       progressModel: input.factory.createProgressModel(),
       levelId: effectiveConfig is LevelConfig ? effectiveConfig.levelId : null,
+      onDispose: observer == null
+          ? const <void Function()>[ ]
+          : <void Function()>[
+              () {
+                assembled.engine.unsubscribe(observer);
+                if (observer is IDisposableGameObserver) {
+                  observer.dispose();
+                }
+              },
+            ],
     );
 
     return StartGameOutput<TCell, TMove, TState>(

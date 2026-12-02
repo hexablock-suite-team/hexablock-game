@@ -1,36 +1,109 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hexa/adapters/adapters.dart';
 import 'package:hexa/application/application.dart';
 import 'package:hexa/domain/domain.dart';
+import 'package:hexa/domain/variants/hexa_fit/hexa_fit.dart';
 import 'package:hexa/domain/variants/hexa_lines/hexa_lines.dart';
 import 'package:hexa/domain/variants/hexa_merge/hexa_merge.dart';
 
+import '../audio/audioplayers_audio_service.dart';
+import '../audio/sound_asset_registry.dart';
+import '../levels/bundled_level_document_source.dart';
+import '../persistence/app_database.dart';
+import '../persistence/in_memory_preferences_repository.dart';
 import '../persistence/in_memory_progress_repository.dart';
 import '../persistence/in_memory_saved_session_repository.dart';
+import '../persistence/sqlite_preferences_repository.dart';
+import '../persistence/sqlite_progress_repository.dart';
+import '../persistence/sqlite_saved_session_repository.dart';
 import '../random/system_seed_generator.dart';
+import '../time/stopwatch_clock.dart';
+import '../ui/game/hexa_fit_ui_adapter.dart';
 import '../ui/game/hexa_lines_ui_adapter.dart';
 import '../ui/game/hexa_merge_ui_adapter.dart';
 import '../ui/game/variant_ui_registry.dart';
+
+/// Source of the bundled level catalog document (`ADR-0011`). Override in
+/// tests with an in-memory document.
+final levelDocumentSourceProvider = Provider<ILevelDocumentSource>((ref) {
+  return BundledLevelDocumentSource();
+});
+
+/// Level catalog loaded from the single per-`gameId` document (`ADR-0011`).
+/// Loading starts eagerly so synchronous **Par** lookups are ready before a
+/// level ends; a failed read is retried on the next catalog call.
+final catalogLevelRepositoryProvider = Provider<CatalogLevelRepository>((ref) {
+  final repository = CatalogLevelRepository(
+    source: ref.watch(levelDocumentSourceProvider),
+    mappers: const [HexaFitLevelMapper()],
+  );
+  repository.load().ignore();
+  return repository;
+});
+
+/// Generic level catalog port keyed by `gameId` (`ADR-0011`).
+final levelCatalogRepositoryProvider = Provider<ILevelCatalogRepository>((ref) {
+  return ref.watch(catalogLevelRepositoryProvider);
+});
 
 /// Composition-root registry of enabled [IGameVariant] factories.
 final gameVariantRegistryProvider = Provider<GameVariantRegistry>((ref) {
   final registry = GameVariantRegistry()
     ..register(HexaLinesFactory())
-    ..register(HexaMergeFactory());
+    ..register(HexaMergeFactory())
+    ..register(
+      HexaFitFactory(
+        catalog: CatalogFitLevelCatalog(
+          repository: ref.watch(catalogLevelRepositoryProvider),
+        ),
+      ),
+    );
   return registry;
 });
 
-/// Root persistence port for player [Progress]. Override in tests.
-final progressRepositoryProvider = Provider<IProgressRepository>((ref) {
-  return InMemoryProgressRepository();
+/// Shared lazy-initialized SQLite database lifecycle helper (`ADR-0009`).
+final appDatabaseProvider = Provider<AppDatabase>((ref) {
+  final database = AppDatabase();
+  ref.onDispose(() {
+    unawaited(database.close());
+  });
+  return database;
 });
 
-/// Root persistence port for mid-session [SavedSession]s (`UC-003 A1`).
+/// Composition-root registry of [ISessionStateCodec]s keyed by `gameId`
+/// (`ADR-0009`).
+final sessionStateCodecRegistryProvider = Provider<SessionStateCodecRegistry>((
+  ref,
+) {
+  return SessionStateCodecRegistry()
+    ..register(const HexaLinesSessionStateCodec())
+    ..register(const HexaMergeSessionStateCodec());
+});
+
+/// Root persistence port for player [Progress]. Uses SQLite on mobile/desktop
+/// and falls back to volatile memory on Flutter Web (`ADR-0001`, `ADR-0009`).
 /// Override in tests.
+final progressRepositoryProvider = Provider<IProgressRepository>((ref) {
+  if (kIsWeb) {
+    return InMemoryProgressRepository();
+  }
+  return SqliteProgressRepository(database: ref.watch(appDatabaseProvider));
+});
+
+/// Root persistence port for mid-session [SavedSession]s (`UC-003 A1`). Uses
+/// SQLite on mobile/desktop and falls back to volatile memory on Flutter Web
+/// (`ADR-0001`, `ADR-0009`). Override in tests.
 final savedSessionRepositoryProvider = Provider<ISavedSessionRepository>((ref) {
-  return InMemorySavedSessionRepository();
+  if (kIsWeb) {
+    return InMemorySavedSessionRepository();
+  }
+  return SqliteSavedSessionRepository(
+    database: ref.watch(appDatabaseProvider),
+    codecs: ref.watch(sessionStateCodecRegistryProvider),
+  );
 });
 
 /// Root seed generator port for deterministic endless sessions. Override in
@@ -39,12 +112,19 @@ final seedGeneratorProvider = Provider<ISeedGenerator>((ref) {
   return SystemSeedGenerator();
 });
 
+/// Monotonic clock measuring play time of timed variants (`ADR-0006`).
+/// Override in tests with a manual clock.
+final clockProvider = Provider<IClock>((ref) {
+  return StopwatchClock();
+});
+
 /// Composition-root registry of Flutter [IVariantUiAdapter]s keyed by
 /// `gameId` (`ADR-0008`).
 final variantUiRegistryProvider = Provider<VariantUiRegistry>((ref) {
   final registry = VariantUiRegistry()
     ..register(HexaLinesUiAdapter())
-    ..register(HexaMergeUiAdapter());
+    ..register(HexaMergeUiAdapter())
+    ..register(const HexaFitUiAdapter());
   return registry;
 });
 
@@ -54,6 +134,32 @@ final loadHomeUseCaseProvider = Provider<LoadHomeUseCase>((ref) {
     registry: ref.watch(gameVariantRegistryProvider),
     progressRepository: ref.watch(progressRepositoryProvider),
     savedSessionRepository: ref.watch(savedSessionRepositoryProvider),
+    levelCatalogRepository: ref.watch(levelCatalogRepositoryProvider),
+  );
+});
+
+/// Generic use case listing a level-based variant's **Level**s with their
+/// derived **Level Status** (`UC-002`, `ADR-0011`).
+final loadLevelListUseCaseProvider = Provider<LoadLevelListUseCase>((ref) {
+  return LoadLevelListUseCase(
+    catalogRepository: ref.watch(levelCatalogRepositoryProvider),
+    progressRepository: ref.watch(progressRepositoryProvider),
+  );
+});
+
+/// Generic use case resolving the config that starts a **Level**
+/// (`UC-002`, `ADR-0011`).
+final findLevelUseCaseProvider = Provider<FindLevelUseCase>((ref) {
+  return FindLevelUseCase(
+    catalogRepository: ref.watch(levelCatalogRepositoryProvider),
+  );
+});
+
+/// Generic use case locating a **Level** in its catalog (order and next
+/// level) for the level HUD and Next level (`UC-011`, `ADR-0011`).
+final locateLevelUseCaseProvider = Provider<LocateLevelUseCase>((ref) {
+  return LocateLevelUseCase(
+    catalogRepository: ref.watch(levelCatalogRepositoryProvider),
   );
 });
 
@@ -74,6 +180,136 @@ final recordGameResultUseCaseProvider = Provider<RecordGameResultUseCase>((
     progressRepository: ref.watch(progressRepositoryProvider),
   );
 });
+
+/// Root persistence port for device-global [AppPreferences] (`UC-015`, `UC-018`,
+/// `ADR-0010`). Uses SQLite on mobile/desktop and falls back to volatile
+/// memory on Flutter Web (`ADR-0001`, `ADR-0009`). Override in tests.
+final preferencesRepositoryProvider = Provider<IPreferencesRepository>((ref) {
+  if (kIsWeb) {
+    return InMemoryPreferencesRepository();
+  }
+  return SqlitePreferencesRepository(database: ref.watch(appDatabaseProvider));
+});
+
+/// Generic use case for loading persisted [AppPreferences] (`UC-015`).
+final loadPreferencesUseCaseProvider = Provider<LoadPreferencesUseCase>((ref) {
+  return LoadPreferencesUseCase(
+    preferencesRepository: ref.watch(preferencesRepositoryProvider),
+  );
+});
+
+/// Generic use case for updating persisted [AppPreferences] (`UC-018`).
+final updatePreferencesUseCaseProvider = Provider<UpdatePreferencesUseCase>((
+  ref,
+) {
+  return UpdatePreferencesUseCase(
+    preferencesRepository: ref.watch(preferencesRepositoryProvider),
+  );
+});
+
+/// Composition-root registry mapping canonical `gameId`s to variant
+/// [ISoundEventMapper] implementations (`ADR-0010`, `RNF-01`).
+final soundEventMapperRegistryProvider = Provider<SoundEventMapperRegistry>((
+  ref,
+) {
+  return SoundEventMapperRegistry()
+    ..register(HexaLinesFactory.defaultGameId, const HexaLinesSoundMapper())
+    ..register(HexaMergeFactory.defaultGameId, const HexaMergeSoundMapper())
+    ..register(HexaFitFactory.defaultGameId, const HexaFitSoundMapper());
+});
+
+/// Composition-root registry mapping logical [SoundCue] IDs to bundled offline
+/// audio assets (`ADR-0010`).
+final soundAssetRegistryProvider = Provider<SoundAssetRegistry>((ref) {
+  return SoundAssetRegistry()
+    ..register(SoundCue.uiTap, 'audio/ui_tap.wav')
+    ..register(SoundCue.undo, 'audio/undo.wav')
+    ..register(SoundCue.redo, 'audio/redo.wav')
+    ..register(SoundCue.invalidMove, 'audio/invalid_move.wav')
+    ..register(SoundCue.victory, 'audio/victory.wav')
+    ..register(SoundCue.gameOver, 'audio/game_over.wav')
+    ..register(HexaLinesSoundCues.piecePlace, 'audio/piece_place.wav')
+    ..register(HexaLinesSoundCues.lineClear, 'audio/line_clear.wav')
+    ..register(HexaLinesSoundCues.comboClear, 'audio/combo_clear.wav')
+    ..register(HexaLinesSoundCues.piecePickup, 'audio/piece_pickup.wav')
+    ..register(HexaLinesSoundCues.pieceSnapBack, 'audio/piece_snap_back.wav')
+    ..register(HexaMergeSoundCues.tileSlide, 'audio/tile_slide.wav')
+    ..register(HexaMergeSoundCues.tileMerge, 'audio/tile_merge.wav')
+    ..register(HexaFitSoundCues.piecePickup, 'audio/piece_pickup.wav')
+    ..register(HexaFitSoundCues.piecePlace, 'audio/piece_place.wav')
+    ..register(HexaFitSoundCues.pieceRotate, 'audio/fit_piece_rotate.wav')
+    ..register(HexaFitSoundCues.pieceRemove, 'audio/fit_piece_remove.wav')
+    ..register(HexaFitSoundCues.pieceSnapBack, 'audio/piece_snap_back.wav');
+});
+
+/// Root offline SFX playback port (`ADR-0010`). Override with [FakeAudioService]
+/// in widget tests.
+final audioServiceProvider = Provider<IAudioService>((ref) {
+  final service = AudioplayersAudioService(
+    assetRegistry: ref.watch(soundAssetRegistryProvider),
+  );
+  ref.onDispose(() {
+    unawaited(service.dispose());
+  });
+  return service;
+});
+
+/// App-lifetime Riverpod 3.x adapter bridging the Flutter-free
+/// [SettingsViewModel] (`ADR-0003`, `ADR-0010`).
+final settingsControllerProvider =
+    NotifierProvider<SettingsNotifier, SettingsViewState>(SettingsNotifier.new);
+
+final class SettingsNotifier extends Notifier<SettingsViewState> {
+  late SettingsViewModel _viewModel;
+
+  @override
+  SettingsViewState build() {
+    final loadUseCase = ref.watch(loadPreferencesUseCaseProvider);
+    final updateUseCase = ref.watch(updatePreferencesUseCaseProvider);
+    final audioService = ref.watch(audioServiceProvider);
+    _viewModel = SettingsViewModel(
+      loadPreferencesUseCase: loadUseCase,
+      updatePreferencesUseCase: updateUseCase,
+      audioService: audioService,
+    );
+
+    void onStateChanged(SettingsViewState next) {
+      if (ref.mounted) {
+        state = next;
+      }
+    }
+
+    _viewModel.addListener(onStateChanged);
+    ref.onDispose(() {
+      _viewModel.removeListener(onStateChanged);
+      _viewModel.dispose();
+    });
+
+    unawaited(Future<void>.microtask(_viewModel.load));
+    return _viewModel.state;
+  }
+
+  /// Reloads persisted preferences from storage.
+  Future<void> refresh() => _viewModel.load();
+
+  /// Updates the active theme immediately and persists it asynchronously.
+  Future<void> setTheme(ThemePreference theme) => _viewModel.setTheme(theme);
+
+  /// Updates the active locale immediately and persists it asynchronously.
+  Future<void> setLocale(LocalePreference locale) =>
+      _viewModel.setLocale(locale);
+
+  /// Toggles SFX enabled state, preserving stored volume on mute and restoring
+  /// `50%` when unmuting from `0%`.
+  Future<void> setSfxEnabled(bool enabled) =>
+      _viewModel.setSfxEnabled(enabled);
+
+  /// Updates SFX volume clamped to `0.0..1.0`, auto-muting at `0.0`.
+  Future<void> setSfxVolume(double volume) => _viewModel.setSfxVolume(volume);
+
+  /// Plays a short preview cue at the current volume when SFX is enabled.
+  Future<void> previewSfxVolume() => _viewModel.previewSfxVolume();
+}
 
 /// Thin Riverpod 3.x adapter bridging the Flutter-free [HomeViewModel]
 /// (`ADR-0003`).
@@ -112,4 +348,51 @@ final class HomeNotifier extends Notifier<HomeViewState> {
   /// Resolves a variant selection without mutating stored [Progress] (`BR-001-2`).
   VariantSummaryView? selectVariant(String gameId) =>
       _viewModel.selectVariant(gameId);
+}
+
+/// Thin Riverpod 3.x adapter owning the Flutter-free [LevelListViewModel] of
+/// one level-based variant, keyed by `gameId` (`ADR-0003`, `ADR-0011`).
+final levelListControllerProvider = NotifierProvider.autoDispose
+    .family<LevelListNotifier, LevelListViewState, String>(
+      LevelListNotifier.new,
+    );
+
+final class LevelListNotifier extends Notifier<LevelListViewState> {
+  final String gameId;
+  late LevelListViewModel _viewModel;
+
+  LevelListNotifier(this.gameId);
+
+  @override
+  LevelListViewState build() {
+    _viewModel = LevelListViewModel(
+      gameId: gameId,
+      loadLevelList: ref.watch(loadLevelListUseCaseProvider),
+      findLevel: ref.watch(findLevelUseCaseProvider),
+    );
+
+    void onStateChanged(LevelListViewState next) {
+      if (ref.mounted) {
+        state = next;
+      }
+    }
+
+    _viewModel.addListener(onStateChanged);
+    ref.onDispose(() {
+      _viewModel.removeListener(onStateChanged);
+      _viewModel.dispose();
+    });
+
+    unawaited(Future<void>.microtask(_viewModel.load));
+    return _viewModel.state;
+  }
+
+  /// Reloads the level list, e.g. after returning from a played level.
+  Future<void> refresh() async {
+    await _viewModel.load();
+  }
+
+  /// Resolves a tap on [levelId] without starting anything itself.
+  Future<LevelSelection> selectLevel(String levelId) =>
+      _viewModel.selectLevel(levelId);
 }

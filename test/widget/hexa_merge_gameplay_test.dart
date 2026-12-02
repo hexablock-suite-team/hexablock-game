@@ -766,13 +766,28 @@ final class _NeutralSessionController implements IGameSessionController {
   }
 
   @override
-  Future<void> start({bool resume = false}) => viewModel.start(resume: resume);
+  Future<void> start({bool resume = false, IGameConfig? config}) => viewModel.start(resume: resume);
 
   @override
   Future<void> playAgain() => viewModel.playAgain();
 
   @override
   Future<void> undo() => viewModel.undo();
+
+  @override
+  Future<void> redo() => viewModel.redo();
+
+  @override
+  Future<bool> startNextLevel() async => false;
+
+  @override
+  void refreshElapsed() {}
+
+  @override
+  void pause() => viewModel.pause();
+
+  @override
+  void resume() => viewModel.resume();
 
   Future<void> submitInvalid() => viewModel.submitMove(const FakeMove.invalid());
 

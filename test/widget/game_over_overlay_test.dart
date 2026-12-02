@@ -316,6 +316,7 @@ void main() {
           findsOneWidget,
         );
         expect(robot.newRecordBadge, findsOneWidget);
+        expect(robot.pauseButton, findsNothing);
         expect(
           find.descendant(
             of: robot.gameOverFinalScore,
@@ -348,7 +349,7 @@ final class _InstantVictoryController implements IGameSessionController {
       _listeners.remove(listener);
 
   @override
-  Future<void> start({bool resume = false}) async {
+  Future<void> start({bool resume = false, IGameConfig? config}) async {
     _state = GameViewState<Object?>(
       gameId: HexaLinesFactory.defaultGameId,
       score: 500,
@@ -368,6 +369,21 @@ final class _InstantVictoryController implements IGameSessionController {
 
   @override
   Future<void> undo() async {}
+
+  @override
+  Future<void> redo() async {}
+
+  @override
+  Future<bool> startNextLevel() async => false;
+
+  @override
+  void refreshElapsed() {}
+
+  @override
+  void pause() {}
+
+  @override
+  void resume() {}
 
   @override
   void completeResolution() {}

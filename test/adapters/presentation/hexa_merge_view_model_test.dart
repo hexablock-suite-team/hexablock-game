@@ -38,6 +38,9 @@ _createHexaMergeViewModel({
     undoMoveUseCase: UndoMoveUseCase<Tile, Slide, MergeState<Tile>>(
       persistSessionUseCase: persistUseCase,
     ),
+    redoMoveUseCase: RedoMoveUseCase<Tile, Slide, MergeState<Tile>>(
+      persistSessionUseCase: persistUseCase,
+    ),
     presenter: const HexaMergePresenter(),
   );
 }
@@ -202,6 +205,77 @@ void main() {
         expect(afterRepeatedSlide.moveCount, 1);
         expect(afterRepeatedSlide.boardView!.lastSpawnedCoord, firstSpawnCoord);
         expect(afterRepeatedSlide.boardView!.tiles, firstTilesSnapshot);
+      },
+    );
+
+    test('should_restore_post_move_board_score_spawned_tile_and_checkpoint_when_redo_follows_undo', () async {
+      // Given — A valid first slide, resolved, then undone
+      final savedSessionRepo = FakeSavedSessionRepository();
+      final viewModel = _createHexaMergeViewModel(
+        progressRepo: FakeProgressRepository(),
+        seedGenerator: FakeSeedGenerator(const [77]),
+        savedSessionRepo: savedSessionRepo,
+      );
+      final initial = await viewModel.start();
+      expect(initial.canRedo, isFalse);
+      late GameViewState<HexaMergeBoardView> afterSlide;
+      for (final direction in HexDirection.values) {
+        final candidate = await viewModel.submitMove(Slide(direction));
+        if (candidate.moveCount == 1) {
+          afterSlide = candidate;
+          break;
+        }
+      }
+      expect(afterSlide.canRedo, isFalse);
+      viewModel.completeResolution();
+      final afterUndo = await viewModel.undo();
+      expect(afterUndo.moveCount, 0);
+      expect(afterUndo.canRedo, isTrue);
+      expect(await savedSessionRepo.hasSavedSession('hexa_merge'), isFalse);
+
+      // When
+      final afterRedo = await viewModel.redo();
+
+      // Then — Exact post-move state (incl. spawned tile) restored, Par not bumped
+      expect(afterRedo.moveCount, 1);
+      expect(afterRedo.score, afterSlide.score);
+      expect(afterRedo.boardView!.tiles, afterSlide.boardView!.tiles);
+      expect(afterRedo.canRedo, isFalse);
+      expect(afterRedo.canUndo, isTrue);
+      final saved = await savedSessionRepo.load<MergeState<Tile>>('hexa_merge');
+      expect(saved!.snapshot.session.moveCount, 1);
+      expect(saved.snapshot.session.score.value, afterSlide.score);
+    });
+
+    test(
+      'should_disable_redo_when_a_new_move_is_accepted_after_undo',
+      () async {
+        // Given — Slide, undo (redo becomes available)
+        final viewModel = _createHexaMergeViewModel(
+          progressRepo: FakeProgressRepository(),
+          seedGenerator: FakeSeedGenerator(const [77]),
+        );
+        await viewModel.start();
+        HexDirection? chosen;
+        for (final direction in HexDirection.values) {
+          final candidate = await viewModel.submitMove(Slide(direction));
+          if (candidate.moveCount == 1) {
+            chosen = direction;
+            break;
+          }
+        }
+        viewModel.completeResolution();
+        expect((await viewModel.undo()).canRedo, isTrue);
+
+        // When — A new move is accepted
+        final afterNewMove = await viewModel.submitMove(Slide(chosen!));
+        viewModel.completeResolution();
+        final redoAttempt = await viewModel.redo();
+
+        // Then — Redo history cleared and redo ignored
+        expect(afterNewMove.canRedo, isFalse);
+        expect(redoAttempt.moveCount, 1);
+        expect(redoAttempt.canRedo, isFalse);
       },
     );
 

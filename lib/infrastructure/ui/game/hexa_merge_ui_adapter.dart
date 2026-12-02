@@ -65,10 +65,10 @@ final class HexaMergeSessionController implements IGameSessionController {
   }
 
   @override
-  Future<void> start({bool resume = false}) async {
+  Future<void> start({bool resume = false, IGameConfig? config}) async {
     _pendingSlideDirection = null;
     _lastRejectedDirection = null;
-    await viewModel.start(resume: resume);
+    await viewModel.start(resume: resume, config: config);
   }
 
   @override
@@ -83,6 +83,29 @@ final class HexaMergeSessionController implements IGameSessionController {
     await viewModel.undo();
   }
 
+  @override
+  Future<void> redo() async {
+    await viewModel.redo();
+  }
+
+  @override
+  Future<bool> startNextLevel() => viewModel.startNextLevel();
+
+  @override
+  void refreshElapsed() {
+    viewModel.refreshElapsed();
+  }
+
+  @override
+  void pause() {
+    viewModel.pause();
+  }
+
+  @override
+  void resume() {
+    viewModel.resume();
+  }
+
   /// Submits a directional [Slide] move along [direction], recording the
   /// attempted direction uniformly for pad, swipe, and keyboard inputs so
   /// rejected slides trigger a directional shake (`UC-004 A1`).
@@ -90,6 +113,7 @@ final class HexaMergeSessionController implements IGameSessionController {
     final current = viewModel.state;
     if (current.isLoading ||
         current.isResolving ||
+        current.isPaused ||
         current.status != GameStatus.playing) {
       return;
     }
@@ -179,12 +203,9 @@ final class HexaMergeUiAdapter extends IVariantUiAdapter {
   @override
   IGameSessionController createController(WidgetRef ref) {
     final persistSessionUseCase = ref.read(persistSessionUseCaseProvider);
-    final startGameUseCase = StartGameUseCase<Tile, Slide, MergeState<Tile>>(
-      progressRepository: ref.read(progressRepositoryProvider),
-      seedGenerator: ref.read(seedGeneratorProvider),
-      savedSessionRepository: ref.read(savedSessionRepositoryProvider),
-      persistSessionUseCase: persistSessionUseCase,
-    );
+    final audioService = ref.read(audioServiceProvider);
+    final startGameUseCase =
+        createStartGameUseCase<Tile, Slide, MergeState<Tile>>(ref);
     final submitMoveUseCase = SubmitMoveUseCase<Tile, Slide, MergeState<Tile>>(
       recordGameResultUseCase: ref.read(recordGameResultUseCaseProvider),
       persistSessionUseCase: persistSessionUseCase,
@@ -199,7 +220,11 @@ final class HexaMergeUiAdapter extends IVariantUiAdapter {
           startGameUseCase: startGameUseCase,
           submitMoveUseCase: submitMoveUseCase,
           undoMoveUseCase: undoMoveUseCase,
+          redoMoveUseCase: RedoMoveUseCase<Tile, Slide, MergeState<Tile>>(
+            persistSessionUseCase: persistSessionUseCase,
+          ),
           presenter: _presenter,
+          audioService: audioService,
         );
     return HexaMergeSessionController(viewModel: viewModel);
   }
@@ -227,7 +252,7 @@ final class HexaMergeUiAdapter extends IVariantUiAdapter {
   }
 }
 
-final class _HexaMergePlayArea extends StatelessWidget {
+final class _HexaMergePlayArea extends ConsumerWidget {
   final HexaMergeSessionController controller;
   final GameViewState<Object?> state;
   final HexaMergeBoardView boardView;
@@ -247,6 +272,7 @@ final class _HexaMergePlayArea extends StatelessWidget {
   bool get _isInputLocked =>
       state.isResolving ||
       state.isLoading ||
+      state.isPaused ||
       state.status != GameStatus.playing;
 
   bool get _canTriggerUndo =>
@@ -267,7 +293,7 @@ final class _HexaMergePlayArea extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return HexaMergeKeyboardHandler(
       slideEnabled: !_isInputLocked,
       undoEnabled: _canTriggerUndo,
@@ -296,7 +322,12 @@ final class _HexaMergePlayArea extends StatelessWidget {
           );
           final directionPad = HexaMergeDirectionPad(
             enabled: !_isInputLocked,
-            onDirectionSelected: _onDirectionSelected,
+            onDirectionSelected: (direction) {
+              unawaited(
+                ref.read(audioServiceProvider).playSafely(SoundCue.uiTap),
+              );
+              _onDirectionSelected(direction);
+            },
           );
 
           if (isWide) {
