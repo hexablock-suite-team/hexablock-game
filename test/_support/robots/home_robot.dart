@@ -22,6 +22,7 @@ final class HomeRobot {
     GameVariantRegistry? registry,
     String? levelDocument,
     Object? levelDocumentError,
+    IClock? clock,
     Locale? locale,
     ThemeMode themeMode = ThemeMode.system,
   }) async {
@@ -41,6 +42,7 @@ final class HomeRobot {
                 readError: levelDocumentError,
               ),
             ),
+          if (clock != null) clockProvider.overrideWithValue(clock),
         ],
         child: MainApp(locale: locale, themeMode: themeMode),
       ),
