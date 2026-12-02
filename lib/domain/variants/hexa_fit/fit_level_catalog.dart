@@ -1,8 +1,10 @@
-import '../../engine/factory/game_config.dart';
+import '../../engine/progress/par_goals.dart';
 
 /// Per-**Level** par values used to award stars in Hexa Fit.
-final class FitLevelGoals implements ILevelGoals {
+final class FitLevelGoals implements IParGoals {
+  @override
   final int parMoves;
+  @override
   final Duration parTime;
 
   FitLevelGoals({required this.parMoves, required this.parTime}) {
