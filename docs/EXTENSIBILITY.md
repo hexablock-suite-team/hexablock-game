@@ -5,11 +5,11 @@ HexaBlock Suite is built around **one generic hexagonal engine** (`lib/domain/en
 Adding a new game variant (such as `hexa_fit` or a future fourth variant, alongside existing `hexa_lines` and `hexa_merge`) is strictly additive across layers (`ADR-0002`, `ADR-0003`, `ADR-0007`, `ADR-0008`). You **never edit**:
 
 - `lib/domain/engine/**` (`GameEngine`, `Board`, `IGameRules`, `GameEngineAssembler`, `GameVariantRegistry`)
-- `lib/application/**` (`LoadHomeUseCase`, `StartGameUseCase`, `SubmitMoveUseCase`, `UndoMoveUseCase`, `PersistSessionUseCase`, `RecordGameResultUseCase`)
-- `lib/adapters/presentation/home_view_model.dart` or `game_view_model.dart`
+- `lib/application/**` (`LoadHomeUseCase`, `LoadLevelListUseCase`, `FindLevelUseCase`, `StartGameUseCase`, `SubmitMoveUseCase`, `UndoMoveUseCase`, `PersistSessionUseCase`, `RecordGameResultUseCase`)
+- `lib/adapters/presentation/home_view_model.dart`, `level_list_view_model.dart` or `game_view_model.dart`
 - `lib/adapters/persistence/progress_row_mapper.dart`, `saved_session_mapper.dart`, or `session_state_codec_registry.dart`
 - `lib/infrastructure/persistence/app_database.dart`, `sqlite_progress_repository.dart`, or `sqlite_saved_session_repository.dart`
-- `lib/infrastructure/ui/home/home_screen.dart`, `lib/infrastructure/ui/game/game_screen.dart`, or `lib/infrastructure/ui/l10n/variant_l10n.dart`
+- `lib/infrastructure/ui/home/home_screen.dart`, `lib/infrastructure/ui/levels/level_list_screen.dart`, `lib/infrastructure/ui/game/game_screen.dart`, or `lib/infrastructure/ui/l10n/variant_l10n.dart`
 
 ---
 
@@ -52,6 +52,7 @@ Isolate variant-specific state projection and pure-Dart interaction helpers behi
    - Implement `ILevelMapper` in `lib/adapters/levels/<variant>_level_mapper.dart`, mapping one entry into the variant's `LevelConfig` (with its `ILevelGoals`) and throwing `FormatException` for invalid entries. `CatalogLevelRepository` (the generic `ILevelCatalogRepository`) then lists levels sorted by `order` and skips invalid or duplicate entries without blocking the rest (`UC-002 E1`).
    - If the variant's star rule needs per-level goals synchronously, expose them through a domain port backed by `CatalogLevelRepository.cachedGoals` (see `CatalogFitLevelCatalog`).
    - Add an integration test that loads the real document and replays every stored `solution` through the real engine until `won` (see `test/integration/bundled_fit_levels_test.dart`).
+   - The level list is generic and needs no per-variant code: `HomeScreen` routes every `GameMode.levels` variant to `LevelListScreen` (never by `gameId`), `LoadLevelListUseCase` derives each **Level Status** (`Locked` / `Available` / `Completed`) and the stars from **Progress** and `order`, and `LoadHomeUseCase` puts a `LevelProgressSummary` ("Levels 4/15 · ★ 10/45") on the Home card instead of a best score and resume prompt. `LevelListViewModel.selectLevel` (via `FindLevelUseCase`, owned by `levelListControllerProvider(gameId)`) returns `PlayableLevel` (carrying the level's `IGameConfig`), `LockedLevel` or `UnavailableLevel`; levels are numbered by their catalog `order`, never renumbered (BR-002-3).
 
 ### 3. Infrastructure UI, Localization & DI (`lib/infrastructure/` & `lib/l10n/`)
 

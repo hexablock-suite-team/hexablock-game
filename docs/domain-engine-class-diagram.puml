@@ -450,6 +450,22 @@ section per gameId, skips invalid levels)" as CatalogLevelRepository <<Adapter>>
   class HexaFitLevelMapper <<Adapter>>
   interface "ILevelDocumentSource
 +read() : String" as ILevelDocumentSource <<Port>>
+  class "LoadLevelListUseCase
+(application, keyed by gameId:
+derives Level Status from Progress
+and order, never stored, ADR-0010)" as LoadLevelListUseCase <<UseCase>>
+  class "LevelList
++levels : List<LevelListItem>
++summary : LevelProgressSummary" as LevelList <<value>>
+  enum "LevelStatus" as LevelStatus {
+    Locked
+    Available
+    Completed
+  }
+  class "LevelListViewModel
+(adapters/presentation, Flutter-free:
++load(), +selectLevel(levelId) :
+PlayableLevel | LockedLevel | UnavailableLevel)" as LevelListViewModel <<Adapter>>
 
   ' ---- Hexa Sort ----
   class "HexaSortRules" as HexaSortRules <<Variant>>
@@ -582,6 +598,15 @@ IFitLevelCatalog ..> FitLevelGoals
 FitParStarRule ..> IFitLevelCatalog
 IFitLevelCatalog <|.. CatalogFitLevelCatalog
 ILevelCatalogRepository <|.. CatalogLevelRepository
+LoadLevelListUseCase o-- ILevelCatalogRepository
+LoadLevelListUseCase ..> Progress
+LoadLevelListUseCase ..> LevelList : <<create>>
+LevelList ..> LevelStatus
+LevelListViewModel o-- LoadLevelListUseCase
+class "FindLevelUseCase
++call(gameId, levelId) : IGameConfig?" as FindLevelUseCase <<UseCase>>
+FindLevelUseCase o-- ILevelCatalogRepository
+LevelListViewModel o-- FindLevelUseCase
 CatalogLevelRepository o-- ILevelMapper
 CatalogLevelRepository o-- ILevelDocumentSource
 ILevelMapper <|.. HexaFitLevelMapper
