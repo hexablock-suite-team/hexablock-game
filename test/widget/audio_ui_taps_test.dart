@@ -179,6 +179,38 @@ void main() {
     );
 
     testWidgets(
+      'should_play_ui_tap_on_pause_resume_and_exit_when_tapped',
+      (tester) async {
+        // Given — Active Hexa Lines session
+        final audio = FakeAudioService();
+        final robot = GameRobot(tester);
+        await robot.pumpApp(
+          progressRepository: FakeProgressRepository(),
+          audioService: audio,
+          locale: const Locale('en'),
+        );
+        await robot.openVariantFromHome('hexa_lines');
+        audio.clear();
+
+        // When — Tap Pause, Resume, Pause, and Exit
+        await robot.tapPause();
+        expect(audio.playedCues, equals(const <SoundCue>[SoundCue.uiTap]));
+        audio.clear();
+
+        await robot.tapPauseResume();
+        expect(audio.playedCues, equals(const <SoundCue>[SoundCue.uiTap]));
+        audio.clear();
+
+        await robot.tapPause();
+        audio.clear();
+        await robot.tapPauseExit();
+
+        // Then
+        expect(audio.playedCues, equals(const <SoundCue>[SoundCue.uiTap]));
+      },
+    );
+
+    testWidgets(
       'should_degrade_silently_when_asset_is_missing_or_audio_plugin_fails',
       (tester) async {
         // Given

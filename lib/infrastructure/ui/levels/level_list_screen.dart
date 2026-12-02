@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hexa/adapters/adapters.dart';
 import 'package:hexa/application/application.dart';
@@ -37,10 +39,13 @@ final class LevelListScreen extends ConsumerWidget {
     if (!context.mounted) return;
     switch (selection) {
       case LockedLevel(:final requiredOrder):
+        unawaited(ref.read(audioServiceProvider).playSafely(SoundCue.invalidMove));
         _showMessage(context, l10n.levelLockedMessage(requiredOrder));
       case UnavailableLevel():
+        unawaited(ref.read(audioServiceProvider).playSafely(SoundCue.uiTap));
         _showMessage(context, l10n.levelUnavailableMessage);
       case PlayableLevel():
+        unawaited(ref.read(audioServiceProvider).playSafely(SoundCue.uiTap));
         final play = onPlayLevel;
         if (play == null) return;
         await play(context, selection);
@@ -73,7 +78,18 @@ final class LevelListScreen extends ConsumerWidget {
 
     return Scaffold(
       key: const Key('level_list_screen'),
-      appBar: AppBar(title: Text(copy.title)),
+      appBar: AppBar(
+        leading: IconButton(
+          key: const Key('level_list_back_button'),
+          icon: const Icon(Icons.arrow_back),
+          tooltip: l10n.backToHomeTooltip,
+          onPressed: () {
+            unawaited(ref.read(audioServiceProvider).playSafely(SoundCue.uiTap));
+            Navigator.of(context).maybePop();
+          },
+        ),
+        title: Text(copy.title),
+      ),
       body: SafeArea(
         child: state.isLoading
             ? const Center(child: CircularProgressIndicator())

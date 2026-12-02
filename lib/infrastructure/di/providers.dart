@@ -214,7 +214,8 @@ final soundEventMapperRegistryProvider = Provider<SoundEventMapperRegistry>((
 ) {
   return SoundEventMapperRegistry()
     ..register(HexaLinesFactory.defaultGameId, const HexaLinesSoundMapper())
-    ..register(HexaMergeFactory.defaultGameId, const HexaMergeSoundMapper());
+    ..register(HexaMergeFactory.defaultGameId, const HexaMergeSoundMapper())
+    ..register(HexaFitFactory.defaultGameId, const HexaFitSoundMapper());
 });
 
 /// Composition-root registry mapping logical [SoundCue] IDs to bundled offline
@@ -233,7 +234,12 @@ final soundAssetRegistryProvider = Provider<SoundAssetRegistry>((ref) {
     ..register(HexaLinesSoundCues.piecePickup, 'audio/piece_pickup.wav')
     ..register(HexaLinesSoundCues.pieceSnapBack, 'audio/piece_snap_back.wav')
     ..register(HexaMergeSoundCues.tileSlide, 'audio/tile_slide.wav')
-    ..register(HexaMergeSoundCues.tileMerge, 'audio/tile_merge.wav');
+    ..register(HexaMergeSoundCues.tileMerge, 'audio/tile_merge.wav')
+    ..register(HexaFitSoundCues.piecePickup, 'audio/piece_pickup.wav')
+    ..register(HexaFitSoundCues.piecePlace, 'audio/piece_place.wav')
+    ..register(HexaFitSoundCues.pieceRotate, 'audio/fit_piece_rotate.wav')
+    ..register(HexaFitSoundCues.pieceRemove, 'audio/fit_piece_remove.wav')
+    ..register(HexaFitSoundCues.pieceSnapBack, 'audio/piece_snap_back.wav');
 });
 
 /// Root offline SFX playback port (`ADR-0010`). Override with [FakeAudioService]

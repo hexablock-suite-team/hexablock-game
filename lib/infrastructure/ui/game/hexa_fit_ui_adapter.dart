@@ -40,10 +40,15 @@ Color _pieceColor(int colorIndex) {
 final class HexaFitSessionController implements IGameSessionController {
   final GameViewModel<PieceId, FitMove, FitState, FitBoardView> viewModel;
   final IClock clock;
+  final IAudioService? audioService;
   final Map<GameSessionStateListener, GameStateListener<FitBoardView>>
   _listenerMap = <GameSessionStateListener, GameStateListener<FitBoardView>>{};
 
-  HexaFitSessionController({required this.viewModel, required this.clock});
+  HexaFitSessionController({
+    required this.viewModel,
+    required this.clock,
+    this.audioService,
+  });
 
   @override
   GameViewState<Object?> get state => viewModel.state;
@@ -183,25 +188,29 @@ final class HexaFitUiAdapter extends IVariantUiAdapter {
   @override
   IGameSessionController createController(WidgetRef ref) {
     final factory = _resolveFactory(ref);
+    final audioService = ref.read(audioServiceProvider);
     // Level-based play has no SavedSession: no session persistence, so
     // leaving a level mid-play discards the attempt.
+    final startGameUseCase = createStartGameUseCase<PieceId, FitMove, FitState>(
+      ref,
+      persistSession: false,
+    );
     final viewModel = GameViewModel<PieceId, FitMove, FitState, FitBoardView>(
       gameId: factory.gameId,
       factory: factory,
-      startGameUseCase: StartGameUseCase<PieceId, FitMove, FitState>(
-        progressRepository: ref.read(progressRepositoryProvider),
-        seedGenerator: ref.read(seedGeneratorProvider),
-      ),
+      startGameUseCase: startGameUseCase,
       submitMoveUseCase: SubmitMoveUseCase<PieceId, FitMove, FitState>(
         recordGameResultUseCase: ref.read(recordGameResultUseCaseProvider),
       ),
       locateLevelUseCase: ref.read(locateLevelUseCaseProvider),
       findLevelUseCase: ref.read(findLevelUseCaseProvider),
       presenter: _presenter,
+      audioService: audioService,
     );
     return HexaFitSessionController(
       viewModel: viewModel,
       clock: ref.read(clockProvider),
+      audioService: audioService,
     );
   }
 
@@ -219,6 +228,7 @@ final class HexaFitUiAdapter extends IVariantUiAdapter {
       controller: controller,
       state: state,
       boardView: boardView,
+      audioService: controller.audioService,
       wideBreakpoint: _wideBreakpoint,
     );
   }
@@ -228,12 +238,14 @@ final class _HexaFitPlayArea extends StatefulWidget {
   final HexaFitSessionController controller;
   final GameViewState<Object?> state;
   final FitBoardView boardView;
+  final IAudioService? audioService;
   final double wideBreakpoint;
 
   const _HexaFitPlayArea({
     required this.controller,
     required this.state,
     required this.boardView,
+    required this.audioService,
     required this.wideBreakpoint,
   });
 
@@ -277,6 +289,10 @@ final class _HexaFitPlayAreaState extends State<_HexaFitPlayArea> {
     _dragPreview = null;
   }
 
+  void _playCue(SoundCue cue) {
+    unawaited(widget.audioService?.playSafely(cue));
+  }
+
   void _onPoolPieceTap(int pieceId) {
     if (_isLocked) return;
     setState(() => _selectedPiece = pieceId);
@@ -295,6 +311,7 @@ final class _HexaFitPlayAreaState extends State<_HexaFitPlayArea> {
       _selectedPiece = pieceId;
       _updateDrag(pieceId, details.globalPosition);
     });
+    _playCue(HexaFitSoundCues.piecePickup);
   }
 
   void _onPanUpdate(int pieceId, DragUpdateDetails details) {
@@ -311,12 +328,15 @@ final class _HexaFitPlayAreaState extends State<_HexaFitPlayArea> {
       // the localized rejection while the piece stays in the pool. A drop
       // entirely off the board is a cancel and submits nothing.
       unawaited(widget.controller.placePiece(pieceId, origin));
+    } else {
+      _playCue(HexaFitSoundCues.pieceSnapBack);
     }
   }
 
   void _onPanCancel(int pieceId) {
     if (_draggingPiece != pieceId) return;
     setState(_resetDrag);
+    _playCue(HexaFitSoundCues.pieceSnapBack);
   }
 
   void _updateDrag(int pieceId, Offset pointerGlobal) {

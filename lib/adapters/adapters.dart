@@ -1,3 +1,5 @@
+export 'audio/hexa_fit_sound_cues.dart';
+export 'audio/hexa_fit_sound_mapper.dart';
 export 'audio/hexa_lines_sound_cues.dart';
 export 'audio/hexa_lines_sound_mapper.dart';
 export 'audio/hexa_merge_sound_cues.dart';
