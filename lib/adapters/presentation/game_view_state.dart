@@ -123,6 +123,10 @@ final class GameViewState<TBoardView> {
   final bool canRedo;
   final Duration? elapsed;
 
+  /// Whether play is paused (`UC-007`): the board is hidden and moves are
+  /// refused until resumed.
+  final bool isPaused;
+
   /// Level context when playing a **Level**; `null` for endless sessions.
   final GameLevelView? level;
 
@@ -144,6 +148,7 @@ final class GameViewState<TBoardView> {
     this.canUndo = false,
     this.canRedo = false,
     this.elapsed,
+    this.isPaused = false,
     this.level,
   }) : lastEvents = List<IDomainEvent>.unmodifiable(lastEvents);
 
@@ -168,6 +173,7 @@ final class GameViewState<TBoardView> {
     bool? canUndo,
     bool? canRedo,
     Object? elapsed = _sentinel,
+    bool? isPaused,
     Object? level = _sentinel,
   }) => GameViewState<TBoardView>(
     gameId: gameId ?? this.gameId,
@@ -194,7 +200,10 @@ final class GameViewState<TBoardView> {
     supportsUndo: supportsUndo ?? this.supportsUndo,
     canUndo: canUndo ?? this.canUndo,
     canRedo: canRedo ?? this.canRedo,
-    elapsed: identical(elapsed, _sentinel) ? this.elapsed : elapsed as Duration?,
+    elapsed: identical(elapsed, _sentinel)
+        ? this.elapsed
+        : elapsed as Duration?,
+    isPaused: isPaused ?? this.isPaused,
     level: identical(level, _sentinel) ? this.level : level as GameLevelView?,
   );
 
@@ -218,6 +227,7 @@ final class GameViewState<TBoardView> {
         other.canUndo != canUndo ||
         other.canRedo != canRedo ||
         other.elapsed != elapsed ||
+        other.isPaused != isPaused ||
         other.level != level) {
       return false;
     }
@@ -247,6 +257,7 @@ final class GameViewState<TBoardView> {
     canUndo,
     canRedo,
     elapsed,
+    isPaused,
     level,
   );
 
@@ -254,5 +265,5 @@ final class GameViewState<TBoardView> {
   String toString() =>
       'GameViewState(gameId: $gameId, score: $score, bestScore: $bestScore, '
       'moveCount: $moveCount, status: $status, isLoading: $isLoading, '
-      'isResolving: $isResolving)';
+      'isResolving: $isResolving, isPaused: $isPaused)';
 }

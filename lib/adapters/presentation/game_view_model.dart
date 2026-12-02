@@ -5,8 +5,9 @@ import 'game_view_state.dart';
 import 'variant_presenter.dart';
 
 /// Listener callback invoked whenever [GameViewModel.state] changes.
-typedef GameStateListener<TBoardView> =
-    void Function(GameViewState<TBoardView> state);
+typedef GameStateListener<TBoardView> = void Function(
+  GameViewState<TBoardView> state,
+);
 
 /// Generic Flutter-free ViewModel driving the shared Game screen for any
 /// registered variant (`ADR-0003`, `ADR-0008`).
@@ -216,8 +217,8 @@ final class GameViewModel<
 
   /// Submits a single [move] through the generic [SubmitMoveUseCase] (`UC-004`).
   ///
-  /// - Ignores concurrent calls while [GameViewState.isResolving] is active or
-  ///   when no session is running (`UC-004 A2`).
+  /// - Ignores concurrent calls while [GameViewState.isResolving] is active,
+  ///   while paused (`UC-007`), or when no session is running (`UC-004 A2`).
   /// - Leaves board, score, move count, and status unchanged on domain
   ///   [Rejection] (`UC-004 A1`).
   /// - Preserves the exact prior [GameViewState] and surfaces
@@ -227,7 +228,8 @@ final class GameViewModel<
     if (running == null ||
         _isNavigatingHistory ||
         _state.isLoading ||
-        _state.isResolving) {
+        _state.isResolving ||
+        _state.isPaused) {
       return _state;
     }
 
@@ -243,16 +245,14 @@ final class GameViewModel<
 
     try {
       final output = await _submitMoveUseCase(
-        SubmitMoveInput<TCell, TMove, TState>(
-          runningGame: running,
-          move: move,
-        ),
+        SubmitMoveInput<TCell, TMove, TState>(runningGame: running, move: move),
       );
 
       if (!identical(_runningGame, running)) {
         return _state;
       }
 
+      final isPaused = _state.isPaused;
       final result = output.turnResult;
       if (result.accepted) {
         final session = result.session;
@@ -281,7 +281,9 @@ final class GameViewModel<
             isNewBest: output.isNewBest ? true : previousState.isNewBest,
             moveCount: session.moveCount,
             status: session.status,
-            isResolving: needsResolution,
+            isResolving: needsResolution && !isPaused,
+            // A terminal outcome ends play, so its result screen wins.
+            isPaused: isPaused && session.status == GameStatus.playing,
             boardView: boardView,
             lastRejection: null,
             lastEvents: result.events,
@@ -306,6 +308,7 @@ final class GameViewModel<
         _setState(
           previousState.copyWith(
             isResolving: false,
+            isPaused: isPaused,
             boardView: boardView,
             lastRejection: result.rejection,
             lastEvents: const <IDomainEvent>[],
@@ -320,11 +323,13 @@ final class GameViewModel<
       _setState(
         previousState.copyWith(
           isResolving: false,
+          isPaused: _state.isPaused,
           lastRejection: null,
           errorCode: GameErrorCodes.unexpectedTurnError,
         ),
       );
     }
+    if (_state.isPaused) _syncPlayCapabilities(running);
 
     return _state;
   }
@@ -386,6 +391,7 @@ final class GameViewModel<
         _isNavigatingHistory ||
         _state.isLoading ||
         _state.isResolving ||
+        _state.isPaused ||
         !enabled ||
         _state.status == GameStatus.won ||
         _state.status == GameStatus.lost) {
@@ -401,9 +407,11 @@ final class GameViewModel<
         return _state;
       }
 
+      final isPaused = _state.isPaused;
       if (!output.applied) {
         _setState(
           previousState.copyWith(
+            isPaused: isPaused,
             canUndo: running.undoable?.canUndo ?? false,
             canRedo: running.undoable?.canRedo ?? false,
           ),
@@ -429,6 +437,7 @@ final class GameViewModel<
           moveCount: session.moveCount,
           status: session.status,
           isResolving: false,
+          isPaused: isPaused,
           boardView: boardView,
           lastRejection: null,
           lastEvents: const <IDomainEvent>[],
@@ -442,6 +451,9 @@ final class GameViewModel<
     } finally {
       _isNavigatingHistory = false;
     }
+    if (_state.isPaused && identical(_runningGame, running)) {
+      _syncPlayCapabilities(running);
+    }
 
     return _state;
   }
@@ -454,6 +466,53 @@ final class GameViewModel<
     if (timed == null || _state.isLoading) return _state;
     _setState(_state.copyWith(elapsed: timed.elapsed()));
     return _state;
+  }
+
+  /// Pauses active play (`UC-007`) by delegating to the engine, which freezes
+  /// elapsed time while paused; the UI hides the board and moves, undo and
+  /// redo are refused until [resume].
+  ///
+  /// A pause during the post-turn feedback window first completes that
+  /// resolution (`UC-007 A1`). Pausing an already paused game, a loading one,
+  /// or one at a terminal status changes nothing (`UC-007 A3`).
+  GameViewState<TBoardView> pause() {
+    final running = _runningGame;
+    if (running == null ||
+        _state.isLoading ||
+        _state.isPaused ||
+        _state.status != GameStatus.playing) {
+      return _state;
+    }
+    running.engine.pause();
+    _setState(_state.copyWith(isResolving: false, isPaused: true));
+    _syncPlayCapabilities(running);
+    return _state;
+  }
+
+  /// Resumes paused play (`UC-007`); elapsed time ticks again from now.
+  GameViewState<TBoardView> resume() {
+    final running = _runningGame;
+    if (running == null || !_state.isPaused) return _state;
+    running.engine.resume();
+    _setState(_state.copyWith(isPaused: false));
+    _syncPlayCapabilities(running);
+    return _state;
+  }
+
+  /// Keeps the engine paused when [state] says so (a turn or history step
+  /// that completes after [pause] may restore an active phase) and re-reads
+  /// undo/redo availability and elapsed time.
+  void _syncPlayCapabilities(RunningGame<TCell, TMove, TState> running) {
+    if (_state.isPaused && running.engine.phase.isActivePlay) {
+      running.engine.pause();
+    }
+    _setState(
+      _state.copyWith(
+        canUndo: running.undoable?.canUndo ?? false,
+        canRedo: running.undoable?.canRedo ?? false,
+        elapsed: running.timed?.elapsed(),
+      ),
+    );
   }
 
   /// Releases the transient resolution lock (`isResolving`) after the UI
