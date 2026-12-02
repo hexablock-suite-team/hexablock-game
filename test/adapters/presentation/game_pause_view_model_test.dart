@@ -241,7 +241,7 @@ void main() {
       expect(completed.isPaused, isFalse);
     });
 
-    test('should_block_undo_while_paused_and_allow_it_after_resume', () async {
+    test('should_allow_undo_only_after_resume_when_undo_is_requested_while_paused', () async {
       // Given
       final viewModel = await _startMergeWithPendingMerge();
       await viewModel.submitMove(const Slide(HexDirection.e));
