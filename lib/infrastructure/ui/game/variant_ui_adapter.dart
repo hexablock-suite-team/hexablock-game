@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hexa/adapters/adapters.dart';
+import 'package:hexa/application/application.dart';
 import 'package:hexa/domain/domain.dart';
+import 'package:hexa/infrastructure/di/providers.dart';
 import 'package:hexa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -28,6 +30,12 @@ abstract interface class IGameSessionController {
   /// variant (`UC-005`).
   Future<void> undo();
 
+  /// Pauses the active [GameSession], freezing any active timers (`UC-018`).
+  void pause();
+
+  /// Resumes a paused [GameSession], restarting any active timers (`UC-018`).
+  void resume();
+
   /// Releases the transient resolution lock (`isResolving`) after a variant UI
   /// completes its post-turn feedback window (`UC-004 A2`).
   void completeResolution();
@@ -53,6 +61,29 @@ abstract class IVariantUiAdapter {
   /// Creates a fresh variant-typed [IGameSessionController] wired from root
   /// Riverpod providers.
   IGameSessionController createController(WidgetRef ref);
+
+  /// Builds a variant-typed [StartGameUseCase] wired with shared persistence
+  /// ports and an [AudioGameObserver] (`ADR-0008`, `ADR-0010`).
+  @protected
+  StartGameUseCase<TCell, TMove, TState> createStartGameUseCase<
+    TCell,
+    TMove extends IMove,
+    TState extends IGameState<TCell>
+  >(WidgetRef ref) {
+    final audioService = ref.read(audioServiceProvider);
+    final mapperRegistry = ref.read(soundEventMapperRegistryProvider);
+    return StartGameUseCase<TCell, TMove, TState>(
+      progressRepository: ref.read(progressRepositoryProvider),
+      seedGenerator: ref.read(seedGeneratorProvider),
+      savedSessionRepository: ref.read(savedSessionRepositoryProvider),
+      persistSessionUseCase: ref.read(persistSessionUseCaseProvider),
+      observerFactory: (gameId) => AudioGameObserver(
+        gameId: gameId,
+        audioService: audioService,
+        mapperRegistry: mapperRegistry,
+      ),
+    );
+  }
 
   /// Optional variant-specific localization for domain [Rejection]s.
   ///

@@ -1,0 +1,112 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hexa/application/application.dart';
+import 'package:hexa/infrastructure/ui/settings/settings_screen.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../fakes/fake_audio_service.dart';
+import '../fakes/fake_preferences_repository.dart';
+import '../fakes/fake_progress_repository.dart';
+import 'home_robot.dart';
+
+/// Thin Widget Robot for driving and asserting the shared [SettingsScreen]
+/// (`ADR-0004`).
+final class SettingsRobot {
+  final WidgetTester tester;
+  final HomeRobot home;
+
+  SettingsRobot(this.tester) : home = HomeRobot(tester);
+
+  Future<void> pumpApp({
+    IPreferencesRepository? preferencesRepository,
+    IAudioService? audioService,
+    FakeProgressRepository? progressRepository,
+    Locale? locale,
+    ThemeMode? themeMode,
+    bool settle = true,
+  }) async {
+    await home.pumpApp(
+      progressRepository: progressRepository ?? FakeProgressRepository(),
+      preferencesRepository:
+          preferencesRepository ?? FakePreferencesRepository(),
+      audioService: audioService ?? FakeAudioService(),
+      locale: locale,
+      themeMode: themeMode,
+      settle: settle,
+    );
+  }
+
+  Finder get settingsScreen => find.byType(SettingsScreen);
+
+  Finder get backButton => find.byKey(const Key('settings_back_button'));
+
+  Finder get saveWarningBanner =>
+      find.byKey(const Key('settings_save_warning_banner'));
+
+  Finder get appearanceSection =>
+      find.byKey(const Key('settings_appearance_section'));
+
+  Finder get themeSelector => find.byKey(const Key('settings_theme_selector'));
+
+  Finder get audioSection => find.byKey(const Key('settings_audio_section'));
+
+  Finder get sfxSwitch => find.byKey(const Key('settings_sfx_switch'));
+
+  Finder get sfxSlider => find.byKey(const Key('settings_sfx_slider'));
+
+  Finder get languageSection =>
+      find.byKey(const Key('settings_language_section'));
+
+  Finder get languageSelector =>
+      find.byKey(const Key('settings_language_selector'));
+
+  Future<void> openFromHome() async {
+    await home.tapSettings();
+  }
+
+  Future<void> tapBack() async {
+    await tester.tap(backButton);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> selectThemeLabel(String label) async {
+    await tester.tap(
+      find.descendant(of: themeSelector, matching: find.text(label)),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> toggleSfxSwitch() async {
+    await tester.tap(sfxSwitch);
+    await tester.pumpAndSettle();
+  }
+
+  Switch readSfxSwitch() => tester.widget<Switch>(sfxSwitch);
+
+  Slider readSfxSlider() => tester.widget<Slider>(sfxSlider);
+
+  Future<void> selectLanguageLabel(String label) async {
+    await tester.tap(
+      find.descendant(of: languageSelector, matching: find.text(label)),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  LocalePreference selectedLanguage() {
+    final button = tester.widget<SegmentedButton<LocalePreference>>(
+      languageSelector,
+    );
+    return button.selected.single;
+  }
+
+  Locale currentLocale(Finder target) {
+    return Localizations.localeOf(tester.element(target));
+  }
+
+  Brightness currentBrightness(Finder target) {
+    return Theme.of(tester.element(target)).brightness;
+  }
+
+  ThemeMode? currentAppThemeMode() {
+    return tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode;
+  }
+}

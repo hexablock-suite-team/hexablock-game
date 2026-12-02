@@ -175,4 +175,53 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get slideDirectionNorthEast => 'Deslizar al noreste';
+
+  @override
+  String get settingsTitle => 'Ajustes';
+
+  @override
+  String get settingsBackTooltip => 'Volver';
+
+  @override
+  String get settingsAppearanceTitle => 'Apariencia';
+
+  @override
+  String get settingsThemeLabel => 'Tema';
+
+  @override
+  String get themeSystem => 'Sistema';
+
+  @override
+  String get themeLight => 'Claro';
+
+  @override
+  String get themeDark => 'Oscuro';
+
+  @override
+  String get settingsLanguageTitle => 'Idioma';
+
+  @override
+  String get settingsLanguageLabel => 'Idioma de la aplicación';
+
+  @override
+  String get languageSystem => 'Sistema';
+
+  @override
+  String get languageEnglish => 'English';
+
+  @override
+  String get languageSpanish => 'Español';
+
+  @override
+  String get settingsSaveWarning =>
+      'No se pudieron guardar tus preferencias. Los cambios seguirán aplicándose en esta sesión.';
+
+  @override
+  String get settingsAudioTitle => 'Audio';
+
+  @override
+  String get settingsSfxLabel => 'Efectos de sonido';
+
+  @override
+  String get settingsSfxVolumeLabel => 'Volumen';
 }

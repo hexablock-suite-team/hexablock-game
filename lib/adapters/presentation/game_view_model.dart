@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:hexa/application/application.dart';
 import 'package:hexa/domain/domain.dart';
 
@@ -29,12 +31,17 @@ final class GameViewModel<
   >
   _undoMoveUseCase;
   final IVariantPresenter<TState, TBoardView> _presenter;
+  final IAudioService? _audioService;
   final List<GameStateListener<TBoardView>> _listeners =
       <GameStateListener<TBoardView>>[];
 
   GameViewState<TBoardView> _state;
   RunningGame<TCell, TMove, TState>? _runningGame;
   bool _isUndoing = false;
+  bool _isStarting = false;
+  bool _pauseRequested = false;
+  int _startEpoch = 0;
+  bool _disposed = false;
 
   GameViewModel({
     required String gameId,
@@ -51,6 +58,7 @@ final class GameViewModel<
     >?
     undoMoveUseCase,
     required this._presenter,
+    this._audioService,
   }) : _submitMoveUseCase =
            submitMoveUseCase ?? SubmitMoveUseCase<TCell, TMove, TState>(),
        _undoMoveUseCase =
@@ -68,6 +76,9 @@ final class GameViewModel<
   }
 
   void dispose() {
+    _disposed = true;
+    _runningGame?.dispose();
+    _runningGame = null;
     _listeners.clear();
   }
 
@@ -80,10 +91,16 @@ final class GameViewModel<
     IClock? clock,
     bool resume = false,
   }) async {
+    final epoch = ++_startEpoch;
+    _isStarting = true;
+    _pauseRequested = false;
+    _runningGame?.dispose();
+    _runningGame = null;
     _setState(
       _state.copyWith(
         isLoading: true,
         isResolving: false,
+        isPaused: false,
         isNewBest: false,
         lastRejection: null,
         errorCode: null,
@@ -91,18 +108,36 @@ final class GameViewModel<
       ),
     );
 
-    final output = await _startGameUseCase(
-      StartGameInput<TCell, TMove, TState>(
-        factory: _factory,
-        config: config,
-        seedOverride: seedOverride,
-        clock: clock,
-        resume: resume,
-      ),
-    );
+    final StartGameOutput<TCell, TMove, TState> output;
+    try {
+      output = await _startGameUseCase(
+        StartGameInput<TCell, TMove, TState>(
+          factory: _factory,
+          config: config,
+          seedOverride: seedOverride,
+          clock: clock,
+          resume: resume,
+        ),
+      );
+    } finally {
+      if (epoch == _startEpoch) {
+        _isStarting = false;
+      }
+    }
 
+    if (_disposed || epoch != _startEpoch) {
+      output.runningGame.dispose();
+      return _state;
+    }
+
+    _runningGame?.dispose();
     _runningGame = output.runningGame;
     final session = output.runningGame.session;
+    final shouldPause = _pauseRequested && session.status == GameStatus.playing;
+    _pauseRequested = false;
+    if (shouldPause) {
+      output.runningGame.engine.pause();
+    }
     final boardView = _presenter.present(
       session.state,
       lastEvents: const <IDomainEvent>[],
@@ -117,6 +152,7 @@ final class GameViewModel<
       status: session.status,
       isLoading: false,
       isResolving: false,
+      isPaused: shouldPause,
       boardView: boardView,
       lastRejection: null,
       lastEvents: const <IDomainEvent>[],
@@ -161,7 +197,8 @@ final class GameViewModel<
     if (running == null ||
         _isUndoing ||
         _state.isLoading ||
-        _state.isResolving) {
+        _state.isResolving ||
+        _state.isPaused) {
       return _state;
     }
 
@@ -238,6 +275,7 @@ final class GameViewModel<
             errorCode: null,
           ),
         );
+        unawaited(_audioService?.playSafely(SoundCue.invalidMove));
       }
     } catch (_) {
       if (!identical(_runningGame, running)) {
@@ -267,6 +305,7 @@ final class GameViewModel<
         _isUndoing ||
         _state.isLoading ||
         _state.isResolving ||
+        _state.isPaused ||
         !_state.canUndo ||
         _state.status == GameStatus.won ||
         _state.status == GameStatus.lost) {
@@ -327,6 +366,50 @@ final class GameViewModel<
     }
 
     return _state;
+  }
+
+  /// Pauses an actively playing [GameSession], freezing any active timer.
+  ///
+  /// If a session start is currently loading, queues the pause so the session
+  /// finishes loading in the paused state. Ignores calls before [start] is
+  /// invoked or when the session has already reached a terminal status
+  /// ([GameStatus.won] or [GameStatus.lost]).
+  void pause() => _setPaused(true);
+
+  /// Resumes a paused [GameSession], restarting any active timer.
+  ///
+  /// Clears any pending pause queued during loading and ignores calls before
+  /// [start] is invoked or when the session has already reached a terminal
+  /// status ([GameStatus.won] or [GameStatus.lost]).
+  void resume() => _setPaused(false);
+
+  void _setPaused(bool paused) {
+    if (!_state.canPause) {
+      return;
+    }
+    final running = _runningGame;
+    if (running == null || _state.isLoading) {
+      if (!_isStarting) {
+        return;
+      }
+      _pauseRequested = paused;
+      _setState(_state.copyWith(isPaused: paused));
+      return;
+    }
+    _pauseRequested = false;
+    if (paused) {
+      running.engine.pause();
+    } else {
+      running.engine.resume();
+    }
+    _setState(
+      _state.copyWith(
+        isPaused: paused,
+        canUndo: running.undoable?.canUndo ?? false,
+        canRedo: running.undoable?.canRedo ?? false,
+        elapsed: running.timed?.elapsed(),
+      ),
+    );
   }
 
   /// Releases the transient resolution lock (`isResolving`) after the UI

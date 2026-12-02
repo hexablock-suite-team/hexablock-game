@@ -176,4 +176,53 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get slideDirectionNorthEast => 'Slide northeast';
+
+  @override
+  String get settingsTitle => 'Settings';
+
+  @override
+  String get settingsBackTooltip => 'Back';
+
+  @override
+  String get settingsAppearanceTitle => 'Appearance';
+
+  @override
+  String get settingsThemeLabel => 'Theme';
+
+  @override
+  String get themeSystem => 'System';
+
+  @override
+  String get themeLight => 'Light';
+
+  @override
+  String get themeDark => 'Dark';
+
+  @override
+  String get settingsLanguageTitle => 'Language';
+
+  @override
+  String get settingsLanguageLabel => 'App language';
+
+  @override
+  String get languageSystem => 'System';
+
+  @override
+  String get languageEnglish => 'English';
+
+  @override
+  String get languageSpanish => 'Español';
+
+  @override
+  String get settingsSaveWarning =>
+      'Could not save your preferences. Changes still apply for this session.';
+
+  @override
+  String get settingsAudioTitle => 'Audio';
+
+  @override
+  String get settingsSfxLabel => 'Sound effects';
+
+  @override
+  String get settingsSfxVolumeLabel => 'Volume';
 }

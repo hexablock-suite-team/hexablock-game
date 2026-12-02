@@ -392,6 +392,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Slide northeast'**
   String get slideDirectionNorthEast;
+
+  /// Title of the shared Settings screen and tooltip for Settings navigation buttons.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settingsTitle;
+
+  /// Tooltip for the back navigation button on the Settings screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get settingsBackTooltip;
+
+  /// Section title for theme appearance preferences in Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get settingsAppearanceTitle;
+
+  /// Label describing the theme selector in Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme'**
+  String get settingsThemeLabel;
+
+  /// Option label for following the system theme.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get themeSystem;
+
+  /// Option label for the light theme.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get themeLight;
+
+  /// Option label for the dark theme.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get themeDark;
+
+  /// Section title for language preferences in Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get settingsLanguageTitle;
+
+  /// Label describing the language selector in Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'App language'**
+  String get settingsLanguageLabel;
+
+  /// Option label for following the device system language.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get languageSystem;
+
+  /// Option label for English localization.
+  ///
+  /// In en, this message translates to:
+  /// **'English'**
+  String get languageEnglish;
+
+  /// Option label for Spanish localization.
+  ///
+  /// In en, this message translates to:
+  /// **'Español'**
+  String get languageSpanish;
+
+  /// Non-blocking warning shown in Settings when saving preferences to local storage fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save your preferences. Changes still apply for this session.'**
+  String get settingsSaveWarning;
+
+  /// Section title for audio preferences in Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get settingsAudioTitle;
+
+  /// Label for the sound effects mute toggle in Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound effects'**
+  String get settingsSfxLabel;
+
+  /// Label for the sound effects volume slider in Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume'**
+  String get settingsSfxVolumeLabel;
 }
 
 class _AppLocalizationsDelegate
