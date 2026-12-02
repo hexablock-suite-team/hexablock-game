@@ -495,7 +495,8 @@ IVariantPresenter<FitState, FitBoardView>)" as HexaFitPresenter <<Adapter>>
   ' ---- Hexa Merge ----
   class "HexaMergeRules<TCell extends IMergeable<TCell>>" as HexaMergeRules <<Variant>>
   class "HexaMergeScoringPolicy" as HexaMergeScoringPolicy <<Variant>>
-  class "HexaMergeFactory" as HexaMergeFactory <<Variant>>
+  class "HexaMergeFactory
+(createHistory: limit 1, redo allowed)" as HexaMergeFactory <<Variant>>
   class "MergeState<TCell>\n(board : HexBoard<TCell>,\ntarget : TCell)" as MergeState <<Variant>>
   class "Slide\n(direction : HexDirection)" as Slide <<Variant>>
   class "Tile\n(value : int)" as Tile <<Variant>>
@@ -625,6 +626,10 @@ class "LocateLevelUseCase
 +call(gameId, levelId) : LevelPosition?
 (order + next level, UC-011)" as LocateLevelUseCase <<UseCase>>
 LocateLevelUseCase o-- ILevelCatalogRepository
+class "UndoMoveUseCase / RedoMoveUseCase
+(application, generic over IUndoable;
+re-sync SavedSession checkpoint, UC-005/UC-006)" as HistoryUseCases <<UseCase>>
+HistoryUseCases ..> IUndoable
 CatalogLevelRepository o-- ILevelMapper
 CatalogLevelRepository o-- ILevelDocumentSource
 ILevelMapper <|.. HexaFitLevelMapper
