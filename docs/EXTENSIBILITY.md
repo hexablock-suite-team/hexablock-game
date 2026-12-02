@@ -70,6 +70,9 @@ Bind the typed domain factory and pure-Dart presenter to the shared Flutter shel
      - `buildPlayArea(BuildContext context, IGameSessionController controller, GameViewState<Object?> state)` — mounts the shared `HexBoardWidget` (`ADR-0005`, supporting optional `cellLabels` / `cellLabelColors` for numeric/symbolic tile variants like Hexa Merge) and variant-specific controls/gestures.
      - Optional `localizeRejection(AppLocalizations l10n, Rejection rejection)` — returns variant-specific localized copy for domain `Rejection`s (e.g., Hexa Lines piece placement vs. Hexa Merge blocked slide); defaults to `null` so `GameScreen` falls back to variant-neutral copy.
      - Optional `buildHudAccessory(BuildContext context, IGameSessionController controller)` — returns an optional variant HUD badge (e.g., Hexa Lines `Streak` badge or Hexa Merge `Target` tile badge) rendered inside the shared `GameScreen` HUD bar; defaults to `null`.
+   - `IGameSessionController.start({resume, config})` receives the `IGameConfig` to play: `null` for endless variants, the selected `PlayableLevel.config` for level-based ones (`HomeScreen` opens `GameScreen(gameId, config)` from `LevelListScreen`, never by `gameId`). `GameViewModel.playAgain()` replays the started config, so retrying a **Level** restarts that level.
+   - Timed variants (`isTimed`) must pass an `IClock` to `GameViewModel.start`; read it from `clockProvider` (`StopwatchClock` in production, a manual clock in tests).
+   - Level-based variants pass no `PersistSessionUseCase` / `ISavedSessionRepository`, so leaving a **Level** mid-play discards the attempt (see `HexaFitUiAdapter`).
    - `GameScreen` automatically shows or hides the AppBar Undo control based on `GameViewState.supportsUndo` / `canUndo` and delegates taps to `IGameSessionController.undo()`.
 3. **Composition-Root Registration (`lib/infrastructure/di/providers.dart`):**
    - Register `<Variant>Factory()` in `gameVariantRegistryProvider`.

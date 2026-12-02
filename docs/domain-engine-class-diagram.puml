@@ -466,6 +466,16 @@ and order, never stored, ADR-0010)" as LoadLevelListUseCase <<UseCase>>
 (adapters/presentation, Flutter-free:
 +load(), +selectLevel(levelId) :
 PlayableLevel | LockedLevel | UnavailableLevel)" as LevelListViewModel <<Adapter>>
+  class "HexaFitPresenter
+(adapters/presentation,
+IVariantPresenter<FitState, FitBoardView>)" as HexaFitPresenter <<Adapter>>
+  class "FitBoardView
++shapeCoords, placedPieces, poolPieces
+(stable PieceId order, colorIndex)
++previewPlacement(pieceId, origin)
++pieceAt(coord)" as FitBoardView <<value>>
+  class "StopwatchClock
+(infrastructure, monotonic)" as StopwatchClock <<Adapter>>
 
   ' ---- Hexa Sort ----
   class "HexaSortRules" as HexaSortRules <<Variant>>
@@ -612,6 +622,11 @@ CatalogLevelRepository o-- ILevelDocumentSource
 ILevelMapper <|.. HexaFitLevelMapper
 HexaFitLevelMapper ..> LevelConfig : <<create>>
 HexaFitLevelMapper ..> FitLevelGoals : <<create>>
+HexaFitPresenter ..> FitState
+HexaFitPresenter ..> FitBoardView : <<create>>
+LevelListViewModel ..> LevelConfig : PlayableLevel.config
+starts GameScreen
+IClock <|.. StopwatchClock
 CatalogFitLevelCatalog o-- CatalogLevelRepository
 IStarRule <|.. FitParStarRule
 ILevelGoals <|.. FitLevelGoals
