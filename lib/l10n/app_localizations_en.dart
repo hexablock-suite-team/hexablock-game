@@ -75,6 +75,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get undoTooltip => 'Undo';
 
   @override
+  String get redoTooltip => 'Redo';
+
+  @override
+  String get pauseTooltip => 'Pause';
+
+  @override
+  String get pausedTitle => 'Paused';
+
+  @override
+  String get resumeAction => 'Resume';
+
+  @override
+  String get exitAction => 'Exit';
+
+  @override
   String get variantUnavailableMessage =>
       'This game variant is not available yet.';
 
@@ -225,4 +240,90 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSfxVolumeLabel => 'Volume';
+
+  @override
+  String levelProgressLabel(int completed, int total, int stars, int maxStars) {
+    return 'Levels $completed/$total · ★ $stars/$maxStars';
+  }
+
+  @override
+  String levelNumberLabel(int number) {
+    return 'Level $number';
+  }
+
+  @override
+  String levelLockedMessage(int number) {
+    return 'Complete level $number first';
+  }
+
+  @override
+  String get levelUnavailableMessage => 'This level could not be loaded.';
+
+  @override
+  String get levelStatusLocked => 'Locked';
+
+  @override
+  String get levelStatusAvailable => 'Available';
+
+  @override
+  String get levelStatusCompleted => 'Completed';
+
+  @override
+  String get emptyLevelsMessage => 'No levels are available yet.';
+
+  @override
+  String get levelsLoadWarning => 'Could not load the levels. Try again later.';
+
+  @override
+  String get variantHexaFitTitle => 'Hexa Fit';
+
+  @override
+  String get variantHexaFitDescription =>
+      'Rotate and fit every piece to cover the shape exactly, level by level.';
+
+  @override
+  String get piecePoolLabel => 'Piece pool';
+
+  @override
+  String get rotateClockwiseTooltip => 'Rotate clockwise';
+
+  @override
+  String get rotateCounterClockwiseTooltip => 'Rotate counter-clockwise';
+
+  @override
+  String get rejectionHexaFitOutOfShape =>
+      'That piece does not fit inside the shape.';
+
+  @override
+  String get rejectionHexaFitOverlap => 'That piece overlaps another piece.';
+
+  @override
+  String get hudLevelLabel => 'Level';
+
+  @override
+  String get hudTimeLabel => 'Time';
+
+  @override
+  String get hudMovesLabel => 'Moves';
+
+  @override
+  String get nextLevelAction => 'Next level';
+
+  @override
+  String get retryAction => 'Retry';
+
+  @override
+  String get levelsAction => 'Levels';
+
+  @override
+  String get allLevelsCompletedMessage => 'You completed every level!';
+
+  @override
+  String get nextLevelUnavailableMessage =>
+      'The next level could not be loaded.';
+
+  @override
+  String levelStarsLabel(int stars, int maxStars) {
+    return '$stars of $maxStars stars';
+  }
 }

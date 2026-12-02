@@ -2,7 +2,7 @@
 
 **Repository:** hexablock-game — HexaBlock Suite Game (Flutter client)
 **Course:** Desarrollo de Software NRC 15671
-**Last updated:** 2026-12-01
+**Last updated:** 2026-12-02
 
 ---
 
@@ -23,6 +23,14 @@
 | Antigravity             | Gemini 4 Neon        | Spec #16 (Tickets #17–#21) TDD implementation making Hexa Merge playable end-to-end (generic Undo, UI adapter, controls, animations) and two-axis code-review fixes. |
 | Antigravity             | Gemini 4 Neon (High) | Issue #24 TDD implementation of local SQLite persistence (`Progress`, `LevelRecord`, `SavedSession`, codec registry, `SeededRandomSnapshot`, `kIsWeb` fallback, and ADR-0009). |
 | Antigravity             | Gemini 4 Neon (High) | Spec #27 (Tickets #28–#34) TDD implementation of SQLite v2 preferences, Settings screen, live theme & EN/ES switching, mid-game auto-pause, Open/Closed SFX audio architecture (`ADR-0010`), variant sound mappers, offline `.wav` assets, and two-axis code-review fixes. |
+| Claude Code             | Claude Opus 5.5      | Design interview (glossary), Spec (Issue #25), TDD implementation of the pure-Dart Hexa Fit domain variant, and two-axis code-review fixes. |
+| Claude Code             | Claude Opus 5.5      | Design interview to make Hexa Fit playable: glossary terms, ADR-0011, Spec (Issue #35) and tickets #36–#41. |
+| Claude Code             | Claude Opus 5.5      | TDD implementation of the bundled Hexa Fit level catalog (Issue #36): 15 levels with verified solutions, generic catalog port and loader, two-axis code review. |
+| Claude Code             | Claude Opus 5.5      | TDD implementation of the generic level list (Issue #37): `LoadLevelListUseCase`, `FindLevelUseCase`, `LevelListViewModel`, `LevelListScreen`, Home level progress and routing by `GameMode`, two-axis code review. |
+| Claude Code             | Claude Opus 5.5      | TDD implementation of Hexa Fit level play (Issue #38): `HexaFitPresenter`, `HexaFitUiAdapter` (drag, rotate, remove), level config handoff, two-axis code review. |
+| Claude Code             | Claude Opus 5.5      | TDD implementation of the Par HUD and level victory screen (Issue #39): `IParGoals`, `LocateLevelUseCase`, level context in `GameViewState`, Next level / Retry / Levels, two-axis code review. |
+| Claude Code             | Claude Opus 5.5      | TDD implementation of generic redo (Issue #40): `RedoMoveUseCase`, `GameViewModel.redo()`, redo button on the shared Game screen, one-step redo for Hexa Merge, two-axis code review. |
+| Claude Code             | Claude Opus 5.5      | TDD implementation of pause and background auto-pause for all variants (Issue #41): `GameViewModel.pause()` / `resume()`, `isPaused`, pause button and menu on the shared Game screen, lifecycle observer, two-axis code review. |
 
 ---
 
@@ -241,3 +249,192 @@
 **Team modifications:** Scoped v1 audio intentionally to SFX-only while keeping the key-value `app_preferences` schema extensible for future BGM (`UC-018`), chose `sqflite` key-value storage over `shared_preferences`, and applied all two-axis code-review fixes (slider mid-drag state, loading-race pause queueing + `canPause`, and deduplication refactors).
 
 **Lessons learned:** Persisting slider volume inside `onChanged` while `0%` auto-mutes `sfxEnabled` disables the `Slider` mid-gesture before `onChangeEnd`; holding transient drag state locally in `_SfxAudioCard` preserves live audio preview without prematurely locking the control. Tracking queued pause intent when `pause()` is invoked during async session startup prevents Settings navigation races without allowing terminal overlays (`canPause == false`) to invoke `pause()` or `resume()`.
+
+### Entry 013 — Design and implement the Hexa Fit domain variant (Issue #25)
+
+**Task:** Add the Hexa Fit (`hexa_fit`) exact-cover level variant to `lib/domain/variants/hexa_fit/` following `docs/EXTENSIBILITY.md`, without editing the generic engine, use cases or other variants; domain layer only (no JSON level loader, presenter, UI, l10n or DI).
+
+**Session Prompts (paraphrase):** Grill the Hexa Fit domain design against `docs/EXTENSIBILITY.md` and RF-028–RF-034, updating the glossary; turn the agreed design into a spec issue; decide whether tickets were needed (no: single-session build); implement the spec test-first at the agreed seams (assembled engine via `EngineScenario`, progress model); prefix Fit moves/events to avoid a name clash with Hexa Lines; run a two-axis code review and fix its findings.
+
+**Result obtained:**
+- **Glossary:** added **Level** and **Piece Pool** (Figure avoided as an alias of **Shape**).
+- **Spec:** GitHub Issue #25 (`ready-for-agent`), plus a comment recording the `Fit` prefix rename.
+- **Domain (`lib/domain/variants/hexa_fit/`):** `PieceId` cell type; immutable `FitState` (board, Piece Pool, `PlacedPiece`s); sealed `FitMove` (`FitPlacePiece`, `FitRemovePiece`, `FitRotatePiece`); events `FitPiecePlaced`/`FitPieceRemoved`/`FitPieceRotated`; `HexaFitRules` with `hexa_fit.*` rejection codes, no resolution steps, win on full coverage and no loss; `HexaFitScoringPolicy` (Shape area on the winning turn only); `HexaFitFactory` (levels mode, timed, unlimited undo/redo, area validation on load, piece ids stamped by level order); `FitLevelGoals`, `IFitLevelCatalog` port + `InMemoryFitLevelCatalog`; `FitParStarRule` (3/2/1 stars from par moves and par time) wired into `LevelStarsProgress`.
+- **Tests:** `test/domain/variants/hexa_fit/` (36 tests) covering initialization and load validation, exact fit/overflow/overlap, remove with kept orientation, rotation wraparound and no-op rejection, victory/no-loss/scoring, deep undo/redo and immutability, pause-aware timing, and par-based stars with monotonic records.
+- **Docs:** `docs/domain-engine-class-diagram.puml` updated with the Hexa Fit classes.
+- Verified `flutter analyze --fatal-infos`, `python3 tool/check_architecture.py`, the full `flutter test` suite, and zero diff in `lib/domain/engine/`, `lib/application/`, `lib/adapters/` and `lib/infrastructure/`.
+
+**Team modifications:** Chose the `Fit` prefix for moves/events during implementation. Applied code-review fixes: factory accepts `LevelConfig` with any piece payload type, deduplicated piece coordinate translation, added explicit deep-undo and best-score assertions.
+
+**Lessons learned:** Dart generics are reified, so an `is LevelConfig<PieceId>` check silently rejects configs a JSON loader would build as `LevelConfig<Object?>`; check the raw type and normalise the payload instead. Variant barrels share one namespace at composition roots, so variant-specific move/event names need a variant prefix. Making rotation a real move keeps it undoable without engine changes, at the cost of counting toward the move-based star par.
+
+### Entry 014 — Apply Hexa Fit code-review follow-ups (Issue #25)
+
+**Task:** Apply two code-review follow-ups to the Hexa Fit domain variant: report signed rotation steps in `FitPieceRotated`, and move the in-memory level catalog out of the domain to comply with ADR-0002.
+
+**Session Prompts (paraphrase):** Keep the signed rotation steps in `FitPieceRotated` (e.g. `-1` instead of `5`) so UI animations rotate the shortest way; move `InMemoryFitLevelCatalog` to `adapters/`, keeping `IFitLevelCatalog` in the domain; verify with `flutter test`, `flutter analyze` and the architecture check before committing.
+
+**Result obtained:**
+- `FitPieceRotated.steps` now carries the shortest signed equivalent turn (`-2..3`): `-1` stays `-1`, `4` becomes `-2`, `7` becomes `1`; covered by new/updated domain tests.
+- `InMemoryFitLevelCatalog` moved to `lib/adapters/levels/` (exported from `adapters.dart`) with its own adapter test; domain tests now use a hand-written `FakeFitLevelCatalog` in `test/_support/fakes/`; `IFitLevelCatalog` stays in the domain and is shown as a `<<Port>>` in `docs/domain-engine-class-diagram.puml`.
+- Verified `flutter analyze --fatal-infos`, `python3 tool/check_architecture.py` and the full `flutter test` suite (352 tests).
+
+**Team modifications:** None.
+
+**Lessons learned:** "Shortest way" for a hex rotation event means mapping the normalised step to the signed range `-2..3`, not echoing the raw input (a raw `7` or `-5` would still animate the long way). Running `dart format` on whole directories in a CRLF working copy rewrites unrelated files; format only the files a change touches.
+
+### Entry 015 — Design the playable Hexa Fit feature (Issue #35)
+
+**Task:** Plan how to make Hexa Fit playable end-to-end (levels, level list, play area, victory flow) plus the cross-variant redo and pause requirements, without implementing code yet.
+
+**Session Prompts (paraphrase):** Run a design interview ("grill with docs") on "make Hexa Fit playable", answering each round of questions; write ADR-0010 for the level catalog; turn the conversation into a spec on the issue tracker; break the spec into tracer-bullet tickets with blocking edges; require AAA `// Given / // When / // Then` comments and `should_<expected>_when_<condition>` test names; commit the docs on `feature/hexa-fit` and log the session.
+
+**Result obtained:**
+- **Decisions:** scope covers level list, play, victory, redo and pause; server-delivered levels deferred. Every accepted **Move** counts toward **Par**, while undo/redo rewind the count. Level-based variants have no **SavedSession**. Level list and **Level Status** are generic over `gameId`. Pause and redo are added once in the shared game screen for all variants.
+- **Glossary:** added **Par** and **Level Status**.
+- **ADR:** `docs/adr/0010-level-catalog-schema-and-generic-level-list.md` (single catalog document with a section per `gameId`, stored solutions verified by tests, generic level list, Par/undo trade-off), indexed in `docs/adr/README.md`, replacing the earlier "Level schema" candidate.
+- **Spec:** GitHub Issue #35 (`ready-for-agent`) with 52 user stories and four agreed test seams (catalog loader integration, level-list ViewModel, `GameViewModel` with the real Fit factory, widget robots).
+- **Tickets:** sub-issues #36 (level catalog) → #37 (level list) → #38 (play a level) → #39 (Par HUD and victory screen), plus unblocked #40 (redo) and #41 (pause), with native GitHub blocking edges.
+
+**Team modifications:** Chose a single catalog document with a per-`gameId` section over one file per level, to match the documented level schema rule; asked to keep the "play a level" ticket unsplit and redo/pause unblocked.
+
+**Lessons learned:** Checking the existing ADR index and `CLAUDE.md` before writing an ADR caught a contradiction with an already agreed answer (one file per level vs. one schema with per-`gameId` sections). Engine-owned counters (move count restored by undo snapshots) constrain variant scoring choices, so trade-offs such as "undo is free for Par" are worth recording rather than fixing with an engine edit.
+
+### Entry 016 — Bundled Hexa Fit level catalog with verified solutions (Issue #36)
+
+**Task:** Ship at least 15 progressive Hexa Fit **Level**s in the single per-`gameId` catalog document (ADR-0010), load them through a generic catalog port that skips invalid entries, make the catalog the production source of **Par**, and register Hexa Fit in the composition root.
+
+**Session Prompts (paraphrase):** Implement ticket #36 test-first at the seams agreed in Spec #35, run the code review, and commit to the current branch.
+
+**Result obtained:**
+- `assets/levels/levels.json` (`schemaVersion: 1`, `games.hexa_fit`): 15 levels growing from 3 pieces on an 8-cell **Shape** to 9 pieces on a 30-cell **Shape**, with more pieces needing rotation in later levels. Each stores a `solution` read only by tests. Levels were authored with a seeded tiling generator (kept outside the repo), so every solution is correct by construction and then re-verified by the engine.
+- Application port `ILevelCatalogRepository` (`listLevels`, `findLevel`) with `LevelSummary`.
+- Adapters `CatalogLevelRepository` (memoized document read through `ILevelDocumentSource`; per-`gameId` `ILevelMapper`s; skips malformed, area-mismatched, duplicate-id and duplicate-order entries, `UC-002 E1`), `HexaFitLevelMapper` and `CatalogFitLevelCatalog` (production `IFitLevelCatalog`).
+- Infrastructure `BundledLevelDocumentSource` (asset bundle), providers for the document source and catalog, and `HexaFitFactory` registered in `gameVariantRegistryProvider`; asset declared in `pubspec.yaml`.
+- Tests: `test/integration/bundled_fit_levels_test.dart` (schema, ≥15 unique levels, area = Shape area, achievable **Par**, every solution replayed to `won`, difficulty growth) and `test/adapters/levels/catalog_level_repository_test.dart` (ordering, invalid-entry skipping, retry after a failed read, **Par** lookup and stars). Full suite green; `flutter analyze --fatal-infos` and `tool/check_architecture.py` clean.
+- Docs: `docs/EXTENSIBILITY.md` (level catalog section and mapper registration) and the class diagram (catalog port, repository, mapper and Fit catalog adapter).
+- Code review (Standards + Spec) follow-ups applied: Fit catalog adapter split from the generic repository, an untested catch removed, uniqueness asserted on the raw document, duplicated test parsing extracted, and the diagram completed.
+
+**Team modifications:** None yet.
+
+**Lessons learned:** Generating levels from a tiling guarantees solvability, but replaying the stored solutions through the real engine is what proves the document, mapper and rotation semantics agree. Registering a variant in the domain registry immediately surfaces it on Home, so UI routing (#37) has to follow before the branch is merged.
+
+### Entry 017 — Browse Hexa Fit levels from Home (Issue #37)
+
+**Task:** Let a player open any level-based variant (Hexa Fit today) from Home and see its level list with derived **Level Status** (`Locked` / `Available` / `Completed`), stars and overall progress, with a localized message when a locked level is tapped, and show level progress on the Home card instead of a best score.
+
+**Session Prompts (paraphrase):** Implement ticket #37 test-first at the seams the ticket names, run the two-axis code review, and commit to the current branch.
+
+**Result obtained:**
+- Application: `LoadLevelListUseCase` (keyed by `gameId`; `LevelStatus`, `LevelListItem`, `LevelList.derive`, `LevelProgressSummary` with 3 stars per level; unreadable catalog or **Progress** flagged, never blocking), `FindLevelUseCase`, and `LoadHomeUseCase` adding a `LevelProgressSummary` (no resume lookup) for `GameMode.levels` variants.
+- Adapters: Flutter-free `LevelListViewModel` with `selectLevel` returning `PlayableLevel` (config handed onward), `LockedLevel` (level to complete first) or `UnavailableLevel`; `levelProgress` on `VariantSummaryView`.
+- Infrastructure: generic `LevelListScreen` with an `onPlayLevel` hook for ticket #38, `levelListControllerProvider` family owning the ViewModel, Home routing by `GameMode` and the "Levels 4/15 · ★ 10/45" card label; new English and Spanish strings.
+- Tests: sociable `LevelListViewModel` tests over the real use cases with an in-memory fake catalog and **Progress** (including the real `CatalogLevelRepository` skipping an invalid entry), new `LoadHomeUseCase` cases, and `HomeRobot` widget tests for Home → level list, the locked-level message, Spanish copy, catalog failure and unchanged endless routing. Full suite green; `flutter analyze --fatal-infos` and `tool/check_architecture.py` clean.
+- Docs: `docs/EXTENSIBILITY.md` (generic level list) and the class diagram (level list use cases and ViewModel).
+- Code review (Standards + Spec) follow-ups applied: the ViewModel now goes through `FindLevelUseCase`, a Riverpod provider owns it, untested error paths gained tests, a catalog read failure is shown on the list and flagged on Home, and the robot takes a typed `LevelStatus`.
+
+**Team modifications:** None yet.
+
+**Lessons learned:** Running `dart format` over the whole tree reformats unrelated files with this SDK, so format only new files to keep commits granular. Numbering levels by catalog `order` rather than list position keeps numbers stable when an invalid entry is skipped or server levels are appended (BR-002-3).
+
+### Entry 018 — Play a Hexa Fit level (Issue #38)
+
+**Task:** Make an available Hexa Fit **Level** playable from the level list: project the **Shape**, placed pieces and **Piece Pool**, let the player drag pieces in with snap-to-hex and a valid/invalid preview, tap to rotate (plus ⟳/⟲ on the selected piece), tap a placed piece to return it, undo without limit, and record the win through the existing generic flow.
+
+**Session Prompts (paraphrase):** Implement ticket #38 test-first at the seams the ticket names, run the two-axis code review, and commit to the current branch.
+
+**Result obtained:**
+- Adapters: Flutter-free `HexaFitPresenter` / `FitBoardView` (Shape, canvas, placed pieces and pool in stable `PieceId` order, palette color index, `pieceAt`, drag preview delegated to `HexaFitRules`). `GameViewModel.playAgain()` now replays the started config, so retrying restarts the same level.
+- Infrastructure: `HexaFitUiAdapter` and `HexaFitSessionController` registered in the UI registry; `StopwatchClock` behind `clockProvider` for the timed engine; `IGameSessionController.start` and `GameScreen` take an optional `IGameConfig`, and Home wires `LevelListScreen.onPlayLevel` to open the selected level (no `gameId` checks). No session persistence for Fit, so leaving mid-level discards the attempt. New English and Spanish strings (title, description, pool label, rotate tooltips, out-of-shape and overlap rejections).
+- Tests: sociable `GameViewModel` tests with the real `HexaFitFactory` and `HexaFitPresenter` (clean start, place, six rotations, remove in current orientation, out-of-shape and overlap rejections, drag preview, unlimited undo, 3- and 2-star wins, monotonic retry). `HexaFitRobot` widget tests for level list → level → rotate/⟲ → drag → tap to remove → win → level list (Completed / next Available), off-shape rejection, Spanish overlap message and discarding a mid-level exit. Full suite green; `flutter analyze --fatal-infos` and `tool/check_architecture.py` clean.
+- Docs: `docs/EXTENSIBILITY.md` (config handoff, clock, no session persistence for levels) and the class diagram (`HexaFitPresenter`, `FitBoardView`, `StopwatchClock`).
+- Code review (Standards + Spec) follow-ups applied: the preview no longer duplicates domain rules, the view owns canvas coords and pool lookup, the palette is indexed once, the factory lookup fails loudly, `resume` is documented as ignored, and a 2-star test was added. Not done: the README has no Design Patterns table to update, and the Shape is shown by contrast rather than a drawn outline.
+
+**Team modifications:** None yet.
+
+**Lessons learned:** Wrapping a `GestureDetector` in a different parent when its selection changes (for example, adding rotate buttons around the selected piece) re-creates it mid-gesture and silently drops the drag, so the widget tree shape must not depend on selection. Asking the domain rules for preview validity keeps the drag outline and the actual move verdict from drifting apart.
+
+### Entry 019 — Par HUD and level victory screen (Issue #39)
+
+**Task:** While playing a level-based variant, show the level number and the time and moves against **Par** (in a warning color once exceeded), and on a win show a level victory screen with 1–3 stars, time and moves against **Par**, a new-record badge, and Next level / Retry / Levels. All of it had to work without checking the variant in shared code, and endless variants had to stay unchanged.
+
+**Session Prompts (paraphrase):** Implement ticket #39 test-first at the seams the ticket names, run the two-axis code review, and commit to the current branch.
+
+**Result obtained:**
+- Domain: a new optional capability `IParGoals` (`parMoves`, `parTime`) extending `ILevelGoals`, implemented by `FitLevelGoals`.
+- Application: a generic `LocateLevelUseCase` returns a level's catalog `order` and next level (`LevelPosition`). `RecordGameResultOutput` and `SubmitMoveOutput` now carry the attempt's own `LevelRecord` (its stars, computed by the variant's progress model) and `isNewLevelRecord` (the stored record improved).
+- Adapters: `GameViewState.level` (`GameLevelView`: level id, order, Par, next level, stars, new record, over-par checks, `isLastLevel`). `GameViewModel` fills it from the started `LevelConfig`, `IParGoals` and `LocateLevelUseCase`, and gains `refreshElapsed()` and `startNextLevel()`. `playAgain()` now also replays the started clock.
+- Infrastructure: `GameScreen` shows level / time / moves against **Par** for levels (score / best for endless), ticks the clock every second while a level is played, and extends the shared result overlay with a level section (stars, Par results, new-record badge, "all levels completed" on the last level) and Next level / Retry / Levels. A failed next level returns to the level list with a snackbar (UC-011 E1). `IGameSessionController` gains `startNextLevel` and `refreshElapsed`. New English and Spanish strings.
+- Tests: a sociable level-play `GameViewModel` test with the real Hexa Fit, the real catalog adapter and `FakeClock` (level context, last level, unknown position, elapsed and moves over par, 3/2/1 stars, new record, retry, next level, next-level failure). Unit tests for `LocateLevelUseCase` and for the attempt record in `RecordGameResultUseCase`. Widget robot tests for the HUD warnings, the victory screen, Next level, Retry, a worse retry, the last level (Spanish), Levels, and a next level that fails to load. Full suite green (501); `flutter analyze --fatal-infos` and `tool/check_architecture.py` clean.
+- Docs: `docs/EXTENSIBILITY.md` (level HUD and victory wiring, controller methods) and the class diagram (`IParGoals`, `LocateLevelUseCase`).
+- Code review (Standards + Spec) follow-ups applied: direct tests for `LocateLevelUseCase` and the attempt record; an unknown catalog position no longer counts as the last level; one behaviour per widget test; the endless HUD tiles were left as they were; the Retry button and HUD helpers were simplified. Not done (judgement calls): moving `startNextLevel` / `refreshElapsed` out of the shared controller contract, and bundling `levelRecord` / `isNewLevelRecord` into one type. The new-record badge shows when any stored best improves (stars, score, moves or time), as the ticket wording implies.
+
+**Team modifications:** None yet.
+
+**Lessons learned:** Running the variant's own progress model against empty progress gives the attempt's stars without duplicating the star rule in presentation. A "not found" catalog lookup must not be read as "last level": the two need separate states, or a catalog error turns into a false "all levels completed". Running `dart format` over the whole tree rewrites files the change never touched, so format only the files you edit.
+
+### Entry 020 — Redo for undoable variants (Issue #40)
+
+**Task:** Let players of any variant that supports undo redo the moves they undid. A generic `RedoMoveUseCase` mirrors `UndoMoveUseCase`. The ViewModel and the session controller gain `redo()`. The shared HUD shows a redo button next to undo only for `IUndoable` games, enabled by `canRedo`. Hexa Merge gets one-step redo, Hexa Fit unlimited redo, and Hexa Lines no buttons. Undo and redo never add to the move count (**Par**).
+
+**Session Prompts (paraphrase):** Implement ticket #40 test-first at the seams the ticket names, run the two-axis code review, and commit to the current branch.
+
+**Result obtained:**
+- Domain: `HexaMergeFactory.createHistory()` now uses `BoundedUndoHistory(limit: 1)` with redo allowed. Before, it was `allowRedo: false` (see Entry 009 and ADR-0006). This is a variant configuration change only. The engine (`UndoableEngine`, `BoundedUndoHistory`) is untouched.
+- Application: a generic `RedoMoveUseCase` (`UC-006`) that redoes through the `IUndoable` facet and re-syncs the `SavedSession` checkpoint without blocking.
+- Adapters: `GameViewModel.redo()`. Undo and redo share one private history-step flow, with the same guards (loading, resolving, terminal) and the same state projection.
+- Infrastructure: `IGameSessionController.redo()` in the three variant controllers. A redo button in the shared `GameScreen` app bar, shown only when `supportsUndo` and enabled by `canRedo` while playing. Merge wires redo with session persistence. New `redoTooltip` strings in English ("Redo") and Spanish ("Rehacer").
+- Tests:
+  - Unit: `RedoMoveUseCase` (restore and checkpoint, save failure, no redo or no undo support).
+  - Sociable `GameViewModel`: Merge undo→redo restores score, board and spawned tile, and a new move disables redo. Lines has no undo or redo. Fit has unlimited redo, and a new move clears it.
+  - Merge domain tests updated to the redo policy, plus redo and new-move-clears-redo cases.
+  - Widget: the redo button is hidden for Lines; shown and disabled for Merge; redo replays a move; Spanish tooltip; enabled-state matrix; Fit undo→redo replays a rotation.
+  - Full suite green (517); `flutter analyze --fatal-infos` and `tool/check_architecture.py` clean.
+- Docs: ADR-0006 amendment (Merge redo). UC-005 and UC-006 now cover redo in both undoable variants and Par (BR-006-2, AC-006-3). `docs/EXTENSIBILITY.md` and the class diagram (`RedoMoveUseCase`, Merge history policy).
+- Code review follow-ups applied: UC-006 references in doc comments, removed unrelated formatting reflows, a corrected test name, and Fit redo coverage in the ViewModel and widget tests. Not done (judgement calls): merging the undo/redo Input/Output types into one shared type; moving undo/redo out of the controller contract so they stop being per-controller pass-throughs; adding a pause check to the redo button, which belongs to the pause ticket (#41). The README is still a stub with no feature sections, so there was nothing redo-specific to add there.
+
+**Team modifications:** None yet.
+
+**Lessons learned:** An issue can overturn an earlier variant rule (here, "Merge has no redo" in UC-006 and ADR-0006). When that happens, amend the ADR and the use case instead of quietly diverging from them. Running `dart format` on a touched file still reflows lines the change never meant to edit. Check `git diff --stat` after formatting and re-apply only your own hunks.
+
+### Entry 021 — Pause and background auto-pause for all variants (Issue #41)
+
+**Task:** Let players of every variant pause during active play (UC-007). `GameViewModel` and the session controller gain `pause()` and `resume()`, delegating to the engine, which already freezes elapsed time. The view state exposes `isPaused`. The shared Game screen shows a pause button only during active play, covers the board with a Resume / Exit menu, and auto-pauses when the app goes to the background, staying paused until Resume.
+
+**Session Prompts (paraphrase):** Implement ticket #41 test-first at the seams the ticket names, run the two-axis code review, and commit to the current branch.
+
+**Result obtained:**
+- Domain and application: unchanged. The engine's `PausedPhase` and `TimedEngine` already covered pause and frozen time.
+- Adapters: `GameViewState.isPaused`, `GameViewModel.pause()` / `resume()`.
+  - While paused, moves, undo and redo are refused.
+  - A pause in the resolution feedback window completes the resolution first (UC-007 A1).
+  - Pausing twice, or at a terminal status, changes nothing (A3).
+  - A move or history step that finishes after a pause keeps the game paused and re-pauses the engine, unless that move ends the game; then the result screen shows instead.
+  - A pause requested while loading is applied once the session is ready.
+- Infrastructure:
+  - `IGameSessionController.pause()` / `resume()` in the three variant controllers.
+  - `GameScreen` observes the app lifecycle (`hidden` / `paused` → pause).
+  - The pause button shows only during active play.
+  - While paused, the play area is hidden but kept mounted, so the board keeps its widget state for Resume. Undo and redo are disabled and the HUD clock stops.
+  - The pause menu has Resume and Exit (Exit = back action). Settings is omitted until UC-018 exists.
+  - New strings in English and Spanish (`pauseTooltip`, `pausedTitle`, `resumeAction`, `exitAction`).
+- Tests:
+  - Sociable `GameViewModel` tests with `FakeClock` (Hexa Fit level): frozen time, refused moves, resume, A3, terminal status, pause while loading, a winning move completing after a pause.
+  - Sociable `GameViewModel` tests with Hexa Merge: resolution completed by pause, a move completing after a pause, undo blocked while paused.
+  - Widget robot tests for Lines and Merge: pause button and menu, Resume, background/foreground auto-pause, and Exit keeping the SavedSession.
+  - Widget test for a Hexa Fit level: background auto-pause with the HUD clock frozen.
+  - Spanish tooltip and menu; no pause button on the result overlay.
+  - Full suite green (538). `flutter analyze --fatal-infos` and `tool/check_architecture.py` are clean.
+- Docs: UC-007 now covers the hidden board, the omitted Settings, Exit = back action, and a new BR-007-3 (moves, undo and redo refused while paused; a move that finishes during the pause). `docs/EXTENSIBILITY.md` documents generic pause. The class diagram is unchanged because no engine classes changed.
+- Code review follow-ups applied:
+  - Reverted unrelated formatter reflows.
+  - Pause now calls `completeResolution()`.
+  - Applied pause requests made while loading.
+  - Renamed the pause helper.
+  - Added Hexa Fit auto-pause coverage.
+  - Tightened AAA in the widget tests.
+- Not done (judgement calls): collapsing the per-controller `pause` / `resume` pass-throughs into a shared base (same deferred Middle Man item as Entry 019); an `isInteractive` getter for the repeated button guards; a Hexa Fit Exit test, since Exit uses the same `maybePop` as the already-tested back action. Blocking undo and redo while paused goes beyond the ticket's "moves are blocked"; it is recorded as BR-007-3.
+
+**Team modifications:** None yet.
+
+**Lessons learned:** View-model flows that `await` persistence and then rebuild state from a captured `previousState` silently drop anything that changed during the await, such as a pause. Read such flags from the current state at completion, and re-pause the engine, because undo restores reset its phase. Hiding a widget with `Visibility(maintainState: true)` keeps the board's state for Resume and still makes it invisible to default test finders. Running `dart format` on touched files reflowed unrelated lines again, so compare against `dart format -o show` and keep only your own hunks.

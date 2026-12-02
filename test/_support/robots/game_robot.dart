@@ -121,6 +121,61 @@ final class GameRobot {
     await tester.pumpAndSettle();
   }
 
+  Finder get redoButton => find.byKey(const Key('game_redo_button'));
+
+  Future<void> tapRedo() async {
+    await tester.tap(redoButton);
+    await tester.pumpAndSettle();
+  }
+
+  Finder get pauseButton => find.byKey(const Key('game_pause_button'));
+
+  Finder get pauseMenu => find.byKey(const Key('game_pause_menu'));
+
+  Finder get pauseResumeButton =>
+      find.byKey(const Key('game_pause_resume_button'));
+
+  Finder get pauseExitButton => find.byKey(const Key('game_pause_exit_button'));
+
+  Future<void> tapPause() async {
+    await tester.tap(pauseButton);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapPauseResume() async {
+    await tester.tap(pauseResumeButton);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapPauseExit() async {
+    await tester.tap(pauseExitButton);
+    await tester.pumpAndSettle();
+  }
+
+  /// Walks the app lifecycle to the background as the platform does.
+  Future<void> sendAppToBackground() async {
+    for (final state in const [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+  }
+
+  /// Walks the app lifecycle back to the foreground as the platform does.
+  Future<void> bringAppToForeground() async {
+    for (final state in const [
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+  }
+
   Finder get scoreValue => find.byKey(const Key('game_hud_score'));
 
   Finder get bestScoreValue => find.byKey(const Key('game_hud_best_score'));

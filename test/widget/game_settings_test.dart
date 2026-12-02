@@ -149,7 +149,7 @@ void main() {
         final clock = FakeClock();
         final factory = StubVariantFactory<FakeCell, FakeMove, FakeState>(
           gameId: 'timed_spy',
-          mode: GameMode.levels,
+          mode: GameMode.endless,
           isTimed: true,
           rulesBuilder: (rng) => StubRules(rng: rng),
           scoring: const FixedScoringPolicy(10),
@@ -296,7 +296,7 @@ void main() {
           ..register(
             StubVariantFactory<FakeCell, FakeMove, FakeState>(
               gameId: 'spy_terminal',
-              mode: GameMode.levels,
+              mode: GameMode.endless,
               rulesBuilder: (rng) => StubRules(rng: rng),
               scoring: const FixedScoringPolicy(10),
               initialStateBuilder: (_) => FakeState(
@@ -349,7 +349,7 @@ void main() {
           ..register(
             StubVariantFactory<FakeCell, FakeMove, FakeState>(
               gameId: 'spy_terminal',
-              mode: GameMode.levels,
+              mode: GameMode.endless,
               rulesBuilder: (rng) => StubRules(rng: rng),
               scoring: const FixedScoringPolicy(10),
               initialStateBuilder: (_) => FakeState(
@@ -440,14 +440,23 @@ final class _TimedSpySessionController implements IGameSessionController {
   }
 
   @override
-  Future<void> start({bool resume = false}) =>
-      viewModel.start(clock: clock, resume: resume);
+  Future<void> start({bool resume = false, IGameConfig? config}) =>
+      viewModel.start(clock: clock, resume: resume, config: config);
 
   @override
   Future<void> playAgain() => viewModel.playAgain(clock: clock);
 
   @override
   Future<void> undo() => viewModel.undo();
+
+  @override
+  Future<void> redo() => viewModel.redo();
+
+  @override
+  Future<bool> startNextLevel() async => false;
+
+  @override
+  void refreshElapsed() => viewModel.refreshElapsed();
 
   @override
   void pause() {
@@ -565,7 +574,7 @@ final class _SpyTerminalController implements IGameSessionController {
       _listeners.remove(listener);
 
   @override
-  Future<void> start({bool resume = false}) async {
+  Future<void> start({bool resume = false, IGameConfig? config}) async {
     _state = GameViewState<Object?>(
       gameId: 'spy_terminal',
       score: 120,
@@ -584,6 +593,15 @@ final class _SpyTerminalController implements IGameSessionController {
 
   @override
   Future<void> undo() async {}
+
+  @override
+  Future<void> redo() async {}
+
+  @override
+  Future<bool> startNextLevel() async => false;
+
+  @override
+  void refreshElapsed() {}
 
   @override
   void pause() {

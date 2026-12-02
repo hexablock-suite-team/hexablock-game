@@ -39,6 +39,7 @@ final class HomeViewModel {
           bestScore: item.bestScore,
           hasRecord: item.hasRecord,
           hasSavedSession: item.hasSavedSession,
+          levelProgress: item.levelProgress,
         ),
       ),
       isLoading: false,

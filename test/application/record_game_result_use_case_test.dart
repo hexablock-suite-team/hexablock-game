@@ -179,5 +179,128 @@ void main() {
         expect(progressRepo.snapshot['hexa_lines']!.bestScore, 200);
       },
     );
+
+    test(
+      'should_return_the_attempt_record_and_flag_a_new_level_record_when_a_level_is_won_for_the_first_time',
+      () async {
+        // Given
+        final useCase = RecordGameResultUseCase(
+          progressRepository: FakeProgressRepository(),
+        );
+
+        // When
+        final output = await useCase(_levelWin(moves: 4, stars: 2));
+
+        // Then
+        expect(output.levelRecord, _record(stars: 2, moves: 4));
+        expect(output.isNewLevelRecord, isTrue);
+      },
+    );
+
+    test(
+      'should_return_the_worse_attempt_record_without_a_new_level_record_when_the_stored_record_is_better',
+      () async {
+        // Given — a 3-star, 2-move record is stored
+        final progressRepo = FakeProgressRepository(
+          initial: {
+            'hexa_fit': Progress(
+              gameId: 'hexa_fit',
+              bestScore: 3,
+              levelRecords: {'fit_1': _record(stars: 3, moves: 2)},
+            ),
+          },
+        );
+        final useCase = RecordGameResultUseCase(
+          progressRepository: progressRepo,
+        );
+
+        // When
+        final output = await useCase(_levelWin(moves: 4, stars: 1));
+
+        // Then
+        expect(output.levelRecord, _record(stars: 1, moves: 4));
+        expect(output.isNewLevelRecord, isFalse);
+        expect(
+          progressRepo.snapshot['hexa_fit']!.levelRecords['fit_1'],
+          _record(stars: 3, moves: 2),
+        );
+      },
+    );
+
+    test(
+      'should_flag_a_new_level_record_when_a_retry_improves_any_stored_best',
+      () async {
+        // Given — stored 3 stars in 5 moves; the retry needs only 4
+        final useCase = RecordGameResultUseCase(
+          progressRepository: FakeProgressRepository(
+            initial: {
+              'hexa_fit': Progress(
+                gameId: 'hexa_fit',
+                bestScore: 3,
+                levelRecords: {'fit_1': _record(stars: 3, moves: 5)},
+              ),
+            },
+          ),
+        );
+
+        // When
+        final output = await useCase(_levelWin(moves: 4, stars: 2));
+
+        // Then
+        expect(output.isNewLevelRecord, isTrue);
+      },
+    );
+
+    test(
+      'should_return_no_level_record_when_the_result_has_no_level',
+      () async {
+        // Given
+        final useCase = RecordGameResultUseCase(
+          progressRepository: FakeProgressRepository(),
+        );
+
+        // When
+        final output = await useCase(
+          const RecordGameResultInput(
+            gameId: 'hexa_lines',
+            progressModel: HighScoreProgress(),
+            score: Score(120),
+            status: GameStatus.lost,
+            moveCount: 9,
+          ),
+        );
+
+        // Then
+        expect(output.levelRecord, isNull);
+        expect(output.isNewLevelRecord, isFalse);
+      },
+    );
   });
 }
+
+/// Star rule awarding a fixed number of stars.
+final class _FixedStars implements IStarRule {
+  final int stars;
+
+  const _FixedStars(this.stars);
+
+  @override
+  int calculateStars(GameResult result) => stars;
+}
+
+RecordGameResultInput _levelWin({required int moves, required int stars}) =>
+    RecordGameResultInput(
+      gameId: 'hexa_fit',
+      progressModel: LevelStarsProgress(starRule: _FixedStars(stars)),
+      score: const Score(3),
+      status: GameStatus.won,
+      moveCount: moves,
+      levelId: 'fit_1',
+    );
+
+LevelRecord _record({required int stars, required int moves}) => LevelRecord(
+  stars: stars,
+  bestScore: 3,
+  bestMoves: moves,
+  bestElapsed: Duration.zero,
+);

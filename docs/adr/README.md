@@ -19,6 +19,7 @@ old one and mark the old one `superseded by ADR-NNNN`.
 | [0008](0008-variant-agnostic-application-and-presentation-seam.md) | Variant-agnostic application and presentation seam via registered variant adapters | accepted |
 | [0009](0009-local-sqlite-persistence.md) | Local SQLite persistence for Progress and SavedSession with codec registry and Web fallback | accepted |
 | [0010](0010-preferences-and-audio-architecture.md) | Device-global SQLite preferences and Open/Closed SFX audio architecture | accepted |
+| [0011](0011-level-catalog-schema-and-generic-level-list.md) | Single per-`gameId` level catalog document, verified solutions, and a generic level list | accepted |
 
 ## Not yet recorded
 
@@ -26,4 +27,3 @@ Candidates that still need an ADR:
 
 - One generic engine, variants via Abstract Factory; Hexa Sort out of scope.
 - Flutter + Riverpod as framework and DI/state container.
-- Level schema: one JSON document with a section per `gameId` (RF-013).

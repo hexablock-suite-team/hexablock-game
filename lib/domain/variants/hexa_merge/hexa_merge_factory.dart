@@ -18,7 +18,7 @@ import 'slide.dart';
 import 'tile.dart';
 
 /// Abstract Factory assembling the Hexa Merge (`hexa_merge`) endless variant
-/// on top of the generic hexagonal engine with single-step undo and no redo.
+/// on top of the generic hexagonal engine with single-step undo and redo.
 final class HexaMergeFactory
     extends IGameVariantFactory<Tile, Slide, MergeState<Tile>> {
   static const String defaultGameId = 'hexa_merge';
@@ -134,7 +134,7 @@ final class HexaMergeFactory
 
   @override
   IUndoHistory<MergeState<Tile>> createHistory() =>
-      BoundedUndoHistory<MergeState<Tile>>(limit: undoLimit, allowRedo: false);
+      BoundedUndoHistory<MergeState<Tile>>(limit: undoLimit);
 
   Tile _spawnTile(IRandomSource rng) =>
       rng.nextInt(100) < fourSpawnPercent ? Tile(4) : Tile(2);

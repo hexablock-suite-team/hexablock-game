@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hexa/adapters/adapters.dart';
 import 'package:hexa/application/application.dart';
+import 'package:hexa/domain/domain.dart';
 import 'package:hexa/infrastructure/di/providers.dart';
 import 'package:hexa/infrastructure/ui/game/game_screen.dart';
 import 'package:hexa/infrastructure/ui/game/variant_ui_registry.dart';
 import 'package:hexa/infrastructure/ui/l10n/variant_l10n.dart';
+import 'package:hexa/infrastructure/ui/levels/level_list_screen.dart';
 import 'package:hexa/infrastructure/ui/settings/settings_screen.dart';
 import 'package:hexa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
@@ -169,6 +171,26 @@ final class HomeScreen extends ConsumerWidget {
         .selectVariant(gameId);
     if (selected == null) return;
 
+    if (selected.mode == GameMode.levels) {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => LevelListScreen(
+            gameId: selected.gameId,
+            onPlayLevel: (context, level) => Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) =>
+                    GameScreen(gameId: selected.gameId, config: level.config),
+              ),
+            ),
+          ),
+        ),
+      );
+      if (context.mounted) {
+        await ref.read(homeControllerProvider.notifier).refresh();
+      }
+      return;
+    }
+
     var resume = false;
     if (selected.hasSavedSession) {
       final choice = await _showResumeSessionDialog(context, ref);
@@ -270,7 +292,15 @@ final class _VariantCard extends StatelessWidget {
     final colors = theme.colorScheme;
     final copy = localizedVariantCopy(l10n, variant.gameId, uiRegistry);
     final modeLabel = localizedGameMode(l10n, variant.mode);
-    final recordLabel = variant.hasRecord
+    final levelProgress = variant.levelProgress;
+    final recordLabel = levelProgress != null
+        ? l10n.levelProgressLabel(
+            levelProgress.completedCount,
+            levelProgress.levelCount,
+            levelProgress.earnedStars,
+            levelProgress.maxStars,
+          )
+        : variant.hasRecord
         ? l10n.bestScoreLabel(variant.bestScore)
         : l10n.noRecord;
 
