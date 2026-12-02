@@ -27,6 +27,7 @@
 | Claude Code             | Claude Opus 5.5      | TDD implementation of the bundled Hexa Fit level catalog (Issue #36): 15 levels with verified solutions, generic catalog port and loader, two-axis code review. |
 | Claude Code             | Claude Opus 5.5      | TDD implementation of the generic level list (Issue #37): `LoadLevelListUseCase`, `FindLevelUseCase`, `LevelListViewModel`, `LevelListScreen`, Home level progress and routing by `GameMode`, two-axis code review. |
 | Claude Code             | Claude Opus 5.5      | TDD implementation of Hexa Fit level play (Issue #38): `HexaFitPresenter`, `HexaFitUiAdapter` (drag, rotate, remove), level config handoff, two-axis code review. |
+| Claude Code             | Claude Opus 5.5      | TDD implementation of the Par HUD and level victory screen (Issue #39): `IParGoals`, `LocateLevelUseCase`, level context in `GameViewState`, Next level / Retry / Levels, two-axis code review. |
 
 ---
 
@@ -332,3 +333,22 @@
 **Team modifications:** None yet.
 
 **Lessons learned:** Wrapping a `GestureDetector` in a different parent when its selection changes (for example, adding rotate buttons around the selected piece) re-creates it mid-gesture and silently drops the drag, so the widget tree shape must not depend on selection. Asking the domain rules for preview validity keeps the drag outline and the actual move verdict from drifting apart.
+
+### Entry 018 — Par HUD and level victory screen (Issue #39)
+
+**Task:** While playing a level-based variant, show the level number and the time and moves against **Par** (in a warning color once exceeded), and on a win show a level victory screen with 1–3 stars, time and moves against **Par**, a new-record badge, and Next level / Retry / Levels. All of it had to work without checking the variant in shared code, and endless variants had to stay unchanged.
+
+**Session Prompts (paraphrase):** Implement ticket #39 test-first at the seams the ticket names, run the two-axis code review, and commit to the current branch.
+
+**Result obtained:**
+- Domain: a new optional capability `IParGoals` (`parMoves`, `parTime`) extending `ILevelGoals`, implemented by `FitLevelGoals`.
+- Application: a generic `LocateLevelUseCase` returns a level's catalog `order` and next level (`LevelPosition`). `RecordGameResultOutput` and `SubmitMoveOutput` now carry the attempt's own `LevelRecord` (its stars, computed by the variant's progress model) and `isNewLevelRecord` (the stored record improved).
+- Adapters: `GameViewState.level` (`GameLevelView`: level id, order, Par, next level, stars, new record, over-par checks, `isLastLevel`). `GameViewModel` fills it from the started `LevelConfig`, `IParGoals` and `LocateLevelUseCase`, and gains `refreshElapsed()` and `startNextLevel()`. `playAgain()` now also replays the started clock.
+- Infrastructure: `GameScreen` shows level / time / moves against **Par** for levels (score / best for endless), ticks the clock every second while a level is played, and extends the shared result overlay with a level section (stars, Par results, new-record badge, "all levels completed" on the last level) and Next level / Retry / Levels. A failed next level returns to the level list with a snackbar (UC-011 E1). `IGameSessionController` gains `startNextLevel` and `refreshElapsed`. New English and Spanish strings.
+- Tests: a sociable level-play `GameViewModel` test with the real Hexa Fit, the real catalog adapter and `FakeClock` (level context, last level, unknown position, elapsed and moves over par, 3/2/1 stars, new record, retry, next level, next-level failure). Unit tests for `LocateLevelUseCase` and for the attempt record in `RecordGameResultUseCase`. Widget robot tests for the HUD warnings, the victory screen, Next level, Retry, a worse retry, the last level (Spanish), Levels, and a next level that fails to load. Full suite green (501); `flutter analyze --fatal-infos` and `tool/check_architecture.py` clean.
+- Docs: `docs/EXTENSIBILITY.md` (level HUD and victory wiring, controller methods) and the class diagram (`IParGoals`, `LocateLevelUseCase`).
+- Code review (Standards + Spec) follow-ups applied: direct tests for `LocateLevelUseCase` and the attempt record; an unknown catalog position no longer counts as the last level; one behaviour per widget test; the endless HUD tiles were left as they were; the Retry button and HUD helpers were simplified. Not done (judgement calls): moving `startNextLevel` / `refreshElapsed` out of the shared controller contract, and bundling `levelRecord` / `isNewLevelRecord` into one type. The new-record badge shows when any stored best improves (stars, score, moves or time), as the ticket wording implies.
+
+**Team modifications:** None yet.
+
+**Lessons learned:** Running the variant's own progress model against empty progress gives the attempt's stars without duplicating the star rule in presentation. A "not found" catalog lookup must not be read as "last level": the two need separate states, or a catalog error turns into a false "all levels completed". Running `dart format` over the whole tree rewrites files the change never touched, so format only the files you edit.
