@@ -213,6 +213,12 @@ abstract class AppLocalizations {
   /// **'Undo'**
   String get undoTooltip;
 
+  /// Tooltip for the generic redo button on the Game screen when supported by the active variant.
+  ///
+  /// In en, this message translates to:
+  /// **'Redo'**
+  String get redoTooltip;
+
   /// Fallback message shown if a variant has no registered UI adapter.
   ///
   /// In en, this message translates to:

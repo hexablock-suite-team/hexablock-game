@@ -82,6 +82,10 @@
   "@undoTooltip": {
     "description": "Tooltip for the generic undo button on the Game screen when supported by the active variant."
   },
+  "redoTooltip": "Redo",
+  "@redoTooltip": {
+    "description": "Tooltip for the generic redo button on the Game screen when supported by the active variant."
+  },
   "variantUnavailableMessage": "This game variant is not available yet.",
   "@variantUnavailableMessage": {
     "description": "Fallback message shown if a variant has no registered UI adapter."

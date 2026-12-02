@@ -19,6 +19,7 @@
   "trayLabel": "Piezas",
   "backToHomeTooltip": "Volver al inicio",
   "undoTooltip": "Deshacer",
+  "redoTooltip": "Rehacer",
   "variantUnavailableMessage": "Esta variante de juego aún no está disponible.",
   "streakLabel": "Racha x{count}",
   "targetTileLabel": "Objetivo: {value}",
