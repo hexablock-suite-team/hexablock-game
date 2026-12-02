@@ -20,8 +20,9 @@ abstract interface class IGameSessionController {
   void removeListener(GameSessionStateListener listener);
 
   /// Starts a fresh [GameSession] or resumes a [SavedSession] when [resume] is
-  /// `true` (`UC-003`, `UC-003 A1`).
-  Future<void> start({bool resume = false});
+  /// `true` (`UC-003`, `UC-003 A1`). [config] selects what to play, e.g. the
+  /// **Level** picked in a level list; `null` lets the variant choose.
+  Future<void> start({bool resume = false, IGameConfig? config});
 
   /// Restarts a fresh clean [GameSession] with refreshed [Progress] (`UC-004`).
   Future<void> playAgain();
@@ -30,10 +31,22 @@ abstract interface class IGameSessionController {
   /// variant (`UC-005`).
   Future<void> undo();
 
-  /// Pauses the active [GameSession], freezing any active timers (`UC-018`).
+  /// Replays the most recently undone move when supported by the active
+  /// variant (`UC-006`).
+  Future<void> redo();
+
+  /// Starts the **Level** after the current one (`UC-011`); `false` when
+  /// there is none or it cannot be loaded (`UC-011 A1`, `UC-011 E1`).
+  Future<bool> startNextLevel();
+
+  /// Re-reads elapsed play time so a HUD clock can advance between moves.
+  void refreshElapsed();
+
+  /// Pauses active play (`UC-007`, `UC-018`): elapsed time freezes and moves
+  /// are refused until [resume]. A no-op when already paused or not playing.
   void pause();
 
-  /// Resumes a paused [GameSession], restarting any active timers (`UC-018`).
+  /// Resumes paused play (`UC-007`, `UC-018`).
   void resume();
 
   /// Releases the transient resolution lock (`isResolving`) after a variant UI
@@ -64,19 +77,27 @@ abstract class IVariantUiAdapter {
 
   /// Builds a variant-typed [StartGameUseCase] wired with shared persistence
   /// ports and an [AudioGameObserver] (`ADR-0008`, `ADR-0010`).
+  ///
+  /// Set [persistSession] to `false` for level-based variants (`GameMode.levels`)
+  /// that discard mid-play attempts instead of saving a [SavedSession]
+  /// (`ADR-0011`).
   @protected
   StartGameUseCase<TCell, TMove, TState> createStartGameUseCase<
     TCell,
     TMove extends IMove,
     TState extends IGameState<TCell>
-  >(WidgetRef ref) {
+  >(WidgetRef ref, {bool persistSession = true}) {
     final audioService = ref.read(audioServiceProvider);
     final mapperRegistry = ref.read(soundEventMapperRegistryProvider);
     return StartGameUseCase<TCell, TMove, TState>(
       progressRepository: ref.read(progressRepositoryProvider),
       seedGenerator: ref.read(seedGeneratorProvider),
-      savedSessionRepository: ref.read(savedSessionRepositoryProvider),
-      persistSessionUseCase: ref.read(persistSessionUseCaseProvider),
+      savedSessionRepository: persistSession
+          ? ref.read(savedSessionRepositoryProvider)
+          : null,
+      persistSessionUseCase: persistSession
+          ? ref.read(persistSessionUseCaseProvider)
+          : null,
       observerFactory: (gameId) => AudioGameObserver(
         gameId: gameId,
         audioService: audioService,

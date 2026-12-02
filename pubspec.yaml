@@ -29,3 +29,4 @@ flutter:
   generate: true
   assets:
     - assets/audio/
+    - assets/levels/levels.json

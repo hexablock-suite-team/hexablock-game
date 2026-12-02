@@ -19,7 +19,7 @@
 
 1. El sistema detiene la interacción sobre el tablero y congela el cronómetro (si aplica).  
 2. El sistema pausa la música de fondo.  
-3. El sistema muestra el menú de pausa con las opciones: "Reanudar" (**UC-008**), "Ajustes" (**UC-018**) y "Salir" (**UC-009**).
+3. El sistema oculta el tablero y muestra el menú de pausa con las opciones: "Reanudar" (**UC-008**), "Ajustes" (**UC-018**) y "Salir" (**UC-009**). Mientras **UC-018** no exista, "Ajustes" se omite; "Salir" abandona la partida igual que la acción "Volver" (las variantes sin fin conservan su **SavedSession**).
 
 **Alternate Flows:**
 
@@ -40,6 +40,7 @@
 
 * **BR-007-1:** El tiempo transcurrido en pausa nunca suma al cronómetro de `hexa_fit`.  
 * **BR-007-2:** La pausa está disponible en las tres variantes mientras la partida está en curso, pero nunca en pantallas de victoria o derrota.
+* **BR-007-3:** Mientras la partida está pausada, el sistema rechaza movimientos, deshacer y rehacer. Si una jugada enviada antes de pausar termina durante la pausa, la partida sigue pausada, salvo que esa jugada la finalice: entonces se muestra la pantalla de victoria o derrota.
 
 **Acceptance Criteria:**
 

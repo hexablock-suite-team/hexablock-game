@@ -66,3 +66,11 @@ Refine the generic engine capability contracts without introducing variant check
   and 64-bit bitwise operations break on Dart web (`ADR-0001`).
 - `docs/domain-engine-class-diagram.puml` must be updated to reflect `IGameEngine.restore`,
   `IClock`, `TimedEngine`, `AssembledGame`, and `BoundedUndoHistory.allowRedo`.
+
+## Amendment (2026-12-01, Issue #40)
+
+Spec #35 (user story 47) gives Hexa Merge a one-step redo next to its one-step undo, so
+`HexaMergeFactory.createHistory()` now uses `BoundedUndoHistory(limit: 1)` with redo
+allowed. The decision above is unchanged: redo remains a policy of the history, not a
+separate capability, and `allowRedo: false` stays available for any variant that needs
+undo without redo. A generic `RedoMoveUseCase` mirrors `UndoMoveUseCase` (`UC-006`).

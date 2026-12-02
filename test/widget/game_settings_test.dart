@@ -23,7 +23,9 @@ import '../_support/fakes/fake_saved_session_repository.dart';
 import '../_support/fakes/fake_seed_generator.dart';
 import '../_support/fakes/fake_state.dart';
 import '../_support/fakes/stub_rules.dart';
+import '../_support/fixtures/fit_level_document.dart';
 import '../_support/robots/game_robot.dart';
+import '../_support/robots/hexa_fit_robot.dart';
 import '../_support/robots/settings_robot.dart';
 import '../_support/scenarios/engine_scenario.dart';
 
@@ -149,7 +151,7 @@ void main() {
         final clock = FakeClock();
         final factory = StubVariantFactory<FakeCell, FakeMove, FakeState>(
           gameId: 'timed_spy',
-          mode: GameMode.levels,
+          mode: GameMode.endless,
           isTimed: true,
           rulesBuilder: (rng) => StubRules(rng: rng),
           scoring: const FixedScoringPolicy(10),
@@ -296,7 +298,7 @@ void main() {
           ..register(
             StubVariantFactory<FakeCell, FakeMove, FakeState>(
               gameId: 'spy_terminal',
-              mode: GameMode.levels,
+              mode: GameMode.endless,
               rulesBuilder: (rng) => StubRules(rng: rng),
               scoring: const FixedScoringPolicy(10),
               initialStateBuilder: (_) => FakeState(
@@ -349,7 +351,7 @@ void main() {
           ..register(
             StubVariantFactory<FakeCell, FakeMove, FakeState>(
               gameId: 'spy_terminal',
-              mode: GameMode.levels,
+              mode: GameMode.endless,
               rulesBuilder: (rng) => StubRules(rng: rng),
               scoring: const FixedScoringPolicy(10),
               initialStateBuilder: (_) => FakeState(
@@ -392,6 +394,119 @@ void main() {
         expect(find.text('Fin de la partida'), findsOneWidget);
         expect(gameOverController.pauseCalls, 0);
         expect(gameOverController.resumeCalls, 0);
+      },
+    );
+
+    testWidgets(
+      'should_auto_pause_hexa_fit_level_and_apply_theme_and_locale_when_settings_opened_mid_level',
+      (tester) async {
+        // Given — Active timed Hexa Fit level after one rotation
+        final clock = FakeClock();
+        final prefsRepo = FakePreferencesRepository(
+          initial: const AppPreferences(
+            theme: ThemePreference.light,
+            locale: LocalePreference.en,
+          ),
+        );
+        final fit = HexaFitRobot(tester);
+        final game = GameRobot(tester);
+        final settings = SettingsRobot(tester);
+
+        await fit.home.pumpApp(
+          progressRepository: FakeProgressRepository(),
+          preferencesRepository: prefsRepo,
+          levelDocument: numberedFitLevelDocument(2),
+          clock: clock,
+        );
+        await fit.openLevel('fit_1');
+        clock.advance(const Duration(seconds: 5));
+        await fit.tapPoolPiece(0);
+        expect(fit.textOf(fit.hudTime), startsWith('00:05'));
+        expect(fit.textOf(fit.hudMoves), startsWith('1'));
+
+        clock.advance(const Duration(seconds: 2));
+
+        // When — Open Settings mid-level, advance clock 15s, change theme/language, and return
+        await game.tapSettings();
+        expect(settings.settingsScreen, findsOneWidget);
+        clock.advance(const Duration(seconds: 15));
+        await settings.selectThemeLabel('Dark');
+        await settings.selectLanguageLabel('Español');
+        await settings.tapBack();
+
+        // Then — Elapsed excluded Settings time, level HUD re-localized, piece rotation preserved
+        expect(
+          settings.currentBrightness(game.gameScreen),
+          equals(Brightness.dark),
+        );
+        expect(
+          settings.currentLocale(game.gameScreen),
+          equals(const Locale('es')),
+        );
+        expect(find.text('Nivel'), findsOneWidget);
+        expect(fit.textOf(fit.hudTime), startsWith('00:07'));
+        expect(fit.textOf(fit.hudMoves), startsWith('1'));
+        expect(
+          fit.poolPieceOffsets(0),
+          equals({const Coord(0, 0), const Coord(0, 1)}),
+        );
+
+        // When — Advance 3s and rotate back
+        clock.advance(const Duration(seconds: 3));
+        await fit.tapRotateCounterClockwise();
+
+        // Then — Clock resumed ticking from 00:07 to 00:10
+        expect(fit.textOf(fit.hudTime), startsWith('00:10'));
+        expect(fit.textOf(fit.hudMoves), startsWith('2'));
+      },
+    );
+
+    testWidgets(
+      'should_remain_paused_on_pause_menu_when_settings_opened_while_already_paused',
+      (tester) async {
+        // Given — Hexa Fit level already paused on the Pause menu
+        final clock = FakeClock();
+        final prefsRepo = FakePreferencesRepository(
+          initial: const AppPreferences(
+            theme: ThemePreference.light,
+            locale: LocalePreference.en,
+          ),
+        );
+        final fit = HexaFitRobot(tester);
+        final game = GameRobot(tester);
+        final settings = SettingsRobot(tester);
+
+        await fit.home.pumpApp(
+          progressRepository: FakeProgressRepository(),
+          preferencesRepository: prefsRepo,
+          levelDocument: numberedFitLevelDocument(2),
+          clock: clock,
+        );
+        await fit.openLevel('fit_1');
+        clock.advance(const Duration(seconds: 4));
+        await game.tapPause();
+        expect(game.pauseMenu, findsOneWidget);
+        expect(fit.board, findsNothing);
+
+        // When — Open AppBar Settings while paused, switch locale, and return
+        await game.tapSettings();
+        clock.advance(const Duration(seconds: 12));
+        await settings.selectLanguageLabel('Español');
+        await settings.tapBack();
+
+        // Then — Still paused on the Pause menu (not auto-resumed) and clock frozen
+        expect(game.pauseMenu, findsOneWidget);
+        expect(find.text('Pausa'), findsOneWidget);
+        expect(fit.board, findsNothing);
+        expect(fit.textOf(fit.hudTime), startsWith('00:04'));
+
+        // When — Resume from Pause menu
+        await game.tapPauseResume();
+
+        // Then
+        expect(game.pauseMenu, findsNothing);
+        expect(fit.board, findsOneWidget);
+        expect(fit.textOf(fit.hudTime), startsWith('00:04'));
       },
     );
   });
@@ -440,14 +555,23 @@ final class _TimedSpySessionController implements IGameSessionController {
   }
 
   @override
-  Future<void> start({bool resume = false}) =>
-      viewModel.start(clock: clock, resume: resume);
+  Future<void> start({bool resume = false, IGameConfig? config}) =>
+      viewModel.start(clock: clock, resume: resume, config: config);
 
   @override
   Future<void> playAgain() => viewModel.playAgain(clock: clock);
 
   @override
   Future<void> undo() => viewModel.undo();
+
+  @override
+  Future<void> redo() => viewModel.redo();
+
+  @override
+  Future<bool> startNextLevel() async => false;
+
+  @override
+  void refreshElapsed() => viewModel.refreshElapsed();
 
   @override
   void pause() {
@@ -565,7 +689,7 @@ final class _SpyTerminalController implements IGameSessionController {
       _listeners.remove(listener);
 
   @override
-  Future<void> start({bool resume = false}) async {
+  Future<void> start({bool resume = false, IGameConfig? config}) async {
     _state = GameViewState<Object?>(
       gameId: 'spy_terminal',
       score: 120,
@@ -584,6 +708,15 @@ final class _SpyTerminalController implements IGameSessionController {
 
   @override
   Future<void> undo() async {}
+
+  @override
+  Future<void> redo() async {}
+
+  @override
+  Future<bool> startNextLevel() async => false;
+
+  @override
+  void refreshElapsed() {}
 
   @override
   void pause() {

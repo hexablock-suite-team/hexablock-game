@@ -5,11 +5,11 @@ HexaBlock Suite is built around **one generic hexagonal engine** (`lib/domain/en
 Adding a new game variant (such as `hexa_fit` or a future fourth variant, alongside existing `hexa_lines` and `hexa_merge`) is strictly additive across layers (`ADR-0002`, `ADR-0003`, `ADR-0007`, `ADR-0008`). You **never edit**:
 
 - `lib/domain/engine/**` (`GameEngine`, `Board`, `IGameRules`, `GameEngineAssembler`, `GameVariantRegistry`)
-- `lib/application/**` (`LoadHomeUseCase`, `StartGameUseCase`, `SubmitMoveUseCase`, `UndoMoveUseCase`, `PersistSessionUseCase`, `RecordGameResultUseCase`, `SoundCue`, `AudioGameObserver`, `EngineSoundMapper`, `SoundEventMapperRegistry`)
-- `lib/adapters/presentation/home_view_model.dart` or `game_view_model.dart`
+- `lib/application/**` (`LoadHomeUseCase`, `LoadLevelListUseCase`, `FindLevelUseCase`, `LocateLevelUseCase`, `StartGameUseCase`, `SubmitMoveUseCase`, `UndoMoveUseCase`, `RedoMoveUseCase`, `PersistSessionUseCase`, `RecordGameResultUseCase`, `SoundCue`, `AudioGameObserver`, `EngineSoundMapper`, `SoundEventMapperRegistry`)
+- `lib/adapters/presentation/home_view_model.dart`, `level_list_view_model.dart` or `game_view_model.dart`
 - `lib/adapters/persistence/progress_row_mapper.dart`, `saved_session_mapper.dart`, or `session_state_codec_registry.dart`
 - `lib/infrastructure/persistence/app_database.dart`, `sqlite_progress_repository.dart`, or `sqlite_saved_session_repository.dart`
-- `lib/infrastructure/ui/home/home_screen.dart`, `lib/infrastructure/ui/game/game_screen.dart`, or `lib/infrastructure/ui/l10n/variant_l10n.dart`
+- `lib/infrastructure/ui/home/home_screen.dart`, `lib/infrastructure/ui/levels/level_list_screen.dart`, `lib/infrastructure/ui/game/game_screen.dart`, or `lib/infrastructure/ui/l10n/variant_l10n.dart`
 
 ---
 
@@ -29,7 +29,7 @@ Create a self-contained folder under `lib/domain/variants/<variant>/` with zero 
    - Expose canonical `gameId` and `GameMode` (`endless` or `levels`).
    - Implement `createRules`, `createScoring`, `createInitialState`, `createProgressModel`, optional `createPieceSource`, and optional capability factories (`undoLimit`, `allowRedo`, `timeLimit`) (`ADR-0006`, `ADR-0007`).
    - Add a barrel export file `lib/domain/variants/<variant>/<variant>.dart`.
-   - If the variant uses levels (e.g., Hexa Fit), load and validate level JSON assets via a builder without hardcoding level definitions in the engine.
+   - If the variant uses levels (e.g., Hexa Fit), never hardcode level definitions in the engine: levels live in the shared catalog document (see step 2.4 and `ADR-0011`).
 
 ### 2. Presentation & Persistence Adapters (`lib/adapters/`) — Pure Dart only
 
@@ -41,12 +41,19 @@ Isolate variant-specific state projection and pure-Dart interaction helpers behi
 2. **Presenter (`<Variant>Presenter extends IVariantPresenter<TState, <Variant>BoardView>`):**
    - Implement `present(TState state, {List<IDomainEvent> lastEvents = const []})` to map domain state and turn events into `<Variant>BoardView`.
    - Override `hasResolutionFeedback(List<IDomainEvent> events)` when a turn's visual feedback window must lock `GameViewState.isResolving` until `completeResolution()` is called (`UC-004 A2`).
-   - `GameViewModel` automatically derives `supportsUndo` / `canUndo` from the assembled engine and executes `undo()` generically via `UndoMoveUseCase` whenever the domain factory enables `undoLimit` (`UC-005`).
+   - `GameViewModel` automatically derives `supportsUndo` / `canUndo` / `canRedo` from the assembled engine and executes `undo()` / `redo()` generically via `UndoMoveUseCase` / `RedoMoveUseCase` whenever the domain factory returns a history from `createHistory()` (`UC-005`, `UC-006`). The shared `GameScreen` shows undo and redo buttons only when `supportsUndo`; whether redo is ever enabled is the history's `allowRedo` policy.
    - Export the presenter and board view from `lib/adapters/adapters.dart`.
 3. **Optional Session State Codec (`lib/adapters/persistence/<variant>_session_state_codec.dart`):**
    - If the variant supports resuming mid-game `SavedSession`s, implement `ISessionStateCodec<TState>` (validating decoded fields and throwing `SavedSessionFormatException` on corrupt payloads) and export it from `lib/adapters/adapters.dart`.
    - `Progress` and per-level `LevelRecord` SQLite persistence work automatically via `ProgressRowMapper` even if no session state codec is registered yet (`SqliteSavedSessionRepository` safely no-ops for unregistered `gameId`s).
-4. **Optional Sound Cues & Event Mapper (`lib/adapters/audio/`) — (`ADR-0010`):**
+   - Level-based variants (`GameMode.levels`) have no `SavedSession` and need no codec: leaving a **Level** mid-play discards the attempt (`ADR-0011`).
+4. **Level catalog section (level-based variants only, `ADR-0011`):**
+   - Add a `"<gameId>": [ level, … ]` section to the single catalog document `assets/levels/levels.json` (`{ "schemaVersion": 1, "games": { … } }`). Every level has a unique `levelId` and `order`, plus the variant's own fields and a `solution` that only tests read.
+   - Implement `ILevelMapper` in `lib/adapters/levels/<variant>_level_mapper.dart`, mapping one entry into the variant's `LevelConfig` (with its `ILevelGoals`) and throwing `FormatException` for invalid entries. `CatalogLevelRepository` (the generic `ILevelCatalogRepository`) then lists levels sorted by `order` and skips invalid or duplicate entries without blocking the rest (`UC-002 E1`).
+   - If the variant's star rule needs per-level goals synchronously, expose them through a domain port backed by `CatalogLevelRepository.cachedGoals` (see `CatalogFitLevelCatalog`).
+   - Add an integration test that loads the real document and replays every stored `solution` through the real engine until `won` (see `test/integration/bundled_fit_levels_test.dart`).
+   - The level list is generic and needs no per-variant code: `HomeScreen` routes every `GameMode.levels` variant to `LevelListScreen` (never by `gameId`), `LoadLevelListUseCase` derives each **Level Status** (`Locked` / `Available` / `Completed`) and the stars from **Progress** and `order`, and `LoadHomeUseCase` puts a `LevelProgressSummary` ("Levels 4/15 · ★ 10/45") on the Home card instead of a best score and resume prompt. `LevelListViewModel.selectLevel` (via `FindLevelUseCase`, owned by `levelListControllerProvider(gameId)`) returns `PlayableLevel` (carrying the level's `IGameConfig`), `LockedLevel` or `UnavailableLevel`; levels are numbered by their catalog `order`, never renumbered (BR-002-3).
+5. **Optional Sound Cues & Event Mapper (`lib/adapters/audio/`) — (`ADR-0010`):**
    - Declare variant-specific `SoundCue` constants (e.g., `static const SoundCue myCue = SoundCue('<variant>.my_cue')`) in `lib/adapters/audio/<variant>_sound_cues.dart` without modifying `SoundCue` in `lib/application/audio/sound_cue.dart`.
    - Implement `ISoundEventMapper` (`List<SoundCue> map(List<IDomainEvent> events)`) in `lib/adapters/audio/<variant>_sound_mapper.dart` and export it from `lib/adapters/adapters.dart`. `AudioGameObserver` automatically coalesces all domain events emitted synchronously in a single turn tick into one batch before invoking your mapper.
    - `EngineSoundMapper` already handles `MoveUndone` (`SoundCue.undo`), `MoveRedone` (`SoundCue.redo`), `Victory` (`SoundCue.victory`), and `GameOver` (`SoundCue.gameOver`) while keeping `MovePlayed` silent, and `GameViewModel` plays `SoundCue.invalidMove` on any domain `Rejection`. Variants without a registered `ISoundEventMapper` degrade silently.
@@ -59,25 +66,31 @@ Bind the typed domain factory and pure-Dart presenter to the shared Flutter shel
    - Add English and Spanish strings for the variant's title, description, rejection messages, and any variant-specific HUD/control labels.
    - Run `flutter gen-l10n` to regenerate `AppLocalizations`.
 2. **UI Adapter (`lib/infrastructure/ui/game/<variant>_ui_adapter.dart`):**
-   - Implement an `IGameSessionController` (including `start`, `playAgain`, `undo`, and `completeResolution`) wrapping `GameViewModel<TCell, TMove, TState, <Variant>BoardView>` (reading only immutable `viewModel.state`—never reaching into the underlying engine).
+   - Implement an `IGameSessionController` (including `start`, `playAgain`, `undo`, `redo`, `startNextLevel`, `refreshElapsed`, `pause`, `resume`, and `completeResolution`; the last five just delegate to the view model) wrapping `GameViewModel<TCell, TMove, TState, <Variant>BoardView>` (reading only immutable `viewModel.state`—never reaching into the underlying engine).
    - Extend `IVariantUiAdapter`:
      - `gameId` — matches the domain factory's canonical `gameId`.
      - `localizedTitle(AppLocalizations l10n)` and `localizedDescription(AppLocalizations l10n)` — consumed automatically by `HomeScreen`, `GameScreen`, and `localizedVariantCopy(...)` with zero `switch (gameId)` statements.
-     - `createController(WidgetRef ref)` — wires `StartGameUseCase` (passing `observerFactory` with `AudioGameObserver` using `audioServiceProvider` and `soundEventMapperRegistryProvider`), `SubmitMoveUseCase`, `UndoMoveUseCase`, `GameViewModel` (with `audioService`), and `<Variant>Presenter` from root Riverpod providers.
+     - `createController(WidgetRef ref)` — wires `StartGameUseCase` (passing `observerFactory` with `AudioGameObserver` using `audioServiceProvider` and `soundEventMapperRegistryProvider`), `SubmitMoveUseCase`, `UndoMoveUseCase`, `RedoMoveUseCase`, `GameViewModel` (with `audioService`), and `<Variant>Presenter` from root Riverpod providers.
      - `buildPlayArea(BuildContext context, IGameSessionController controller, GameViewState<Object?> state)` — mounts the shared `HexBoardWidget` (`ADR-0005`, supporting optional `cellLabels` / `cellLabelColors` for numeric/symbolic tile variants like Hexa Merge) and variant-specific controls/gestures.
      - Optional `localizeRejection(AppLocalizations l10n, Rejection rejection)` — returns variant-specific localized copy for domain `Rejection`s (e.g., Hexa Lines piece placement vs. Hexa Merge blocked slide); defaults to `null` so `GameScreen` falls back to variant-neutral copy.
      - Optional `buildHudAccessory(BuildContext context, IGameSessionController controller)` — returns an optional variant HUD badge (e.g., Hexa Lines `Streak` badge or Hexa Merge `Target` tile badge) rendered inside the shared `GameScreen` HUD bar; defaults to `null`.
+   - `IGameSessionController.start({resume, config})` receives the `IGameConfig` to play: `null` for endless variants, the selected `PlayableLevel.config` for level-based ones (`HomeScreen` opens `GameScreen(gameId, config)` from `LevelListScreen`, never by `gameId`). `GameViewModel.playAgain()` replays the started config, so retrying a **Level** restarts that level.
+   - Timed variants (`isTimed`) must pass an `IClock` to `GameViewModel.start`; read it from `clockProvider` (`StopwatchClock` in production, a manual clock in tests).
+   - Level-based variants pass no `PersistSessionUseCase` / `ISavedSessionRepository`, so leaving a **Level** mid-play discards the attempt (see `HexaFitUiAdapter`).
+   - Level HUD and victory screen (`UC-010`, `UC-011`) are generic. Pass `locateLevelUseCase` (`locateLevelUseCaseProvider`) and `findLevelUseCase` (`findLevelUseCaseProvider`) to `GameViewModel`, and it fills `GameViewState.level` (`GameLevelView`) when the started config is a `LevelConfig`: level number and next level come from the catalog via `LocateLevelUseCase`, and **Par** comes from the level's goals when they implement the domain capability `IParGoals` (`parMoves`, `parTime`). `GameScreen` then shows level / time / moves against **Par** (warning color once exceeded, clock refreshed every second through `refreshElapsed`) instead of score / best, and the result overlay shows stars, time and moves against **Par**, a new-record badge, and Next level / Retry / Levels. Stars and the badge come from `RecordGameResultOutput.levelRecord` / `isNewLevelRecord`, i.e. from the variant's own `IProgressModel` and star rule. Endless sessions keep `level == null` and the unchanged score HUD and overlay.
    - `GameScreen` automatically shows or hides the AppBar Undo control based on `GameViewState.supportsUndo` / `canUndo` and delegates taps to `IGameSessionController.undo()`.
+   - Pause is generic (`UC-007`): `GameViewModel.pause()` / `resume()` delegate to the engine (which freezes `ITimed` elapsed time) and expose `GameViewState.isPaused`. `GameScreen` shows the AppBar Pause control only during active play, hides the play area behind a Resume / Exit menu while paused, and auto-pauses on app background. Variants need no pause code; the play area is kept mounted (hidden) so its widget state survives Resume.
 3. **Offline Audio Assets (`assets/audio/` & `tool/generate_audio_assets.py`):**
    - Add deterministic `.wav` asset generators to `tool/generate_audio_assets.py` and run it to write bundled files under `assets/audio/`.
    - Register each new `SoundCue -> 'audio/<file>.wav'` mapping in `soundAssetRegistryProvider` (`SoundAssetRegistry`). Unregistered cues degrade silently without throwing.
 4. **Composition-Root Registration (`lib/infrastructure/di/providers.dart`):**
    - Register `<Variant>Factory()` in `gameVariantRegistryProvider`.
+   - For level-based variants, add `const <Variant>LevelMapper()` to the mappers of `catalogLevelRepositoryProvider`; the bundled document is read through `ILevelDocumentSource` (`BundledLevelDocumentSource`, overridable in tests via `levelDocumentSourceProvider`).
    - Register `<Variant>UiAdapter()` in `variantUiRegistryProvider`.
    - If the variant implements `ISessionStateCodec<TState>`, register `const <Variant>SessionStateCodec()` in `sessionStateCodecRegistryProvider`.
    - If the variant implements `ISoundEventMapper`, register `<Variant>SoundMapper()` by `gameId` in `soundEventMapperRegistryProvider` (`SoundEventMapperRegistry`).
 
-Once registered in those providers, the variant automatically appears on `HomeScreen`, persists `Progress` / `LevelRecord`s and resumable `SavedSession`s in SQLite (`ADR-0009`), participates in progress/resume/undo flows (`LoadHomeUseCase`, `PersistSessionUseCase`, `RecordGameResultUseCase`, `UndoMoveUseCase`), and launches into the shared `GameScreen` shell.
+Once registered in those providers, the variant automatically appears on `HomeScreen`, persists `Progress` / `LevelRecord`s and resumable `SavedSession`s in SQLite (`ADR-0009`), participates in progress/resume/undo flows (`LoadHomeUseCase`, `PersistSessionUseCase`, `RecordGameResultUseCase`, `UndoMoveUseCase`, `RedoMoveUseCase`), and launches into the shared `GameScreen` shell.
 
 ---
 

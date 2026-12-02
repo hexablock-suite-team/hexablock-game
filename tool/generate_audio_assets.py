@@ -297,6 +297,32 @@ def _synthesize_tile_merge() -> list[float]:
     return first + second
 
 
+def _synthesize_fit_piece_rotate() -> list[float]:
+    """Crisp mechanical click-tick (~55 ms) for Hexa Fit 60-degree rotation."""
+    return _render_tone_step(
+        duration_s=0.055,
+        start_freq=680.0,
+        end_freq=920.0,
+        decay_rate=52.0,
+        amplitude=0.34,
+        overtone_ratio=1.5,
+        overtone_mix=0.28,
+    )
+
+
+def _synthesize_fit_piece_remove() -> list[float]:
+    """Soft airy upward unpop (~70 ms) when returning a placed Hexa Fit piece."""
+    return _render_tone_step(
+        duration_s=0.070,
+        start_freq=300.0,
+        end_freq=540.0,
+        decay_rate=32.0,
+        amplitude=0.36,
+        overtone_ratio=1.5,
+        overtone_mix=0.20,
+    )
+
+
 ASSET_GENERATORS: dict[str, Callable[[], list[float]]] = {
     "ui_tap.wav": _synthesize_ui_tap,
     "undo.wav": _synthesize_undo,
@@ -311,6 +337,8 @@ ASSET_GENERATORS: dict[str, Callable[[], list[float]]] = {
     "combo_clear.wav": _synthesize_combo_clear,
     "tile_slide.wav": _synthesize_tile_slide,
     "tile_merge.wav": _synthesize_tile_merge,
+    "fit_piece_rotate.wav": _synthesize_fit_piece_rotate,
+    "fit_piece_remove.wav": _synthesize_fit_piece_remove,
 }
 
 

@@ -70,6 +70,7 @@ export 'engine/progress/game_result.dart';
 export 'engine/progress/high_score_progress.dart';
 export 'engine/progress/level_record.dart';
 export 'engine/progress/level_stars_progress.dart';
+export 'engine/progress/par_goals.dart';
 export 'engine/progress/progress.dart';
 export 'engine/progress/progress_model.dart';
 export 'engine/progress/star_rule.dart';

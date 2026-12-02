@@ -124,23 +124,34 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Build release APK
+      - name: Build release APKs
         # NOTE: Release builds currently use the debug signing config in
         # android/app/build.gradle.kts. Wire keystore secrets here before
         # distributing via Google Play.
-        run: flutter build apk --release
+        run: flutter build apk --release --split-per-abi
 
-      - name: Package versioned APK and SHA-256 checksum
+      - name: Package versioned APKs and SHA-256 checksums
         env:
           TAG: ${{ steps.meta.outputs.tag }}
         run: |
           set -euo pipefail
+          shopt -s nullglob
           mkdir -p dist
-          cp build/app/outputs/flutter-apk/app-release.apk "dist/hexablock-${TAG}.apk"
-          (cd dist && sha256sum "hexablock-${TAG}.apk" > SHA256SUMS.txt)
+          APKS=(build/app/outputs/flutter-apk/app-*-release.apk)
+          if [ "${#APKS[@]}" -eq 0 ]; then
+            echo "::error::No split release APKs found in build/app/outputs/flutter-apk/."
+            exit 1
+          fi
+          for apk in "${APKS[@]}"; do
+            base="$(basename "$apk")"
+            abi="${base#app-}"
+            abi="${abi%-release.apk}"
+            cp "$apk" "dist/hexablock-${TAG}-${abi}.apk"
+          done
+          (cd dist && sha256sum hexablock-*.apk > SHA256SUMS.txt)
           cat dist/SHA256SUMS.txt
 
-      - name: Upload release APK workflow artifact
+      - name: Upload release APK workflow artifacts
         uses: actions/upload-artifact@v4
         with:
           name: hexablock-release-${{ steps.meta.outputs.tag }}
@@ -156,13 +167,15 @@ jobs:
           TARGET_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
+          shopt -s nullglob
+          ASSETS=(dist/hexablock-*.apk dist/SHA256SUMS.txt)
           FLAGS=(--generate-notes --title "HexaBlock ${TAG}" --target "${TARGET_SHA}")
           if [ "$IS_PRERELEASE" = "true" ]; then
             FLAGS+=(--prerelease)
           fi
 
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "dist/hexablock-${TAG}.apk" dist/SHA256SUMS.txt --clobber
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber
           else
-            gh release create "$TAG" "dist/hexablock-${TAG}.apk" dist/SHA256SUMS.txt "${FLAGS[@]}"
+            gh release create "$TAG" "${ASSETS[@]}" "${FLAGS[@]}"
           fi

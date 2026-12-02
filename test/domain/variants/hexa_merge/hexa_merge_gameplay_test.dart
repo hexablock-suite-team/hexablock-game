@@ -747,7 +747,7 @@ void main() {
     );
   });
 
-  group('Hexa Merge — single-step undo without redo & RNG snapshot restore', () {
+  group('Hexa Merge — single-step undo and redo & RNG snapshot restore', () {
     test(
       'should_restore_prior_state_and_rng_snapshot_for_identical_replay_when_undo_is_called',
       () {
@@ -761,7 +761,7 @@ void main() {
         );
         final beforeTurn = scenario.session;
 
-        // When — play a slide, undo it, try second undo/redo, then replay
+        // When — play a slide, undo it, try a second undo, then replay
         final firstAttempt = scenario.play(const Slide(HexDirection.e));
         final firstSpawn = firstAttempt.events
             .whereType<TileSpawned<Tile>>()
@@ -775,7 +775,6 @@ void main() {
         final canUndoAfterUndo = scenario.undoable!.canUndo;
         final canRedoAfterUndo = scenario.undoable!.canRedo;
         final secondUndo = scenario.undo();
-        final redoResult = scenario.redo();
         final undoEventsAfterUndo = scenario.events
             .whereType<MoveUndone>()
             .toList();
@@ -791,9 +790,8 @@ void main() {
         expect(undone, isTrue);
         expect(sessionAfterUndo, equals(beforeTurn));
         expect(canUndoAfterUndo, isFalse);
-        expect(canRedoAfterUndo, isFalse);
+        expect(canRedoAfterUndo, isTrue);
         expect(secondUndo, isFalse);
-        expect(redoResult, isFalse);
         expect(undoEventsAfterUndo, hasLength(1));
         expect(replaySpawn, equals(firstSpawn));
         expect(scenario.session, equals(stateAfterFirst));
@@ -827,7 +825,59 @@ void main() {
         expect(sessionAfterUndo, equals(sessionAfterMove1));
         expect(secondUndo, isFalse);
         expect(scenario.undoable!.canUndo, isFalse);
+        expect(scenario.undoable!.canRedo, isTrue);
+      },
+    );
+
+    test(
+      'should_restore_post_move_state_with_spawned_tile_when_redo_follows_undo',
+      () {
+        // Given — a slide that merges and spawns, then undone
+        final scenario = stagedScenario(
+          board: BoardBuilder.hex<Tile>(radius: 2).withCells({
+            const Coord(1, 0): Tile(2),
+            const Coord(2, 0): Tile(2),
+          }).buildHex(),
+          seed: 77,
+        );
+        scenario.play(const Slide(HexDirection.e));
+        final stateAfterMove = scenario.session;
+        scenario.undo();
+
+        // When
+        final redone = scenario.redo();
+        final secondRedo = scenario.redo();
+
+        // Then — exact post-move session (score, spawned tile, move count)
+        expect(redone, isTrue);
+        expect(scenario.session, equals(stateAfterMove));
+        expect(secondRedo, isFalse);
         expect(scenario.undoable!.canRedo, isFalse);
+        expect(scenario.undoable!.canUndo, isTrue);
+        expect(scenario.events.whereType<MoveRedone>(), hasLength(1));
+      },
+    );
+
+    test(
+      'should_clear_redo_when_a_new_slide_is_played_after_undo',
+      () {
+        // Given
+        final scenario = stagedScenario(
+          board: BoardBuilder.hex<Tile>(radius: 2).withCells({
+            const Coord(0, 0): Tile(2),
+          }).buildHex(),
+          seed: 21,
+        );
+        scenario.play(const Slide(HexDirection.e));
+        scenario.undo();
+
+        // When
+        final newMove = scenario.play(const Slide(HexDirection.w));
+
+        // Then
+        expect(newMove.accepted, isTrue);
+        expect(scenario.undoable!.canRedo, isFalse);
+        expect(scenario.redo(), isFalse);
       },
     );
   });

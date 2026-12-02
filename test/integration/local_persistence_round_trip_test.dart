@@ -1,11 +1,16 @@
+import 'dart:io';
+
 import 'package:hexa/adapters/adapters.dart';
 import 'package:hexa/application/application.dart';
 import 'package:hexa/domain/domain.dart';
+import 'package:hexa/domain/variants/hexa_fit/hexa_fit.dart';
 import 'package:hexa/domain/variants/hexa_lines/hexa_lines.dart';
 import 'package:hexa/domain/variants/hexa_merge/hexa_merge.dart';
 import 'package:test/test.dart';
 
+import '../_support/fakes/fake_clock.dart';
 import '../_support/fakes/fake_seed_generator.dart';
+import '../_support/fakes/in_memory_level_document_source.dart';
 
 /// In-memory row-backed [IProgressRepository] exercising the real
 /// [ProgressRowMapper] serialization/deserialization boundary without booting
@@ -568,6 +573,178 @@ void main() {
         // Then
         expect(await sessionRepo.hasSavedSession('hexa_fit'), isFalse);
         expect(await sessionRepo.load<String>('hexa_fit'), isNull);
+      },
+    );
+
+    test(
+      'should_persist_hexa_fit_level_record_and_unlock_next_level_when_solved_and_reloaded_from_rows',
+      () async {
+        // Given — Real bundled level catalog + HexaFitFactory wired to row-backed persistence
+        final catalogRepo = CatalogLevelRepository(
+          source: InMemoryLevelDocumentSource(
+            File('assets/levels/levels.json').readAsStringSync(),
+          ),
+          mappers: const <ILevelMapper>[HexaFitLevelMapper()],
+        );
+        final fitFactory = HexaFitFactory(
+          catalog: CatalogFitLevelCatalog(repository: catalogRepo),
+        );
+        variantRegistry.register(fitFactory);
+
+        final level1Config = await FindLevelUseCase(
+          catalogRepository: catalogRepo,
+        )((gameId: HexaFitFactory.defaultGameId, levelId: 'hexa_fit_01'));
+        expect(level1Config, isNotNull);
+
+        final clock = FakeClock();
+        final startUseCase = StartGameUseCase<PieceId, FitMove, FitState>(
+          progressRepository: progressRepo,
+          seedGenerator: FakeSeedGenerator(const <int>[1]),
+        );
+        final submitUseCase = SubmitMoveUseCase<PieceId, FitMove, FitState>(
+          recordGameResultUseCase: recordResult,
+        );
+        final loadLevels = LoadLevelListUseCase(
+          catalogRepository: catalogRepo,
+          progressRepository: progressRepo,
+        );
+        final loadHome = LoadHomeUseCase(
+          registry: variantRegistry,
+          progressRepository: progressRepo,
+          savedSessionRepository: sessionRepo,
+          levelCatalogRepository: catalogRepo,
+        );
+
+        // When — Play and solve bundled level 1 within Par, then reload Home and Level List
+        final started = await startUseCase(
+          StartGameInput<PieceId, FitMove, FitState>(
+            factory: fitFactory,
+            config: level1Config,
+            clock: clock,
+          ),
+        );
+        clock.advance(const Duration(seconds: 12));
+        for (final move in const <FitMove>[
+          FitPlacePiece(pieceId: PieceId(0), origin: Coord(-1, -1)),
+          FitPlacePiece(pieceId: PieceId(1), origin: Coord(0, -1)),
+          FitPlacePiece(pieceId: PieceId(2), origin: Coord(0, 0)),
+        ]) {
+          await submitUseCase(
+            SubmitMoveInput<PieceId, FitMove, FitState>(
+              runningGame: started.runningGame,
+              move: move,
+            ),
+          );
+        }
+
+        final levelList = await loadLevels(HexaFitFactory.defaultGameId);
+        final home = await loadHome();
+
+        // Then — Level 1 persisted with 3 stars, Level 2 unlocked, Level 3 locked, no SavedSession
+        expect(started.runningGame.session.status, equals(GameStatus.won));
+        expect(levelList.levels[0].levelId, equals('hexa_fit_01'));
+        expect(levelList.levels[0].status, equals(LevelStatus.completed));
+        expect(levelList.levels[0].stars, equals(3));
+        expect(levelList.levels[1].levelId, equals('hexa_fit_02'));
+        expect(levelList.levels[1].status, equals(LevelStatus.available));
+        expect(levelList.levels[2].levelId, equals('hexa_fit_03'));
+        expect(levelList.levels[2].status, equals(LevelStatus.locked));
+
+        final fitSummary = home.variants.firstWhere(
+          (v) => v.gameId == HexaFitFactory.defaultGameId,
+        );
+        expect(fitSummary.hasSavedSession, isFalse);
+        expect(fitSummary.levelProgress?.completedCount, equals(1));
+        expect(fitSummary.levelProgress?.earnedStars, equals(3));
+        expect(
+          await sessionRepo.hasSavedSession(HexaFitFactory.defaultGameId),
+          isFalse,
+        );
+        expect(
+          sessionRepo.containsRawRow(HexaFitFactory.defaultGameId),
+          isFalse,
+        );
+      },
+    );
+
+    test(
+      'should_preserve_monotonic_hexa_fit_level_record_across_retries_when_persisted_through_progress_row_mapper',
+      () async {
+        // Given — Bundled hexa_fit_01 (parMoves: 4, parTime: 35s)
+        final catalogRepo = CatalogLevelRepository(
+          source: InMemoryLevelDocumentSource(
+            File('assets/levels/levels.json').readAsStringSync(),
+          ),
+          mappers: const <ILevelMapper>[HexaFitLevelMapper()],
+        );
+        final fitFactory = HexaFitFactory(
+          catalog: CatalogFitLevelCatalog(repository: catalogRepo),
+        );
+        final level1Config = await FindLevelUseCase(
+          catalogRepository: catalogRepo,
+        )((gameId: HexaFitFactory.defaultGameId, levelId: 'hexa_fit_01'));
+        final startUseCase = StartGameUseCase<PieceId, FitMove, FitState>(
+          progressRepository: progressRepo,
+          seedGenerator: FakeSeedGenerator(const <int>[1]),
+        );
+        final submitUseCase = SubmitMoveUseCase<PieceId, FitMove, FitState>(
+          recordGameResultUseCase: recordResult,
+        );
+
+        Future<void> solveLevel({
+          required int elapsedSeconds,
+          required int extraRotationPairs,
+        }) async {
+          final clock = FakeClock();
+          final started = await startUseCase(
+            StartGameInput<PieceId, FitMove, FitState>(
+              factory: fitFactory,
+              config: level1Config,
+              clock: clock,
+            ),
+          );
+          clock.advance(Duration(seconds: elapsedSeconds));
+          final moves = <FitMove>[
+            for (var i = 0; i < extraRotationPairs; i++) ...const <FitMove>[
+              FitRotatePiece(pieceId: PieceId(0), steps: 1),
+              FitRotatePiece(pieceId: PieceId(0), steps: -1),
+            ],
+            const FitPlacePiece(pieceId: PieceId(0), origin: Coord(-1, -1)),
+            const FitPlacePiece(pieceId: PieceId(1), origin: Coord(0, -1)),
+            const FitPlacePiece(pieceId: PieceId(2), origin: Coord(0, 0)),
+          ];
+          for (final move in moves) {
+            await submitUseCase(
+              SubmitMoveInput<PieceId, FitMove, FitState>(
+                runningGame: started.runningGame,
+                move: move,
+              ),
+            );
+          }
+        }
+
+        // When — Run 1: 5 moves (> par 4), 20s (<= par 35s) -> 2 stars
+        await solveLevel(elapsedSeconds: 20, extraRotationPairs: 1);
+        // Run 2: 3 moves (<= par 4), 50s (> par 35s) -> 2 stars
+        await solveLevel(elapsedSeconds: 50, extraRotationPairs: 0);
+        // Run 3: 3 moves (<= par 4), 25s (<= par 35s) -> 3 stars; keeps monotonic bestElapsed 20s
+        await solveLevel(elapsedSeconds: 25, extraRotationPairs: 0);
+
+        final stored = await progressRepo.get(HexaFitFactory.defaultGameId);
+
+        // Then
+        expect(stored, isNotNull);
+        expect(
+          stored!.levelRecords['hexa_fit_01'],
+          equals(
+            const LevelRecord(
+              stars: 3,
+              bestScore: 8,
+              bestMoves: 3,
+              bestElapsed: Duration(seconds: 20),
+            ),
+          ),
+        );
       },
     );
   });
