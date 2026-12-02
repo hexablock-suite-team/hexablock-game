@@ -4,6 +4,7 @@ import 'package:test/test.dart';
 
 import '../_support/builders/board_builder.dart';
 import '../_support/fakes/fake_cell.dart';
+import '../_support/fakes/fake_level_catalog_repository.dart';
 import '../_support/fakes/fake_progress_repository.dart';
 import '../_support/fakes/fake_saved_session_repository.dart';
 import '../_support/fakes/fake_state.dart';
@@ -138,6 +139,86 @@ void main() {
         // Then
         expect(summary.progressLoadFailed, isFalse);
         expect(summary.variants.single.hasSavedSession, isFalse);
+      },
+    );
+
+    test('should_summarize_completed_levels_and_stars_and_skip_resume_when_variant_is_level_based', () async {
+      // Given
+      final registry = GameVariantRegistry()
+        ..register(
+          const _FakeVariant(gameId: 'fake_endless', mode: GameMode.endless),
+        )
+        ..register(
+          const _FakeVariant(gameId: 'fake_levels', mode: GameMode.levels),
+        );
+      LevelRecord record(int stars) => LevelRecord(
+        stars: stars,
+        bestScore: 50,
+        bestMoves: 4,
+        bestElapsed: const Duration(seconds: 12),
+      );
+      final useCase = LoadHomeUseCase(
+        registry: registry,
+        progressRepository: FakeProgressRepository(
+          initial: <String, Progress>{
+            'fake_levels': Progress(
+              gameId: 'fake_levels',
+              bestScore: 50,
+              levelRecords: {
+                'fake_levels_1': record(3),
+                'fake_levels_2': record(2),
+              },
+            ),
+          },
+        ),
+        levelCatalogRepository: FakeLevelCatalogRepository.numbered(
+          'fake_levels',
+          15,
+        ),
+      );
+
+      // When
+      final summary = await useCase(const NoParams());
+
+      // Then
+      final endless = summary.variants.first;
+      final levels = summary.variants.last;
+      expect(endless.levelProgress, isNull);
+      expect(
+        levels.levelProgress,
+        const LevelProgressSummary(
+          completedCount: 2,
+          levelCount: 15,
+          earnedStars: 5,
+        ),
+      );
+      expect(levels.levelProgress!.maxStars, 45);
+      expect(levels.hasSavedSession, isFalse);
+    });
+
+    test(
+      'should_flag_load_failure_and_omit_level_summary_when_level_catalog_cannot_be_read',
+      () async {
+        // Given
+        final registry = GameVariantRegistry()
+          ..register(
+            const _FakeVariant(gameId: 'fake_levels', mode: GameMode.levels),
+          );
+        final useCase = LoadHomeUseCase(
+          registry: registry,
+          progressRepository: FakeProgressRepository(),
+          levelCatalogRepository: FakeLevelCatalogRepository(
+            readError: StateError('asset missing'),
+          ),
+        );
+
+        // When
+        final summary = await useCase(const NoParams());
+
+        // Then
+        expect(summary.progressLoadFailed, isTrue);
+        expect(summary.variants.single.gameId, 'fake_levels');
+        expect(summary.variants.single.levelProgress, isNull);
       },
     );
   });
