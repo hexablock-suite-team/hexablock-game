@@ -34,6 +34,28 @@ Future<HexaFitRobot> _openFirstLevel(
 void main() {
   group('Hexa Fit play', () {
     testWidgets(
+      'should_show_redo_button_and_replay_rotation_when_redo_is_tapped_after_undo',
+      (tester) async {
+        // Given — a rotated pool piece, then undone
+        final robot = await _openFirstLevel(tester);
+        final undo = find.byKey(const Key('game_undo_button'));
+        final redo = find.byKey(const Key('game_redo_button'));
+        expect(redo, findsOneWidget);
+        expect(tester.widget<IconButton>(redo).onPressed, isNull);
+        await robot.tapPoolPiece(0);
+        await robot.tapAndSettle(undo);
+        expect(robot.poolPieceOffsets(0), _east);
+
+        // When
+        await robot.tapAndSettle(redo);
+
+        // Then
+        expect(robot.poolPieceOffsets(0), _southEast);
+        expect(tester.widget<IconButton>(redo).onPressed, isNull);
+      },
+    );
+
+    testWidgets(
       'should_complete_level_and_unlock_the_next_when_pieces_are_rotated_placed_removed_and_shape_covered',
       (tester) async {
         // Given — level 1 opened from the level list

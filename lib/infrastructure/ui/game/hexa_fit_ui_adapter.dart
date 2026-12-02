@@ -81,6 +81,11 @@ final class HexaFitSessionController implements IGameSessionController {
   }
 
   @override
+  Future<void> redo() async {
+    await viewModel.redo();
+  }
+
+  @override
   Future<bool> startNextLevel() => viewModel.startNextLevel();
 
   @override

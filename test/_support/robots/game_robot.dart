@@ -102,6 +102,13 @@ final class GameRobot {
     await tester.pumpAndSettle();
   }
 
+  Finder get redoButton => find.byKey(const Key('game_redo_button'));
+
+  Future<void> tapRedo() async {
+    await tester.tap(redoButton);
+    await tester.pumpAndSettle();
+  }
+
   Finder get scoreValue => find.byKey(const Key('game_hud_score'));
 
   Finder get bestScoreValue => find.byKey(const Key('game_hud_best_score'));

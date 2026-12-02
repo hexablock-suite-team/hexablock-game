@@ -84,6 +84,11 @@ final class HexaMergeSessionController implements IGameSessionController {
   }
 
   @override
+  Future<void> redo() async {
+    await viewModel.redo();
+  }
+
+  @override
   Future<bool> startNextLevel() => viewModel.startNextLevel();
 
   @override
@@ -207,6 +212,9 @@ final class HexaMergeUiAdapter extends IVariantUiAdapter {
           startGameUseCase: startGameUseCase,
           submitMoveUseCase: submitMoveUseCase,
           undoMoveUseCase: undoMoveUseCase,
+          redoMoveUseCase: RedoMoveUseCase<Tile, Slide, MergeState<Tile>>(
+            persistSessionUseCase: persistSessionUseCase,
+          ),
           presenter: _presenter,
         );
     return HexaMergeSessionController(viewModel: viewModel);

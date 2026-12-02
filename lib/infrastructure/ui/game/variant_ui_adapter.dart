@@ -29,6 +29,10 @@ abstract interface class IGameSessionController {
   /// variant (`UC-005`).
   Future<void> undo();
 
+  /// Replays the most recently undone move when supported by the active
+  /// variant (`UC-006`).
+  Future<void> redo();
+
   /// Starts the **Level** after the current one (`UC-011`); `false` when
   /// there is none or it cannot be loaded (`UC-011 A1`, `UC-011 E1`).
   Future<bool> startNextLevel();

@@ -152,6 +152,19 @@ final class _GameScreenState extends ConsumerState<GameScreen> {
                   ? () => unawaited(controller.undo())
                   : null,
             ),
+          if (controller != null && state != null && state.supportsUndo)
+            IconButton(
+              key: const Key('game_redo_button'),
+              icon: const Icon(Icons.redo_rounded),
+              tooltip: l10n.redoTooltip,
+              onPressed:
+                  state.canRedo &&
+                      !state.isResolving &&
+                      !state.isLoading &&
+                      state.status == GameStatus.playing
+                  ? () => unawaited(controller.redo())
+                  : null,
+            ),
         ],
       ),
       body: SafeArea(

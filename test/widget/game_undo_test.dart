@@ -227,6 +227,185 @@ void main() {
       },
     );
   });
+
+  group('GameScreen generic redo', () {
+    testWidgets(
+      'should_hide_redo_button_when_playing_non_undoable_hexa_lines',
+      (tester) async {
+        // Given
+        final robot = GameRobot(tester);
+
+        // When
+        await robot.pumpApp(
+          progressRepository: FakeProgressRepository(),
+          seedGenerator: FakeSeedGenerator(const [42]),
+          locale: const Locale('en'),
+        );
+        await robot.openVariantFromHome('hexa_lines');
+        await robot.placePieceByTap(0, const Coord(0, 0));
+        await tester.pumpAndSettle();
+
+        // Then
+        expect(robot.undoButton, findsNothing);
+        expect(robot.redoButton, findsNothing);
+      },
+    );
+
+    testWidgets(
+      'should_show_redo_button_disabled_with_empty_redo_history_when_playing_hexa_merge',
+      (tester) async {
+        // Given
+        final robot = GameRobot(tester);
+
+        // When
+        await robot.pumpApp(
+          progressRepository: FakeProgressRepository(),
+          seedGenerator: FakeSeedGenerator(const [42]),
+          locale: const Locale('en'),
+        );
+        await robot.openVariantFromHome('hexa_merge');
+
+        // Then
+        expect(robot.undoButton, findsOneWidget);
+        expect(robot.redoButton, findsOneWidget);
+        final redo = tester.widget<IconButton>(robot.redoButton);
+        expect(redo.tooltip, 'Redo');
+        expect(redo.onPressed, isNull);
+      },
+    );
+
+    testWidgets(
+      'should_replay_undone_move_and_disable_redo_when_redo_is_tapped',
+      (tester) async {
+        // Given — Undoable fake variant after one move and one undo
+        final savedSessionRepo = FakeSavedSessionRepository();
+        final factory = _createUndoableFakeFactory();
+        final registry = GameVariantRegistry()..register(factory);
+        final uiRegistry = VariantUiRegistry()
+          ..register(_FakeUndoableUiAdapter(factory: factory));
+        final robot = GameRobot(tester);
+        await robot.pumpApp(
+          progressRepository: FakeProgressRepository(),
+          savedSessionRepository: savedSessionRepo,
+          seedGenerator: FakeSeedGenerator(const [42]),
+          registry: registry,
+          uiRegistry: uiRegistry,
+          locale: const Locale('en'),
+        );
+        await robot.openVariantFromHome(factory.gameId);
+        await tester.tap(find.byKey(const Key('fake_place_move_button')));
+        await tester.pumpAndSettle();
+        await robot.tapUndo();
+        expect(find.text('cells:0'), findsOneWidget);
+        expect(
+          tester.widget<IconButton>(robot.redoButton).onPressed,
+          isNotNull,
+        );
+
+        // When
+        await robot.tapRedo();
+
+        // Then — Move replayed, redo exhausted, undo available, checkpoint back
+        expect(
+          find.descendant(of: robot.scoreValue, matching: find.text('20')),
+          findsOneWidget,
+        );
+        expect(find.text('cells:1'), findsOneWidget);
+        expect(tester.widget<IconButton>(robot.redoButton).onPressed, isNull);
+        expect(
+          tester.widget<IconButton>(robot.undoButton).onPressed,
+          isNotNull,
+        );
+        expect(await savedSessionRepo.hasSavedSession(factory.gameId), isTrue);
+      },
+    );
+
+    testWidgets('should_render_spanish_redo_tooltip_when_locale_is_es', (
+      tester,
+    ) async {
+      // Given
+      final factory = _createUndoableFakeFactory();
+      final registry = GameVariantRegistry()..register(factory);
+      final uiRegistry = VariantUiRegistry()
+        ..register(_FakeUndoableUiAdapter(factory: factory));
+      final robot = GameRobot(tester);
+
+      // When
+      await robot.pumpApp(
+        progressRepository: FakeProgressRepository(),
+        seedGenerator: FakeSeedGenerator(const [42]),
+        registry: registry,
+        uiRegistry: uiRegistry,
+        locale: const Locale('es'),
+      );
+      await robot.openVariantFromHome(factory.gameId);
+
+      // Then
+      expect(tester.widget<IconButton>(robot.redoButton).tooltip, 'Rehacer');
+    });
+
+    testWidgets(
+      'should_enable_redo_only_when_can_redo_while_playing_and_idle',
+      (tester) async {
+        // Given
+        final controller = _ControllableUndoSessionController();
+        final factory = _createUndoableFakeFactory();
+        final registry = GameVariantRegistry()..register(factory);
+        final uiRegistry = VariantUiRegistry()
+          ..register(
+            _ControllableUndoUiAdapter(
+              gameId: factory.gameId,
+              controller: controller,
+            ),
+          );
+        final robot = GameRobot(tester);
+        await robot.pumpApp(
+          progressRepository: FakeProgressRepository(),
+          seedGenerator: FakeSeedGenerator(const [42]),
+          registry: registry,
+          uiRegistry: uiRegistry,
+          locale: const Locale('en'),
+        );
+        await robot.openVariantFromHome(factory.gameId);
+
+        GameViewState<Object?> stateWith({
+          bool canRedo = true,
+          bool isLoading = false,
+          bool isResolving = false,
+          GameStatus status = GameStatus.playing,
+        }) => GameViewState<Object?>(
+          gameId: factory.gameId,
+          supportsUndo: true,
+          canRedo: canRedo,
+          isLoading: isLoading,
+          isResolving: isResolving,
+          status: status,
+          boardView: const Object(),
+        );
+        final cases = <(String, GameViewState<Object?>, bool)>[
+          ('empty redo history', stateWith(canRedo: false), false),
+          ('loading', stateWith(isLoading: true), false),
+          ('resolving', stateWith(isResolving: true), false),
+          ('won', stateWith(status: GameStatus.won), false),
+          ('lost', stateWith(status: GameStatus.lost), false),
+          ('playing with redo history', stateWith(), true),
+        ];
+
+        for (final (label, state, expectedEnabled) in cases) {
+          // When
+          controller.emit(state);
+          await tester.pump();
+
+          // Then
+          expect(
+            tester.widget<IconButton>(robot.redoButton).onPressed != null,
+            expectedEnabled,
+            reason: label,
+          );
+        }
+      },
+    );
+  });
 }
 
 StubVariantFactory<FakeCell, FakeMove, FakeState> _createUndoableFakeFactory() {
@@ -237,8 +416,7 @@ StubVariantFactory<FakeCell, FakeMove, FakeState> _createUndoableFakeFactory() {
     scoring: const FixedScoringPolicy(20),
     initialStateBuilder: (_) =>
         FakeState(board: BoardBuilder.hex<FakeCell>(radius: 1).build()),
-    historyBuilder: () =>
-        BoundedUndoHistory<FakeState>(limit: 1, allowRedo: false),
+    historyBuilder: () => BoundedUndoHistory<FakeState>(limit: 1),
   );
 }
 
@@ -296,6 +474,11 @@ final class _FakeUndoableSessionController implements IGameSessionController {
   }
 
   @override
+  Future<void> redo() async {
+    await viewModel.redo();
+  }
+
+  @override
   Future<bool> startNextLevel() async => false;
 
   @override
@@ -347,6 +530,9 @@ final class _FakeUndoableUiAdapter extends IVariantUiAdapter {
             persistSessionUseCase: persistUseCase,
           ),
           undoMoveUseCase: UndoMoveUseCase<FakeCell, FakeMove, FakeState>(
+            persistSessionUseCase: persistUseCase,
+          ),
+          redoMoveUseCase: RedoMoveUseCase<FakeCell, FakeMove, FakeState>(
             persistSessionUseCase: persistUseCase,
           ),
           presenter: const _FakeBoardPresenter(),
@@ -423,6 +609,9 @@ final class _ControllableUndoSessionController
 
   @override
   Future<void> undo() async {}
+
+  @override
+  Future<void> redo() async {}
 
   @override
   Future<bool> startNextLevel() async => false;
