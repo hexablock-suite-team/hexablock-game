@@ -1,3 +1,4 @@
+import 'package:hexa/application/application.dart';
 import 'package:hexa/domain/domain.dart';
 
 /// Immutable presentation summary for one registered [IGameVariant] on Home.
@@ -8,12 +9,16 @@ final class VariantSummaryView {
   final bool hasRecord;
   final bool hasSavedSession;
 
+  /// Catalog completion for [GameMode.levels] variants; `null` otherwise.
+  final LevelProgressSummary? levelProgress;
+
   const VariantSummaryView({
     required this.gameId,
     required this.mode,
     required this.bestScore,
     required this.hasRecord,
     this.hasSavedSession = false,
+    this.levelProgress,
   });
 
   @override
@@ -24,16 +29,24 @@ final class VariantSummaryView {
           other.mode == mode &&
           other.bestScore == bestScore &&
           other.hasRecord == hasRecord &&
-          other.hasSavedSession == hasSavedSession;
+          other.hasSavedSession == hasSavedSession &&
+          other.levelProgress == levelProgress;
 
   @override
-  int get hashCode =>
-      Object.hash(gameId, mode, bestScore, hasRecord, hasSavedSession);
+  int get hashCode => Object.hash(
+    gameId,
+    mode,
+    bestScore,
+    hasRecord,
+    hasSavedSession,
+    levelProgress,
+  );
 
   @override
   String toString() =>
       'VariantSummaryView(gameId: $gameId, mode: $mode, bestScore: $bestScore, '
-      'hasRecord: $hasRecord, hasSavedSession: $hasSavedSession)';
+      'hasRecord: $hasRecord, hasSavedSession: $hasSavedSession, '
+      'levelProgress: $levelProgress)';
 }
 
 /// Immutable state exposed by [HomeViewModel] (`ADR-0003`).
