@@ -488,6 +488,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'That piece overlaps another piece.'**
   String get rejectionHexaFitOverlap;
+
+  /// HUD label for the number of the level being played.
+  ///
+  /// In en, this message translates to:
+  /// **'Level'**
+  String get hudLevelLabel;
+
+  /// HUD and result label for elapsed play time against par time.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get hudTimeLabel;
+
+  /// HUD and result label for the move count against par moves.
+  ///
+  /// In en, this message translates to:
+  /// **'Moves'**
+  String get hudMovesLabel;
+
+  /// Victory screen button starting the following level.
+  ///
+  /// In en, this message translates to:
+  /// **'Next level'**
+  String get nextLevelAction;
+
+  /// Victory screen button restarting the same level from a clean state.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get retryAction;
+
+  /// Victory screen button returning to the level list.
+  ///
+  /// In en, this message translates to:
+  /// **'Levels'**
+  String get levelsAction;
+
+  /// Shown on the victory screen of the last level instead of the Next level button.
+  ///
+  /// In en, this message translates to:
+  /// **'You completed every level!'**
+  String get allLevelsCompletedMessage;
+
+  /// Shown on the level list when the next level fails to load from the victory screen.
+  ///
+  /// In en, this message translates to:
+  /// **'The next level could not be loaded.'**
+  String get nextLevelUnavailableMessage;
+
+  /// Accessibility label for the stars earned on the victory screen.
+  ///
+  /// In en, this message translates to:
+  /// **'{stars} of {maxStars} stars'**
+  String levelStarsLabel(int stars, int maxStars);
 }
 
 class _AppLocalizationsDelegate

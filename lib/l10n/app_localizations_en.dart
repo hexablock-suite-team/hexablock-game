@@ -232,4 +232,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get rejectionHexaFitOverlap => 'That piece overlaps another piece.';
+
+  @override
+  String get hudLevelLabel => 'Level';
+
+  @override
+  String get hudTimeLabel => 'Time';
+
+  @override
+  String get hudMovesLabel => 'Moves';
+
+  @override
+  String get nextLevelAction => 'Next level';
+
+  @override
+  String get retryAction => 'Retry';
+
+  @override
+  String get levelsAction => 'Levels';
+
+  @override
+  String get allLevelsCompletedMessage => 'You completed every level!';
+
+  @override
+  String get nextLevelUnavailableMessage =>
+      'The next level could not be loaded.';
+
+  @override
+  String levelStarsLabel(int stars, int maxStars) {
+    return '$stars of $maxStars stars';
+  }
 }

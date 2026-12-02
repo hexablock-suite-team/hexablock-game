@@ -301,5 +301,49 @@
   "rejectionHexaFitOverlap": "That piece overlaps another piece.",
   "@rejectionHexaFitOverlap": {
     "description": "Rejection shown when a Hexa Fit piece is dropped over a placed piece."
+  },
+  "hudLevelLabel": "Level",
+  "@hudLevelLabel": {
+    "description": "HUD label for the number of the level being played."
+  },
+  "hudTimeLabel": "Time",
+  "@hudTimeLabel": {
+    "description": "HUD and result label for elapsed play time against par time."
+  },
+  "hudMovesLabel": "Moves",
+  "@hudMovesLabel": {
+    "description": "HUD and result label for the move count against par moves."
+  },
+  "nextLevelAction": "Next level",
+  "@nextLevelAction": {
+    "description": "Victory screen button starting the following level."
+  },
+  "retryAction": "Retry",
+  "@retryAction": {
+    "description": "Victory screen button restarting the same level from a clean state."
+  },
+  "levelsAction": "Levels",
+  "@levelsAction": {
+    "description": "Victory screen button returning to the level list."
+  },
+  "allLevelsCompletedMessage": "You completed every level!",
+  "@allLevelsCompletedMessage": {
+    "description": "Shown on the victory screen of the last level instead of the Next level button."
+  },
+  "nextLevelUnavailableMessage": "The next level could not be loaded.",
+  "@nextLevelUnavailableMessage": {
+    "description": "Shown on the level list when the next level fails to load from the victory screen."
+  },
+  "levelStarsLabel": "{stars} of {maxStars} stars",
+  "@levelStarsLabel": {
+    "description": "Accessibility label for the stars earned on the victory screen.",
+    "placeholders": {
+      "stars": {
+        "type": "int"
+      },
+      "maxStars": {
+        "type": "int"
+      }
+    }
   }
 }

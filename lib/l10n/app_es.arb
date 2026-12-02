@@ -64,5 +64,14 @@
   "rotateClockwiseTooltip": "Girar en sentido horario",
   "rotateCounterClockwiseTooltip": "Girar en sentido antihorario",
   "rejectionHexaFitOutOfShape": "Esa pieza no cabe dentro de la figura.",
-  "rejectionHexaFitOverlap": "Esa pieza se superpone con otra pieza."
+  "rejectionHexaFitOverlap": "Esa pieza se superpone con otra pieza.",
+  "hudLevelLabel": "Nivel",
+  "hudTimeLabel": "Tiempo",
+  "hudMovesLabel": "Movimientos",
+  "nextLevelAction": "Siguiente nivel",
+  "retryAction": "Reintentar",
+  "levelsAction": "Niveles",
+  "allLevelsCompletedMessage": "¡Completaste todos los niveles!",
+  "nextLevelUnavailableMessage": "No se pudo cargar el siguiente nivel.",
+  "levelStarsLabel": "{stars} de {maxStars} estrellas"
 }
