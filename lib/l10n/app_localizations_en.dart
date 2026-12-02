@@ -176,4 +176,37 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get slideDirectionNorthEast => 'Slide northeast';
+
+  @override
+  String levelProgressLabel(int completed, int total, int stars, int maxStars) {
+    return 'Levels $completed/$total · ★ $stars/$maxStars';
+  }
+
+  @override
+  String levelNumberLabel(int number) {
+    return 'Level $number';
+  }
+
+  @override
+  String levelLockedMessage(int number) {
+    return 'Complete level $number first';
+  }
+
+  @override
+  String get levelUnavailableMessage => 'This level could not be loaded.';
+
+  @override
+  String get levelStatusLocked => 'Locked';
+
+  @override
+  String get levelStatusAvailable => 'Available';
+
+  @override
+  String get levelStatusCompleted => 'Completed';
+
+  @override
+  String get emptyLevelsMessage => 'No levels are available yet.';
+
+  @override
+  String get levelsLoadWarning => 'Could not load the levels. Try again later.';
 }

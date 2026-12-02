@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hexa/application/ports/saved_session_repository.dart';
+import 'package:hexa/application/application.dart';
 import 'package:hexa/domain/domain.dart';
 import 'package:hexa/infrastructure/app.dart';
 import 'package:hexa/infrastructure/di/providers.dart';
@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../fakes/fake_progress_repository.dart';
 import '../fakes/fake_saved_session_repository.dart';
+import '../fakes/in_memory_level_document_source.dart';
 
 /// Thin Widget Robot for driving and asserting the Home screen (`ADR-0004`).
 final class HomeRobot {
@@ -19,6 +20,8 @@ final class HomeRobot {
     required FakeProgressRepository progressRepository,
     ISavedSessionRepository? savedSessionRepository,
     GameVariantRegistry? registry,
+    String? levelDocument,
+    Object? levelDocumentError,
     Locale? locale,
     ThemeMode themeMode = ThemeMode.system,
   }) async {
@@ -31,6 +34,13 @@ final class HomeRobot {
           ),
           if (registry != null)
             gameVariantRegistryProvider.overrideWithValue(registry),
+          if (levelDocument != null)
+            levelDocumentSourceProvider.overrideWithValue(
+              InMemoryLevelDocumentSource(
+                levelDocument,
+                readError: levelDocumentError,
+              ),
+            ),
         ],
         child: MainApp(locale: locale, themeMode: themeMode),
       ),
@@ -56,6 +66,22 @@ final class HomeRobot {
   Finder get continueButton => find.byKey(const Key('resume_continue_button'));
 
   Finder get newGameButton => find.byKey(const Key('resume_new_game_button'));
+
+  Finder get levelList => find.byKey(const Key('level_list_screen'));
+
+  Finder get levelListProgress => find.byKey(const Key('level_list_progress'));
+
+  Finder levelTile(String levelId) => find.byKey(Key('level_tile_$levelId'));
+
+  Finder levelStatus(String levelId, LevelStatus status) =>
+      find.byKey(Key('level_status_${levelId}_${status.name}'));
+
+  Finder levelStars(String levelId) => find.byKey(Key('level_stars_$levelId'));
+
+  Future<void> tapLevel(String levelId) async {
+    await tester.tap(levelTile(levelId));
+    await tester.pumpAndSettle();
+  }
 
   Future<void> tapVariant(String gameId) async {
     await tester.tap(variantCard(gameId));

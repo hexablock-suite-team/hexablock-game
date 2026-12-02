@@ -213,5 +213,65 @@
   "slideDirectionNorthEast": "Slide northeast",
   "@slideDirectionNorthEast": {
     "description": "Tooltip and accessibility label for sliding Hexa Merge tiles northeast."
+  },
+  "levelProgressLabel": "Levels {completed}/{total} · ★ {stars}/{maxStars}",
+  "@levelProgressLabel": {
+    "description": "Level catalog progress: completed levels and earned stars out of the total.",
+    "placeholders": {
+      "completed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "stars": {
+        "type": "int"
+      },
+      "maxStars": {
+        "type": "int"
+      }
+    }
+  },
+  "levelNumberLabel": "Level {number}",
+  "@levelNumberLabel": {
+    "description": "Display name of a level in the level list.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "levelLockedMessage": "Complete level {number} first",
+  "@levelLockedMessage": {
+    "description": "Shown when the player taps a locked level.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "levelUnavailableMessage": "This level could not be loaded.",
+  "@levelUnavailableMessage": {
+    "description": "Shown when a selected level cannot be loaded."
+  },
+  "levelStatusLocked": "Locked",
+  "@levelStatusLocked": {
+    "description": "Accessibility label for a locked level."
+  },
+  "levelStatusAvailable": "Available",
+  "@levelStatusAvailable": {
+    "description": "Accessibility label for an available level."
+  },
+  "levelStatusCompleted": "Completed",
+  "@levelStatusCompleted": {
+    "description": "Accessibility label for a completed level."
+  },
+  "emptyLevelsMessage": "No levels are available yet.",
+  "@emptyLevelsMessage": {
+    "description": "Shown when a level-based variant has no valid levels."
+  },
+  "levelsLoadWarning": "Could not load the levels. Try again later.",
+  "@levelsLoadWarning": {
+    "description": "Shown on the level list when the level catalog cannot be read."
   }
 }

@@ -48,5 +48,14 @@
   "slideDirectionSouthWest": "Deslizar al suroeste",
   "slideDirectionWest": "Deslizar al oeste",
   "slideDirectionNorthWest": "Deslizar al noroeste",
-  "slideDirectionNorthEast": "Deslizar al noreste"
+  "slideDirectionNorthEast": "Deslizar al noreste",
+  "levelProgressLabel": "Niveles {completed}/{total} · ★ {stars}/{maxStars}",
+  "levelNumberLabel": "Nivel {number}",
+  "levelLockedMessage": "Completa primero el nivel {number}",
+  "levelUnavailableMessage": "No se pudo cargar este nivel.",
+  "levelStatusLocked": "Bloqueado",
+  "levelStatusAvailable": "Disponible",
+  "levelStatusCompleted": "Completado",
+  "emptyLevelsMessage": "Todavía no hay niveles disponibles.",
+  "levelsLoadWarning": "No se pudieron cargar los niveles. Inténtalo más tarde."
 }

@@ -392,6 +392,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Slide northeast'**
   String get slideDirectionNorthEast;
+
+  /// Level catalog progress: completed levels and earned stars out of the total.
+  ///
+  /// In en, this message translates to:
+  /// **'Levels {completed}/{total} · ★ {stars}/{maxStars}'**
+  String levelProgressLabel(int completed, int total, int stars, int maxStars);
+
+  /// Display name of a level in the level list.
+  ///
+  /// In en, this message translates to:
+  /// **'Level {number}'**
+  String levelNumberLabel(int number);
+
+  /// Shown when the player taps a locked level.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete level {number} first'**
+  String levelLockedMessage(int number);
+
+  /// Shown when a selected level cannot be loaded.
+  ///
+  /// In en, this message translates to:
+  /// **'This level could not be loaded.'**
+  String get levelUnavailableMessage;
+
+  /// Accessibility label for a locked level.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked'**
+  String get levelStatusLocked;
+
+  /// Accessibility label for an available level.
+  ///
+  /// In en, this message translates to:
+  /// **'Available'**
+  String get levelStatusAvailable;
+
+  /// Accessibility label for a completed level.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get levelStatusCompleted;
+
+  /// Shown when a level-based variant has no valid levels.
+  ///
+  /// In en, this message translates to:
+  /// **'No levels are available yet.'**
+  String get emptyLevelsMessage;
+
+  /// Shown on the level list when the level catalog cannot be read.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the levels. Try again later.'**
+  String get levelsLoadWarning;
 }
 
 class _AppLocalizationsDelegate

@@ -121,6 +121,24 @@ final loadHomeUseCaseProvider = Provider<LoadHomeUseCase>((ref) {
     registry: ref.watch(gameVariantRegistryProvider),
     progressRepository: ref.watch(progressRepositoryProvider),
     savedSessionRepository: ref.watch(savedSessionRepositoryProvider),
+    levelCatalogRepository: ref.watch(levelCatalogRepositoryProvider),
+  );
+});
+
+/// Generic use case listing a level-based variant's **Level**s with their
+/// derived **Level Status** (`UC-002`, `ADR-0010`).
+final loadLevelListUseCaseProvider = Provider<LoadLevelListUseCase>((ref) {
+  return LoadLevelListUseCase(
+    catalogRepository: ref.watch(levelCatalogRepositoryProvider),
+    progressRepository: ref.watch(progressRepositoryProvider),
+  );
+});
+
+/// Generic use case resolving the config that starts a **Level**
+/// (`UC-002`, `ADR-0010`).
+final findLevelUseCaseProvider = Provider<FindLevelUseCase>((ref) {
+  return FindLevelUseCase(
+    catalogRepository: ref.watch(levelCatalogRepositoryProvider),
   );
 });
 
@@ -179,4 +197,51 @@ final class HomeNotifier extends Notifier<HomeViewState> {
   /// Resolves a variant selection without mutating stored [Progress] (`BR-001-2`).
   VariantSummaryView? selectVariant(String gameId) =>
       _viewModel.selectVariant(gameId);
+}
+
+/// Thin Riverpod 3.x adapter owning the Flutter-free [LevelListViewModel] of
+/// one level-based variant, keyed by `gameId` (`ADR-0003`, `ADR-0010`).
+final levelListControllerProvider = NotifierProvider.autoDispose
+    .family<LevelListNotifier, LevelListViewState, String>(
+      LevelListNotifier.new,
+    );
+
+final class LevelListNotifier extends Notifier<LevelListViewState> {
+  final String gameId;
+  late LevelListViewModel _viewModel;
+
+  LevelListNotifier(this.gameId);
+
+  @override
+  LevelListViewState build() {
+    _viewModel = LevelListViewModel(
+      gameId: gameId,
+      loadLevelList: ref.watch(loadLevelListUseCaseProvider),
+      findLevel: ref.watch(findLevelUseCaseProvider),
+    );
+
+    void onStateChanged(LevelListViewState next) {
+      if (ref.mounted) {
+        state = next;
+      }
+    }
+
+    _viewModel.addListener(onStateChanged);
+    ref.onDispose(() {
+      _viewModel.removeListener(onStateChanged);
+      _viewModel.dispose();
+    });
+
+    unawaited(Future<void>.microtask(_viewModel.load));
+    return _viewModel.state;
+  }
+
+  /// Reloads the level list, e.g. after returning from a played level.
+  Future<void> refresh() async {
+    await _viewModel.load();
+  }
+
+  /// Resolves a tap on [levelId] without starting anything itself.
+  Future<LevelSelection> selectLevel(String levelId) =>
+      _viewModel.selectLevel(levelId);
 }
