@@ -200,9 +200,7 @@ final class GameViewState<TBoardView> {
     supportsUndo: supportsUndo ?? this.supportsUndo,
     canUndo: canUndo ?? this.canUndo,
     canRedo: canRedo ?? this.canRedo,
-    elapsed: identical(elapsed, _sentinel)
-        ? this.elapsed
-        : elapsed as Duration?,
+    elapsed: identical(elapsed, _sentinel) ? this.elapsed : elapsed as Duration?,
     isPaused: isPaused ?? this.isPaused,
     level: identical(level, _sentinel) ? this.level : level as GameLevelView?,
   );

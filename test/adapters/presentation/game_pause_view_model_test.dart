@@ -190,6 +190,21 @@ void main() {
       expect(afterPause, victory);
     });
 
+    test('should_start_paused_when_pause_is_requested_while_loading', () async {
+      // Given
+      final play = _PausablePlay();
+      final loading = play.open();
+
+      // When
+      play.viewModel.pause();
+      final started = await loading;
+      play.clock.advance(const Duration(seconds: 10));
+
+      // Then
+      expect(started.isPaused, isTrue);
+      expect(play.viewModel.refreshElapsed().elapsed, Duration.zero);
+    });
+
     test('should_complete_the_resolution_then_pause_when_paused_during_the_feedback_window', () async {
       // Given
       final viewModel = await _startMergeWithPendingMerge();
@@ -241,22 +256,25 @@ void main() {
       expect(completed.isPaused, isFalse);
     });
 
-    test('should_allow_undo_only_after_resume_when_undo_is_requested_while_paused', () async {
-      // Given
-      final viewModel = await _startMergeWithPendingMerge();
-      await viewModel.submitMove(const Slide(HexDirection.e));
-      viewModel.completeResolution();
+    test(
+      'should_allow_undo_only_after_resume_when_undo_is_requested_while_paused',
+      () async {
+        // Given
+        final viewModel = await _startMergeWithPendingMerge();
+        await viewModel.submitMove(const Slide(HexDirection.e));
+        viewModel.completeResolution();
 
-      // When
-      final paused = viewModel.pause();
-      final undoWhilePaused = await viewModel.undo();
-      viewModel.resume();
-      final undoAfterResume = await viewModel.undo();
+        // When
+        final paused = viewModel.pause();
+        final undoWhilePaused = await viewModel.undo();
+        viewModel.resume();
+        final undoAfterResume = await viewModel.undo();
 
-      // Then
-      expect(paused.canUndo, isFalse);
-      expect(undoWhilePaused.moveCount, 2);
-      expect(undoAfterResume.moveCount, 1);
-    });
+        // Then
+        expect(paused.canUndo, isFalse);
+        expect(undoWhilePaused.moveCount, 2);
+        expect(undoAfterResume.moveCount, 1);
+      },
+    );
   });
 }

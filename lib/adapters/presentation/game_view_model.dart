@@ -5,9 +5,8 @@ import 'game_view_state.dart';
 import 'variant_presenter.dart';
 
 /// Listener callback invoked whenever [GameViewModel.state] changes.
-typedef GameStateListener<TBoardView> = void Function(
-  GameViewState<TBoardView> state,
-);
+typedef GameStateListener<TBoardView> =
+    void Function(GameViewState<TBoardView> state);
 
 /// Generic Flutter-free ViewModel driving the shared Game screen for any
 /// registered variant (`ADR-0003`, `ADR-0008`).
@@ -45,6 +44,10 @@ final class GameViewModel<
   IGameConfig? _config;
   IClock? _clock;
   bool _isNavigatingHistory = false;
+
+  /// A [pause] requested while loading (e.g. the app went to the background
+  /// during [start]); applied once the session is ready.
+  bool _pauseWhenLoaded = false;
 
   GameViewModel({
     required String gameId,
@@ -154,6 +157,10 @@ final class GameViewModel<
     );
 
     _setState(nextState);
+    if (_pauseWhenLoaded) {
+      _pauseWhenLoaded = false;
+      pause();
+    }
     return _state;
   }
 
@@ -245,7 +252,10 @@ final class GameViewModel<
 
     try {
       final output = await _submitMoveUseCase(
-        SubmitMoveInput<TCell, TMove, TState>(runningGame: running, move: move),
+        SubmitMoveInput<TCell, TMove, TState>(
+          runningGame: running,
+          move: move,
+        ),
       );
 
       if (!identical(_runningGame, running)) {
@@ -329,7 +339,7 @@ final class GameViewModel<
         ),
       );
     }
-    if (_state.isPaused) _syncPlayCapabilities(running);
+    if (_state.isPaused) _keepEnginePausedAndRefreshCapabilities(running);
 
     return _state;
   }
@@ -452,7 +462,7 @@ final class GameViewModel<
       _isNavigatingHistory = false;
     }
     if (_state.isPaused && identical(_runningGame, running)) {
-      _syncPlayCapabilities(running);
+      _keepEnginePausedAndRefreshCapabilities(running);
     }
 
     return _state;
@@ -473,36 +483,44 @@ final class GameViewModel<
   /// redo are refused until [resume].
   ///
   /// A pause during the post-turn feedback window first completes that
-  /// resolution (`UC-007 A1`). Pausing an already paused game, a loading one,
-  /// or one at a terminal status changes nothing (`UC-007 A3`).
+  /// resolution (`UC-007 A1`). A pause requested while loading applies once
+  /// the session is ready. Pausing an already paused game or one at a
+  /// terminal status changes nothing (`UC-007 A3`).
   GameViewState<TBoardView> pause() {
+    if (_state.isLoading) {
+      _pauseWhenLoaded = true;
+      return _state;
+    }
     final running = _runningGame;
     if (running == null ||
-        _state.isLoading ||
         _state.isPaused ||
         _state.status != GameStatus.playing) {
       return _state;
     }
+    completeResolution();
     running.engine.pause();
-    _setState(_state.copyWith(isResolving: false, isPaused: true));
-    _syncPlayCapabilities(running);
+    _setState(_state.copyWith(isPaused: true));
+    _keepEnginePausedAndRefreshCapabilities(running);
     return _state;
   }
 
   /// Resumes paused play (`UC-007`); elapsed time ticks again from now.
   GameViewState<TBoardView> resume() {
+    _pauseWhenLoaded = false;
     final running = _runningGame;
     if (running == null || !_state.isPaused) return _state;
     running.engine.resume();
     _setState(_state.copyWith(isPaused: false));
-    _syncPlayCapabilities(running);
+    _keepEnginePausedAndRefreshCapabilities(running);
     return _state;
   }
 
   /// Keeps the engine paused when [state] says so (a turn or history step
   /// that completes after [pause] may restore an active phase) and re-reads
   /// undo/redo availability and elapsed time.
-  void _syncPlayCapabilities(RunningGame<TCell, TMove, TState> running) {
+  void _keepEnginePausedAndRefreshCapabilities(
+    RunningGame<TCell, TMove, TState> running,
+  ) {
     if (_state.isPaused && running.engine.phase.isActivePlay) {
       running.engine.pause();
     }

@@ -566,8 +566,9 @@ final class _GameFeedbackBanner extends StatelessWidget {
             Expanded(
               child: Text(
                 message,
-                style: Theme.of(context).textTheme.bodyMedium
-                    ?.copyWith(color: foregroundColor),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: foregroundColor),
               ),
             ),
           ],
