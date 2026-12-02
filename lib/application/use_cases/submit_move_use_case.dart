@@ -24,6 +24,11 @@ final class SubmitMoveOutput<TCell, TState extends IGameState<TCell>> {
   final TurnResult<TState> turnResult;
   final int? updatedBestScore;
   final bool isNewBest;
+
+  /// What a winning **Level** attempt earned and whether it improved the
+  /// stored record (see [RecordGameResultOutput]).
+  final LevelRecord? levelRecord;
+  final bool isNewLevelRecord;
   final bool progressSaveFailed;
   final bool sessionSaveFailed;
 
@@ -31,6 +36,8 @@ final class SubmitMoveOutput<TCell, TState extends IGameState<TCell>> {
     required this.turnResult,
     this.updatedBestScore,
     this.isNewBest = false,
+    this.levelRecord,
+    this.isNewLevelRecord = false,
     this.progressSaveFailed = false,
     this.sessionSaveFailed = false,
   });
@@ -115,6 +122,8 @@ final class SubmitMoveUseCase<
         turnResult: turnResult,
         updatedBestScore: recorded.progress.bestScore,
         isNewBest: recorded.isNewBest,
+        levelRecord: recorded.levelRecord,
+        isNewLevelRecord: recorded.isNewLevelRecord,
         sessionSaveFailed: sessionSaveFailed,
       );
     } catch (_) {

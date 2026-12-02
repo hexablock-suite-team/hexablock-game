@@ -5,6 +5,7 @@ export 'ports/seed_generator.dart';
 export 'use_cases/find_level_use_case.dart';
 export 'use_cases/load_home_use_case.dart';
 export 'use_cases/load_level_list_use_case.dart';
+export 'use_cases/locate_level_use_case.dart';
 export 'use_cases/persist_session_use_case.dart';
 export 'use_cases/record_game_result_use_case.dart';
 export 'use_cases/running_game.dart';
