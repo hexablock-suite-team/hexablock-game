@@ -34,6 +34,7 @@ final class GameViewModel<
 
   GameViewState<TBoardView> _state;
   RunningGame<TCell, TMove, TState>? _runningGame;
+  IGameConfig? _config;
   bool _isUndoing = false;
 
   GameViewModel({
@@ -80,6 +81,7 @@ final class GameViewModel<
     IClock? clock,
     bool resume = false,
   }) async {
+    _config = config;
     _setState(
       _state.copyWith(
         isLoading: true,
@@ -136,13 +138,14 @@ final class GameViewModel<
 
   /// Starts a fresh clean [GameSession] with refreshed [Progress], score `0`,
   /// cleared transient feedback, discarded saved session, and a newly dealt
-  /// initial state (`UC-004`).
+  /// initial state (`UC-004`). Without a [config] it replays the config of the
+  /// previous [start] (e.g. retrying the same **Level**).
   Future<GameViewState<TBoardView>> playAgain({
     IGameConfig? config,
     int? seedOverride,
     IClock? clock,
   }) => start(
-    config: config,
+    config: config ?? _config,
     seedOverride: seedOverride,
     clock: clock,
     resume: false,

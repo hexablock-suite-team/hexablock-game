@@ -17,6 +17,7 @@ export 'persistence/session_state_codec.dart';
 export 'persistence/session_state_codec_registry.dart';
 export 'presentation/game_view_model.dart';
 export 'presentation/game_view_state.dart';
+export 'presentation/hexa_fit_presenter.dart';
 export 'presentation/hexa_lines_presenter.dart';
 export 'presentation/hexa_merge_presenter.dart';
 export 'presentation/home_view_model.dart';
