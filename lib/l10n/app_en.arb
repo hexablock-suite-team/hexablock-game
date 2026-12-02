@@ -86,6 +86,22 @@
   "@redoTooltip": {
     "description": "Tooltip for the generic redo button on the Game screen when supported by the active variant."
   },
+  "pauseTooltip": "Pause",
+  "@pauseTooltip": {
+    "description": "Tooltip for the pause button on the Game screen, shown during active play."
+  },
+  "pausedTitle": "Paused",
+  "@pausedTitle": {
+    "description": "Title of the pause menu that covers the board while the game is paused."
+  },
+  "resumeAction": "Resume",
+  "@resumeAction": {
+    "description": "Pause menu button that resumes play."
+  },
+  "exitAction": "Exit",
+  "@exitAction": {
+    "description": "Pause menu button that leaves the game like the back action."
+  },
   "variantUnavailableMessage": "This game variant is not available yet.",
   "@variantUnavailableMessage": {
     "description": "Fallback message shown if a variant has no registered UI adapter."

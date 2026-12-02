@@ -219,6 +219,30 @@ abstract class AppLocalizations {
   /// **'Redo'**
   String get redoTooltip;
 
+  /// Tooltip for the pause button on the Game screen, shown during active play.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get pauseTooltip;
+
+  /// Title of the pause menu that covers the board while the game is paused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get pausedTitle;
+
+  /// Pause menu button that resumes play.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get resumeAction;
+
+  /// Pause menu button that leaves the game like the back action.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit'**
+  String get exitAction;
+
   /// Fallback message shown if a variant has no registered UI adapter.
   ///
   /// In en, this message translates to:

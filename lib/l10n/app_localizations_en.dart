@@ -78,6 +78,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get redoTooltip => 'Redo';
 
   @override
+  String get pauseTooltip => 'Pause';
+
+  @override
+  String get pausedTitle => 'Paused';
+
+  @override
+  String get resumeAction => 'Resume';
+
+  @override
+  String get exitAction => 'Exit';
+
+  @override
   String get variantUnavailableMessage =>
       'This game variant is not available yet.';
 
