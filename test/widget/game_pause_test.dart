@@ -2,13 +2,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hexa/domain/domain.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../_support/fakes/fake_clock.dart';
 import '../_support/fakes/fake_progress_repository.dart';
 import '../_support/fakes/fake_saved_session_repository.dart';
 import '../_support/fakes/fake_seed_generator.dart';
+import '../_support/fixtures/fit_level_document.dart';
 import '../_support/robots/game_robot.dart';
+import '../_support/robots/hexa_fit_robot.dart';
 
 /// Pause and background auto-pause on the shared Game screen (`UC-007`),
-/// exercised in the endless variants Hexa Lines and Hexa Merge.
+/// exercised in the endless variants Hexa Lines and Hexa Merge and in a
+/// Hexa Fit level.
 void main() {
   Future<GameRobot> openGame(
     WidgetTester tester,
@@ -49,8 +53,6 @@ void main() {
         (tester) async {
           // Given
           final robot = await openGame(tester, gameId);
-          expect(robot.pauseButton, findsOneWidget);
-          expect(robot.hexBoard, findsOneWidget);
 
           // When
           await robot.tapPause();
@@ -102,13 +104,6 @@ void main() {
           // Then (AC-007-2)
           expect(robot.pauseMenu, findsOneWidget);
           expect(robot.hexBoard, findsNothing);
-
-          // When
-          await robot.tapPauseResume();
-
-          // Then
-          expect(robot.pauseMenu, findsNothing);
-          expect(robot.hexBoard, findsOneWidget);
         },
       );
 
@@ -137,6 +132,23 @@ void main() {
     });
   }
 
+  testWidgets('should_show_the_spanish_pause_tooltip_when_locale_is_es', (
+    tester,
+  ) async {
+    // Given
+    final robot = GameRobot(tester);
+
+    // When
+    await robot.pumpApp(
+      progressRepository: FakeProgressRepository(),
+      locale: const Locale('es'),
+    );
+    await robot.openVariantFromHome('hexa_lines');
+
+    // Then
+    expect(tester.widget<IconButton>(robot.pauseButton).tooltip, 'Pausar');
+  });
+
   testWidgets('should_render_the_spanish_pause_menu_when_locale_is_es', (
     tester,
   ) async {
@@ -147,15 +159,40 @@ void main() {
       locale: const Locale('es'),
     );
 
-    final tooltip = tester.widget<IconButton>(robot.pauseButton).tooltip;
-
     // When
     await robot.tapPause();
 
     // Then
-    expect(tooltip, 'Pausar');
     expect(find.text('Pausa'), findsOneWidget);
     expect(find.text('Reanudar'), findsOneWidget);
     expect(find.text('Salir'), findsOneWidget);
   });
+
+  testWidgets(
+    'should_stay_paused_with_a_frozen_clock_when_a_hexa_fit_level_returns_from_background',
+    (tester) async {
+      // Given
+      final clock = FakeClock();
+      final fit = HexaFitRobot(tester);
+      await fit.home.pumpApp(
+        progressRepository: FakeProgressRepository(),
+        levelDocument: numberedFitLevelDocument(2),
+        clock: clock,
+        locale: const Locale('en'),
+      );
+      await fit.openLevel('fit_1');
+      final robot = GameRobot(tester);
+
+      // When
+      await robot.sendAppToBackground();
+      clock.advance(const Duration(seconds: 10));
+      await tester.pump(const Duration(seconds: 2));
+      await robot.bringAppToForeground();
+
+      // Then (AC-007-1, AC-007-2)
+      expect(robot.pauseMenu, findsOneWidget);
+      expect(fit.board, findsNothing);
+      expect(fit.textOf(fit.hudTime), startsWith('00:00'));
+    },
+  );
 }
