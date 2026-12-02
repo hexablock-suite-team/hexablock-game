@@ -345,6 +345,10 @@ package "Progreso - punto de variacion #4" {
 package "Abstract Factory: una por variante (unico punto donde se 'elige' variante)" {
   interface IGameConfig <<Port>>
   interface ILevelGoals <<Port>> <<marker>>
+  interface "IParGoals
++parMoves : int
++parTime : Duration" as IParGoals <<Port>>
+  ILevelGoals <|-- IParGoals
   class EndlessConfig <<Entity>> {
     +seed : int
   }
@@ -617,6 +621,10 @@ class "FindLevelUseCase
 +call(gameId, levelId) : IGameConfig?" as FindLevelUseCase <<UseCase>>
 FindLevelUseCase o-- ILevelCatalogRepository
 LevelListViewModel o-- FindLevelUseCase
+class "LocateLevelUseCase
++call(gameId, levelId) : LevelPosition?
+(order + next level, UC-011)" as LocateLevelUseCase <<UseCase>>
+LocateLevelUseCase o-- ILevelCatalogRepository
 CatalogLevelRepository o-- ILevelMapper
 CatalogLevelRepository o-- ILevelDocumentSource
 ILevelMapper <|.. HexaFitLevelMapper
@@ -629,7 +637,7 @@ starts GameScreen
 IClock <|.. StopwatchClock
 CatalogFitLevelCatalog o-- CatalogLevelRepository
 IStarRule <|.. FitParStarRule
-ILevelGoals <|.. FitLevelGoals
+IParGoals <|.. FitLevelGoals
 FitState o-- PlacedPiece
 FitState ..> PieceId
 HexaSortFactory  ..> HexaSortRules  : <<create>>
