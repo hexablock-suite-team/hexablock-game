@@ -281,7 +281,7 @@ final class _FakeUndoableSessionController implements IGameSessionController {
   }
 
   @override
-  Future<void> start({bool resume = false}) async {
+  Future<void> start({bool resume = false, IGameConfig? config}) async {
     await viewModel.start(resume: resume);
   }
 
@@ -401,7 +401,7 @@ final class _ControllableUndoSessionController
   }
 
   @override
-  Future<void> start({bool resume = false}) async {
+  Future<void> start({bool resume = false, IGameConfig? config}) async {
     emit(
       GameViewState<Object?>(
         gameId: 'fake_undoable',

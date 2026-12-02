@@ -18,8 +18,9 @@ abstract interface class IGameSessionController {
   void removeListener(GameSessionStateListener listener);
 
   /// Starts a fresh [GameSession] or resumes a [SavedSession] when [resume] is
-  /// `true` (`UC-003`, `UC-003 A1`).
-  Future<void> start({bool resume = false});
+  /// `true` (`UC-003`, `UC-003 A1`). [config] selects what to play, e.g. the
+  /// **Level** picked in a level list; `null` lets the variant choose.
+  Future<void> start({bool resume = false, IGameConfig? config});
 
   /// Restarts a fresh clean [GameSession] with refreshed [Progress] (`UC-004`).
   Future<void> playAgain();

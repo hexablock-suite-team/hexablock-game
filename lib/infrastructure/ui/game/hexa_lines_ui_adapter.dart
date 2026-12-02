@@ -48,8 +48,8 @@ final class HexaLinesSessionController implements IGameSessionController {
   }
 
   @override
-  Future<void> start({bool resume = false}) async {
-    await viewModel.start(resume: resume);
+  Future<void> start({bool resume = false, IGameConfig? config}) async {
+    await viewModel.start(resume: resume, config: config);
   }
 
   @override

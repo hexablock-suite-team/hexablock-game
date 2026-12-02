@@ -22,7 +22,16 @@ final class GameScreen extends ConsumerStatefulWidget {
   final String gameId;
   final bool resume;
 
-  const GameScreen({super.key, required this.gameId, this.resume = false});
+  /// What to play, e.g. the **Level** chosen in a level list; `null` lets the
+  /// variant start its default session.
+  final IGameConfig? config;
+
+  const GameScreen({
+    super.key,
+    required this.gameId,
+    this.resume = false,
+    this.config,
+  });
 
   @override
   ConsumerState<GameScreen> createState() => _GameScreenState();
@@ -50,7 +59,7 @@ final class _GameScreenState extends ConsumerState<GameScreen> {
     _controller = controller;
     _state = controller.state;
     controller.addListener(_onStateChanged);
-    unawaited(controller.start(resume: widget.resume));
+    unawaited(controller.start(resume: widget.resume, config: widget.config));
   }
 
   void _onStateChanged(GameViewState<Object?> next) {

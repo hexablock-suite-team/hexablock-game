@@ -65,10 +65,10 @@ final class HexaMergeSessionController implements IGameSessionController {
   }
 
   @override
-  Future<void> start({bool resume = false}) async {
+  Future<void> start({bool resume = false, IGameConfig? config}) async {
     _pendingSlideDirection = null;
     _lastRejectedDirection = null;
-    await viewModel.start(resume: resume);
+    await viewModel.start(resume: resume, config: config);
   }
 
   @override
