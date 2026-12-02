@@ -28,6 +28,11 @@ final class GameViewModel<
     UndoMoveOutput<TCell, TState>
   >
   _undoMoveUseCase;
+  final IUseCase<
+    RedoMoveInput<TCell, TMove, TState>,
+    RedoMoveOutput<TCell, TState>
+  >
+  _redoMoveUseCase;
   final IUseCase<LevelRef, LevelPosition?>? _locateLevelUseCase;
   final IUseCase<LevelRef, IGameConfig?>? _findLevelUseCase;
   final IVariantPresenter<TState, TBoardView> _presenter;
@@ -38,7 +43,7 @@ final class GameViewModel<
   RunningGame<TCell, TMove, TState>? _runningGame;
   IGameConfig? _config;
   IClock? _clock;
-  bool _isUndoing = false;
+  bool _isNavigatingHistory = false;
 
   GameViewModel({
     required String gameId,
@@ -54,6 +59,11 @@ final class GameViewModel<
       UndoMoveOutput<TCell, TState>
     >?
     undoMoveUseCase,
+    IUseCase<
+      RedoMoveInput<TCell, TMove, TState>,
+      RedoMoveOutput<TCell, TState>
+    >?
+    redoMoveUseCase,
     this._locateLevelUseCase,
     this._findLevelUseCase,
     required this._presenter,
@@ -61,6 +71,8 @@ final class GameViewModel<
            submitMoveUseCase ?? SubmitMoveUseCase<TCell, TMove, TState>(),
        _undoMoveUseCase =
            undoMoveUseCase ?? UndoMoveUseCase<TCell, TMove, TState>(),
+       _redoMoveUseCase =
+           redoMoveUseCase ?? RedoMoveUseCase<TCell, TMove, TState>(),
        _state = GameViewState<TBoardView>.initial(gameId);
 
   GameViewState<TBoardView> get state => _state;
@@ -213,7 +225,7 @@ final class GameViewModel<
   Future<GameViewState<TBoardView>> submitMove(TMove move) async {
     final running = _runningGame;
     if (running == null ||
-        _isUndoing ||
+        _isNavigatingHistory ||
         _state.isLoading ||
         _state.isResolving) {
       return _state;
@@ -323,30 +335,73 @@ final class GameViewModel<
   /// Ignores calls when no session is running, while loading or resolving,
   /// when `!state.canUndo`, or after reaching a terminal status
   /// ([GameStatus.won] or [GameStatus.lost]) (`UC-005 E1`).
-  Future<GameViewState<TBoardView>> undo() async {
+  Future<GameViewState<TBoardView>> undo() => _stepHistory(
+    enabled: _state.canUndo,
+    step: (running) async {
+      final output = await _undoMoveUseCase(
+        UndoMoveInput<TCell, TMove, TState>(runningGame: running),
+      );
+      return (
+        applied: output.undone,
+        session: output.session,
+        sessionSaveFailed: output.sessionSaveFailed,
+      );
+    },
+  );
+
+  /// Replays the most recently undone move through the generic
+  /// [RedoMoveUseCase] when the active variant exposes [IUndoable] and its
+  /// history allows redo (`UC-006`). Like [undo], it never adds to the move
+  /// count (**Par**).
+  ///
+  /// Ignores calls when no session is running, while loading or resolving,
+  /// when `!state.canRedo`, or after reaching a terminal status
+  /// (`UC-006 E1`).
+  Future<GameViewState<TBoardView>> redo() => _stepHistory(
+    enabled: _state.canRedo,
+    step: (running) async {
+      final output = await _redoMoveUseCase(
+        RedoMoveInput<TCell, TMove, TState>(runningGame: running),
+      );
+      return (
+        applied: output.redone,
+        session: output.session,
+        sessionSaveFailed: output.sessionSaveFailed,
+      );
+    },
+  );
+
+  /// Shared undo/redo flow: guards, runs one history [step] and projects the
+  /// restored session into [state].
+  Future<GameViewState<TBoardView>> _stepHistory({
+    required bool enabled,
+    required Future<
+      ({bool applied, GameSession<TState> session, bool sessionSaveFailed})
+    >
+    Function(RunningGame<TCell, TMove, TState> running)
+    step,
+  }) async {
     final running = _runningGame;
     if (running == null ||
-        _isUndoing ||
+        _isNavigatingHistory ||
         _state.isLoading ||
         _state.isResolving ||
-        !_state.canUndo ||
+        !enabled ||
         _state.status == GameStatus.won ||
         _state.status == GameStatus.lost) {
       return _state;
     }
 
     final previousState = _state;
-    _isUndoing = true;
+    _isNavigatingHistory = true;
     try {
-      final output = await _undoMoveUseCase(
-        UndoMoveInput<TCell, TMove, TState>(runningGame: running),
-      );
+      final output = await step(running);
 
       if (!identical(_runningGame, running)) {
         return _state;
       }
 
-      if (!output.undone) {
+      if (!output.applied) {
         _setState(
           previousState.copyWith(
             canUndo: running.undoable?.canUndo ?? false,
@@ -385,7 +440,7 @@ final class GameViewModel<
         ),
       );
     } finally {
-      _isUndoing = false;
+      _isNavigatingHistory = false;
     }
 
     return _state;

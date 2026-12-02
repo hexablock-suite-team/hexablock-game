@@ -1064,6 +1064,30 @@ void main() {
   });
 
   group('GameViewModel generic undo', () {
+    test('should_expose_no_undo_or_redo_and_ignore_redo_when_variant_is_not_undoable', () async {
+      // Given — Hexa Lines after one accepted move
+      final linesVm = _createHexaLinesViewModel(
+        progressRepo: FakeProgressRepository(),
+        seedGenerator: FakeSeedGenerator(const [42]),
+      );
+      await linesVm.start();
+      final afterMove = await linesVm.submitMove(
+        const PlacePiece(slotIndex: 0, origin: Coord(0, 0)),
+      );
+      linesVm.completeResolution();
+
+      // When
+      final afterRedo = await linesVm.redo();
+
+      // Then
+      expect(afterMove.moveCount, 1);
+      expect(afterRedo.supportsUndo, isFalse);
+      expect(afterRedo.canUndo, isFalse);
+      expect(afterRedo.canRedo, isFalse);
+      expect(afterRedo.moveCount, 1);
+      expect(afterRedo.boardView, afterMove.boardView);
+    });
+
     test(
       'should_expose_supports_undo_matching_variant_capability_when_started',
       () async {

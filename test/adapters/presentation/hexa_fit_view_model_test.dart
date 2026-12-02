@@ -246,6 +246,56 @@ void main() {
       expect(viewModel.state.canUndo, isFalse);
     });
 
+    test('should_replay_every_undone_move_without_adding_moves_when_redo_is_repeated', () async {
+      // Given — three accepted moves, all undone
+      final viewModel = await _started(FakeProgressRepository());
+      await viewModel.submitMove(
+        const FitRotatePiece(pieceId: PieceId(0), steps: 1),
+      );
+      await viewModel.submitMove(
+        const FitRotatePiece(pieceId: PieceId(0), steps: -1),
+      );
+      final afterThird = await viewModel.submitMove(
+        const FitPlacePiece(pieceId: PieceId(1), origin: Coord(0, 1)),
+      );
+      await viewModel.undo();
+      await viewModel.undo();
+      await viewModel.undo();
+
+      // When
+      await viewModel.redo();
+      await viewModel.redo();
+      final afterRedos = await viewModel.redo();
+
+      // Then — unlimited redo back to the post-move state; Par count unchanged
+      expect(afterRedos.moveCount, 3);
+      expect(afterRedos.boardView, afterThird.boardView);
+      expect(afterRedos.canRedo, isFalse);
+      expect(afterRedos.canUndo, isTrue);
+    });
+
+    test('should_clear_redo_history_when_a_new_move_is_accepted_after_undo', () async {
+      // Given — two moves, one undone
+      final viewModel = await _started(FakeProgressRepository());
+      await viewModel.submitMove(
+        const FitRotatePiece(pieceId: PieceId(0), steps: 1),
+      );
+      await viewModel.submitMove(
+        const FitRotatePiece(pieceId: PieceId(0), steps: 1),
+      );
+      expect((await viewModel.undo()).canRedo, isTrue);
+
+      // When
+      final afterNewMove = await viewModel.submitMove(
+        const FitRotatePiece(pieceId: PieceId(0), steps: -1),
+      );
+      final redoAttempt = await viewModel.redo();
+
+      // Then
+      expect(afterNewMove.canRedo, isFalse);
+      expect(redoAttempt.moveCount, 2);
+    });
+
     test('should_win_and_record_three_stars_when_shape_is_covered_exactly_within_par', () async {
       // Given
       final progress = FakeProgressRepository();
