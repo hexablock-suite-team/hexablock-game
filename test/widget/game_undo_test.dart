@@ -295,6 +295,12 @@ final class _FakeUndoableSessionController implements IGameSessionController {
     await viewModel.undo();
   }
 
+  @override
+  Future<bool> startNextLevel() async => false;
+
+  @override
+  void refreshElapsed() {}
+
   Future<void> placeCenterCell() async {
     await viewModel.submitMove(const FakeMove.place(Coord(0, 0), 'A'));
   }
@@ -417,6 +423,12 @@ final class _ControllableUndoSessionController
 
   @override
   Future<void> undo() async {}
+
+  @override
+  Future<bool> startNextLevel() async => false;
+
+  @override
+  void refreshElapsed() {}
 
   @override
   void completeResolution() {}

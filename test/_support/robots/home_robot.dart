@@ -22,6 +22,8 @@ final class HomeRobot {
     GameVariantRegistry? registry,
     String? levelDocument,
     Object? levelDocumentError,
+    ILevelCatalogRepository Function(ILevelCatalogRepository bundled)?
+    wrapLevelCatalog,
     IClock? clock,
     Locale? locale,
     ThemeMode themeMode = ThemeMode.system,
@@ -40,6 +42,12 @@ final class HomeRobot {
               InMemoryLevelDocumentSource(
                 levelDocument,
                 readError: levelDocumentError,
+              ),
+            ),
+          if (wrapLevelCatalog != null)
+            levelCatalogRepositoryProvider.overrideWith(
+              (ref) => wrapLevelCatalog(
+                ref.watch(catalogLevelRepositoryProvider),
               ),
             ),
           if (clock != null) clockProvider.overrideWithValue(clock),

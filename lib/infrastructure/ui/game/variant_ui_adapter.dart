@@ -29,6 +29,13 @@ abstract interface class IGameSessionController {
   /// variant (`UC-005`).
   Future<void> undo();
 
+  /// Starts the **Level** after the current one (`UC-011`); `false` when
+  /// there is none or it cannot be loaded (`UC-011 A1`, `UC-011 E1`).
+  Future<bool> startNextLevel();
+
+  /// Re-reads elapsed play time so a HUD clock can advance between moves.
+  void refreshElapsed();
+
   /// Releases the transient resolution lock (`isResolving`) after a variant UI
   /// completes its post-turn feedback window (`UC-004 A2`).
   void completeResolution();

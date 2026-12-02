@@ -93,8 +93,7 @@ void main() {
         );
 
         // When — back to the level list
-        await tester.tap(robot.resultHomeButton);
-        await tester.pumpAndSettle();
+        await robot.tapAndSettle(robot.levelsButton);
 
         // Then
         expect(

@@ -83,6 +83,14 @@ final class HexaMergeSessionController implements IGameSessionController {
     await viewModel.undo();
   }
 
+  @override
+  Future<bool> startNextLevel() => viewModel.startNextLevel();
+
+  @override
+  void refreshElapsed() {
+    viewModel.refreshElapsed();
+  }
+
   /// Submits a directional [Slide] move along [direction], recording the
   /// attempted direction uniformly for pad, swipe, and keyboard inputs so
   /// rejected slides trigger a directional shake (`UC-004 A1`).

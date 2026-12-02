@@ -151,6 +151,14 @@ final findLevelUseCaseProvider = Provider<FindLevelUseCase>((ref) {
   );
 });
 
+/// Generic use case locating a **Level** in its catalog (order and next
+/// level) for the level HUD and Next level (`UC-011`, `ADR-0010`).
+final locateLevelUseCaseProvider = Provider<LocateLevelUseCase>((ref) {
+  return LocateLevelUseCase(
+    catalogRepository: ref.watch(levelCatalogRepositoryProvider),
+  );
+});
+
 /// Generic single-responsibility use case managing the [SavedSession]
 /// checkpoint/discard lifecycle (`UC-003 A1`, `ADR-0008`).
 final persistSessionUseCaseProvider = Provider<PersistSessionUseCase>((ref) {

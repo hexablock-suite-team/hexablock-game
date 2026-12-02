@@ -80,6 +80,14 @@ final class HexaFitSessionController implements IGameSessionController {
     await viewModel.undo();
   }
 
+  @override
+  Future<bool> startNextLevel() => viewModel.startNextLevel();
+
+  @override
+  void refreshElapsed() {
+    viewModel.refreshElapsed();
+  }
+
   /// Places pool piece [pieceId] with its `(0,0)` anchor at [origin].
   Future<void> placePiece(int pieceId, Coord origin) async {
     await viewModel.submitMove(
@@ -172,6 +180,8 @@ final class HexaFitUiAdapter extends IVariantUiAdapter {
       submitMoveUseCase: SubmitMoveUseCase<PieceId, FitMove, FitState>(
         recordGameResultUseCase: ref.read(recordGameResultUseCaseProvider),
       ),
+      locateLevelUseCase: ref.read(locateLevelUseCaseProvider),
+      findLevelUseCase: ref.read(findLevelUseCaseProvider),
       presenter: _presenter,
     );
     return HexaFitSessionController(
