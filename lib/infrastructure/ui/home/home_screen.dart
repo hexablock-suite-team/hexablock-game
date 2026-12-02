@@ -153,7 +153,15 @@ final class HomeScreen extends ConsumerWidget {
     if (selected.mode == GameMode.levels) {
       await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
-          builder: (_) => LevelListScreen(gameId: selected.gameId),
+          builder: (_) => LevelListScreen(
+            gameId: selected.gameId,
+            onPlayLevel: (context, level) => Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) =>
+                    GameScreen(gameId: selected.gameId, config: level.config),
+              ),
+            ),
+          ),
         ),
       );
       if (context.mounted) {

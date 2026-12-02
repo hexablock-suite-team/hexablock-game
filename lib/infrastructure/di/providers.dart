@@ -16,6 +16,8 @@ import '../persistence/in_memory_saved_session_repository.dart';
 import '../persistence/sqlite_progress_repository.dart';
 import '../persistence/sqlite_saved_session_repository.dart';
 import '../random/system_seed_generator.dart';
+import '../time/stopwatch_clock.dart';
+import '../ui/game/hexa_fit_ui_adapter.dart';
 import '../ui/game/hexa_lines_ui_adapter.dart';
 import '../ui/game/hexa_merge_ui_adapter.dart';
 import '../ui/game/variant_ui_registry.dart';
@@ -106,12 +108,19 @@ final seedGeneratorProvider = Provider<ISeedGenerator>((ref) {
   return SystemSeedGenerator();
 });
 
+/// Monotonic clock measuring play time of timed variants (`ADR-0006`).
+/// Override in tests with a manual clock.
+final clockProvider = Provider<IClock>((ref) {
+  return StopwatchClock();
+});
+
 /// Composition-root registry of Flutter [IVariantUiAdapter]s keyed by
 /// `gameId` (`ADR-0008`).
 final variantUiRegistryProvider = Provider<VariantUiRegistry>((ref) {
   final registry = VariantUiRegistry()
     ..register(HexaLinesUiAdapter())
-    ..register(HexaMergeUiAdapter());
+    ..register(HexaMergeUiAdapter())
+    ..register(const HexaFitUiAdapter());
   return registry;
 });
 

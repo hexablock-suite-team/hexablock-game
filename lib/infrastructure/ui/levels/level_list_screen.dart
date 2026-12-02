@@ -20,8 +20,8 @@ typedef PlayLevelHandler = Future<void> Function(
 final class LevelListScreen extends ConsumerWidget {
   final String gameId;
 
-  /// Opens a playable level. When `null`, selecting an available level does
-  /// nothing yet (the level game flow is wired by the "Play a level" work).
+  /// Opens a playable level; Home wires it to the shared game screen. When
+  /// `null`, selecting an available level does nothing.
   final PlayLevelHandler? onPlayLevel;
 
   const LevelListScreen({super.key, required this.gameId, this.onPlayLevel});
