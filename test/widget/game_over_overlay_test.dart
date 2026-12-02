@@ -316,6 +316,7 @@ void main() {
           findsOneWidget,
         );
         expect(robot.newRecordBadge, findsOneWidget);
+        expect(robot.pauseButton, findsNothing);
         expect(
           find.descendant(
             of: robot.gameOverFinalScore,
@@ -377,6 +378,12 @@ final class _InstantVictoryController implements IGameSessionController {
 
   @override
   void refreshElapsed() {}
+
+  @override
+  void pause() {}
+
+  @override
+  void resume() {}
 
   @override
   void completeResolution() {}

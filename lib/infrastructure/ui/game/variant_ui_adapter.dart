@@ -40,6 +40,13 @@ abstract interface class IGameSessionController {
   /// Re-reads elapsed play time so a HUD clock can advance between moves.
   void refreshElapsed();
 
+  /// Pauses active play (`UC-007`): elapsed time freezes and moves are
+  /// refused until [resume]. A no-op when already paused or not playing.
+  void pause();
+
+  /// Resumes paused play (`UC-007`).
+  void resume();
+
   /// Releases the transient resolution lock (`isResolving`) after a variant UI
   /// completes its post-turn feedback window (`UC-004 A2`).
   void completeResolution();

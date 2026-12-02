@@ -93,6 +93,16 @@ final class HexaFitSessionController implements IGameSessionController {
     viewModel.refreshElapsed();
   }
 
+  @override
+  void pause() {
+    viewModel.pause();
+  }
+
+  @override
+  void resume() {
+    viewModel.resume();
+  }
+
   /// Places pool piece [pieceId] with its `(0,0)` anchor at [origin].
   Future<void> placePiece(int pieceId, Coord origin) async {
     await viewModel.submitMove(

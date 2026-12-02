@@ -14,7 +14,8 @@ import 'variant_ui_adapter.dart';
 /// Shared variant-agnostic Game screen shell (`ADR-0008`, `UC-003`, `UC-004`).
 ///
 /// Renders the localized variant title, back navigation, score/best-score HUD,
-/// non-blocking warnings, rejection feedback, and unexpected error banners,
+/// pause button and menu (`UC-007`), non-blocking warnings, rejection
+/// feedback, and unexpected error banners,
 /// while delegating board and control rendering to the [IVariantUiAdapter]
 /// registered for [gameId] in [VariantUiRegistry].
 final class GameScreen extends ConsumerStatefulWidget {
@@ -38,7 +39,8 @@ final class GameScreen extends ConsumerStatefulWidget {
   ConsumerState<GameScreen> createState() => _GameScreenState();
 }
 
-final class _GameScreenState extends ConsumerState<GameScreen> {
+final class _GameScreenState extends ConsumerState<GameScreen>
+    with WidgetsBindingObserver {
   IVariantUiAdapter? _adapter;
   IGameSessionController? _controller;
   GameViewState<Object?>? _state;
@@ -49,7 +51,18 @@ final class _GameScreenState extends ConsumerState<GameScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _initController();
+  }
+
+  /// Auto-pauses when the app leaves the foreground; play stays paused on
+  /// return until the player taps Resume (`UC-007`, `AC-007-2`).
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState lifecycle) {
+    if (lifecycle == AppLifecycleState.hidden ||
+        lifecycle == AppLifecycleState.paused) {
+      _controller?.pause();
+    }
   }
 
   void _initController() {
@@ -82,6 +95,7 @@ final class _GameScreenState extends ConsumerState<GameScreen> {
         state.level != null &&
         state.elapsed != null &&
         !state.isLoading &&
+        !state.isPaused &&
         state.status == GameStatus.playing;
     if (!shouldTick) {
       _clockTimer?.cancel();
@@ -109,6 +123,7 @@ final class _GameScreenState extends ConsumerState<GameScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _clockTimer?.cancel();
     final controller = _controller;
     if (controller != null) {
@@ -139,6 +154,13 @@ final class _GameScreenState extends ConsumerState<GameScreen> {
         ),
         title: Text(copy.title),
         actions: [
+          if (controller != null && state != null && _canPause(state))
+            IconButton(
+              key: const Key('game_pause_button'),
+              icon: const Icon(Icons.pause_rounded),
+              tooltip: l10n.pauseTooltip,
+              onPressed: controller.pause,
+            ),
           if (controller != null && state != null && state.supportsUndo)
             IconButton(
               key: const Key('game_undo_button'),
@@ -147,6 +169,7 @@ final class _GameScreenState extends ConsumerState<GameScreen> {
               onPressed:
                   state.canUndo &&
                       !state.isResolving &&
+                      !state.isPaused &&
                       !state.isLoading &&
                       state.status == GameStatus.playing
                   ? () => unawaited(controller.undo())
@@ -160,6 +183,7 @@ final class _GameScreenState extends ConsumerState<GameScreen> {
               onPressed:
                   state.canRedo &&
                       !state.isResolving &&
+                      !state.isPaused &&
                       !state.isLoading &&
                       state.status == GameStatus.playing
                   ? () => unawaited(controller.redo())
@@ -271,11 +295,23 @@ final class _GameScreenState extends ConsumerState<GameScreen> {
                             : Stack(
                                 fit: StackFit.expand,
                                 children: [
-                                  adapter.buildPlayArea(
-                                    context,
-                                    controller,
-                                    state,
+                                  // Hidden, not disposed, while paused so the
+                                  // board keeps its state for Resume.
+                                  Visibility(
+                                    visible: !state.isPaused,
+                                    maintainState: true,
+                                    child: adapter.buildPlayArea(
+                                      context,
+                                      controller,
+                                      state,
+                                    ),
                                   ),
+                                  if (state.isPaused)
+                                    _GamePauseMenu(
+                                      onResume: controller.resume,
+                                      onExit: () =>
+                                          Navigator.of(context).maybePop(),
+                                    ),
                                   if (_shouldShowTerminalOverlay(state))
                                     _GameTerminalOverlay(
                                       status: state.status,
@@ -353,6 +389,10 @@ final class _GameScreenState extends ConsumerState<GameScreen> {
     final seconds = (duration.inSeconds % 60).toString().padLeft(2, '0');
     return '$minutes:$seconds';
   }
+
+  /// Pause is offered only during active play, never on result screens.
+  bool _canPause(GameViewState<Object?> state) =>
+      state.status == GameStatus.playing && !state.isLoading && !state.isPaused;
 
   bool _shouldShowTerminalOverlay(GameViewState<Object?> state) {
     final isTerminal =
@@ -526,12 +566,83 @@ final class _GameFeedbackBanner extends StatelessWidget {
             Expanded(
               child: Text(
                 message,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodyMedium?.copyWith(color: foregroundColor),
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: foregroundColor),
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Pause menu covering the board while paused (`UC-007`). Settings is
+/// omitted until `UC-018` exists.
+final class _GamePauseMenu extends StatelessWidget {
+  final VoidCallback onResume;
+  final VoidCallback onExit;
+
+  const _GamePauseMenu({required this.onResume, required this.onExit});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return ColoredBox(
+      key: const Key('game_pause_menu'),
+      color: colors.surface,
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: Card(
+              elevation: 6,
+              color: colors.surfaceContainerHigh,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Icon(
+                      Icons.pause_circle_outline_rounded,
+                      size: 48,
+                      color: colors.primary,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      l10n.pausedTitle,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    FilledButton.icon(
+                      key: const Key('game_pause_resume_button'),
+                      onPressed: onResume,
+                      icon: const Icon(Icons.play_arrow_rounded),
+                      label: Text(l10n.resumeAction),
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      key: const Key('game_pause_exit_button'),
+                      onPressed: onExit,
+                      icon: const Icon(Icons.logout_rounded),
+                      label: Text(l10n.exitAction),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
