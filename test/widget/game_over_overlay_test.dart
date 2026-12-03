@@ -411,6 +411,7 @@ final class _InstantVictoryUiAdapter extends IVariantUiAdapter {
   Widget buildPlayArea(
     BuildContext context,
     IGameSessionController controller,
-    GameViewState<Object?> state,
-  ) => const SizedBox.expand();
+    GameViewState<Object?> state, {
+    Widget? actionBar,
+  }) => actionBar ?? const SizedBox.expand();
 }

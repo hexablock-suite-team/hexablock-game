@@ -53,10 +53,18 @@ void main() {
         // When
         await robot.tapVariant(_fit);
 
-        // Then — no resume prompt, the level list opens with derived statuses
+        // Then — no resume prompt, the level list opens with rounded back button and derived statuses
         expect(robot.resumeDialog, findsNothing);
         expect(find.byType(GameScreen), findsNothing);
         expect(robot.levelList, findsOneWidget);
+        final backBtn = tester.widget<IconButton>(
+          find.byKey(const Key('level_list_back_button')),
+        );
+        expect(backBtn.style?.backgroundColor, isNotNull);
+        expect(
+          backBtn.style?.shape?.resolve(<WidgetState>{}),
+          isA<RoundedRectangleBorder>(),
+        );
         expect(
           tester.widget<Text>(robot.levelListProgress).data,
           'Levels 1/3 · ★ 2/9',

@@ -18,6 +18,11 @@ final class HexaFitRobot {
 
   Finder get board => find.byType(HexBoardWidget);
 
+  Finder get piecePool => find.byKey(const Key('hexa_fit_piece_pool'));
+
+  Finder get piecePoolScroll =>
+      find.byKey(const Key('hexa_fit_piece_pool_scroll'));
+
   Finder poolPiece(int pieceId) =>
       find.byKey(Key('hexa_fit_pool_piece_$pieceId'));
 
@@ -27,17 +32,38 @@ final class HexaFitRobot {
   Finder get rotateCounterClockwiseButton =>
       find.byKey(const Key('hexa_fit_rotate_ccw_button'));
 
+  /// Whether a Material button found by [finder] is currently enabled.
+  bool isButtonEnabled(Finder finder) =>
+      tester.widget<ButtonStyleButton>(finder).onPressed != null;
+
+  Future<void> tapRotateClockwise() async {
+    await tester.tap(rotateClockwiseButton);
+    await tester.pumpAndSettle();
+  }
+
   Finder get rejectionBanner => find.byKey(const Key('game_rejection_banner'));
 
   Finder get resultOverlay => find.byKey(const Key('game_over_overlay'));
 
   Finder get resultTitle => find.byKey(const Key('game_over_title'));
 
-  Finder get hudLevel => find.byKey(const Key('game_hud_level_value'));
+  Finder get hudLevel => find.byKey(const Key('game_appbar_level_subtitle'));
 
   Finder get hudTime => find.byKey(const Key('game_hud_time_value'));
 
   Finder get hudMoves => find.byKey(const Key('game_hud_moves_value'));
+
+  Finder get hudStars => find.byKey(const Key('game_hud_stars'));
+
+  Finder get hudFilledStars => find.descendant(
+    of: hudStars,
+    matching: find.byIcon(Icons.star_rounded),
+  );
+
+  Finder get hudOutlinedStars => find.descendant(
+    of: hudStars,
+    matching: find.byIcon(Icons.star_border_rounded),
+  );
 
   /// Filled star icons of the victory screen (one per star earned).
   Finder get resultFilledStars => find.descendant(
@@ -61,11 +87,25 @@ final class HexaFitRobot {
 
   Finder get levelsButton => find.byKey(const Key('level_levels_button'));
 
-  /// Text shown by a HUD or result value [finder].
-  String textOf(Finder finder) => tester.widget<Text>(finder).data!;
+  /// Text shown by a HUD or result value [finder] (supports both plain and
+  /// rich [Text] widgets).
+  String textOf(Finder finder) {
+    final widget = tester.widget<Text>(finder);
+    return widget.data ?? widget.textSpan!.toPlainText();
+  }
 
-  /// Color of the text shown by a HUD or result value [finder].
-  Color? colorOf(Finder finder) => tester.widget<Text>(finder).style?.color;
+  /// Primary color of the text shown by a HUD or result value [finder].
+  Color? colorOf(Finder finder) {
+    final widget = tester.widget<Text>(finder);
+    final span = widget.textSpan;
+    if (span is TextSpan) {
+      final firstChild = span.children?.firstOrNull;
+      return widget.style?.color ??
+          span.style?.color ??
+          (firstChild is TextSpan ? firstChild.style?.color : null);
+    }
+    return widget.style?.color;
+  }
 
   /// Covers the fixture **Shape** exactly: domino #0 at (0,0), monomino #1 at
   /// (0,1).

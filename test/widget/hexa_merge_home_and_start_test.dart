@@ -39,9 +39,7 @@ void main() {
         expect(
           find.descendant(
             of: mergeCard,
-            matching: find.text(
-              'Slide and merge matching numbered tiles across six directions to reach 2048.',
-            ),
+            matching: find.text('Slide and merge tiles to reach 2048.'),
           ),
           findsOneWidget,
         );
@@ -92,9 +90,7 @@ void main() {
         expect(
           find.descendant(
             of: mergeCard,
-            matching: find.text(
-              'Desliza y fusiona fichas numeradas iguales en seis direcciones para alcanzar 2048.',
-            ),
+            matching: find.text('Desliza y fusiona fichas hasta 2048.'),
           ),
           findsOneWidget,
         );

@@ -5,9 +5,12 @@ import 'package:hexa/infrastructure/ui/game/hexa_lines_ui_adapter.dart';
 import 'package:hexa/infrastructure/ui/game/variant_ui_registry.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../_support/fakes/fake_clock.dart';
 import '../_support/fakes/fake_progress_repository.dart';
 import '../_support/fakes/fake_seed_generator.dart';
+import '../_support/fixtures/fit_level_document.dart';
 import '../_support/robots/game_robot.dart';
+import '../_support/robots/hexa_fit_robot.dart';
 
 final Piece<HexColor> _singleCellPiece = Piece<HexColor>(<Coord, HexColor>{
   const Coord(0, 0): HexColor.cyan,
@@ -441,5 +444,157 @@ void main() {
         );
       },
     );
+
+    for (final (viewportName, viewportSize, isWide) in <(String, Size, bool)>[
+      ('portrait', const Size(420, 820), false),
+      ('landscape', const Size(900, 560), true),
+    ]) {
+      testWidgets(
+        viewportName == 'portrait'
+            ? 'should_render_clean_appbar_and_shared_action_bar_when_in_portrait_viewport'
+            : 'should_render_clean_appbar_and_shared_action_bar_when_in_landscape_viewport',
+        (tester) async {
+          // Given
+          tester.view.physicalSize = viewportSize;
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+
+          Future<void> verifyGameChrome({
+            required GameRobot robot,
+            required Finder controlsFinder,
+            required bool expectsUndo,
+            String? expectedLevelSubtitle,
+          }) async {
+            final appBar = find.byType(AppBar);
+            expect(appBar, findsOneWidget);
+
+            // Rounded Back & Settings in AppBar
+            final backBtn = tester.widget<IconButton>(robot.backButton);
+            expect(backBtn.style?.backgroundColor, isNotNull);
+            expect(
+              backBtn.style?.shape?.resolve(<WidgetState>{}),
+              isA<RoundedRectangleBorder>(),
+            );
+            final settingsBtn = tester.widget<IconButton>(robot.settingsButton);
+            expect(settingsBtn.style?.backgroundColor, isNotNull);
+            expect(
+              settingsBtn.style?.shape?.resolve(<WidgetState>{}),
+              isA<RoundedRectangleBorder>(),
+            );
+            expect(
+              find.descendant(of: appBar, matching: robot.backButton),
+              findsOneWidget,
+            );
+            expect(
+              find.descendant(of: appBar, matching: robot.settingsButton),
+              findsOneWidget,
+            );
+
+            // No Pause / Undo / Redo inside AppBar
+            expect(
+              find.descendant(of: appBar, matching: robot.pauseButton),
+              findsNothing,
+            );
+            expect(
+              find.descendant(of: appBar, matching: robot.undoButton),
+              findsNothing,
+            );
+            expect(
+              find.descendant(of: appBar, matching: robot.redoButton),
+              findsNothing,
+            );
+
+            if (expectedLevelSubtitle != null) {
+              expect(
+                find.descendant(
+                  of: appBar,
+                  matching: find.text(expectedLevelSubtitle),
+                ),
+                findsOneWidget,
+              );
+            }
+
+            // Shared action bar outside AppBar
+            expect(robot.actionBar, findsOneWidget);
+            expect(
+              find.descendant(of: robot.actionBar, matching: robot.pauseButton),
+              findsOneWidget,
+            );
+            expect(
+              find.descendant(
+                of: robot.pauseButton,
+                matching: find.text('Pause'),
+              ),
+              findsOneWidget,
+            );
+            if (expectsUndo) {
+              expect(
+                find.descendant(of: robot.actionBar, matching: robot.undoButton),
+                findsOneWidget,
+              );
+              expect(
+                find.descendant(of: robot.actionBar, matching: robot.redoButton),
+                findsOneWidget,
+              );
+              expect(
+                tester.getTopLeft(robot.undoButton).dx,
+                lessThan(tester.getTopLeft(robot.pauseButton).dx),
+              );
+            } else {
+              expect(robot.undoButton, findsNothing);
+              expect(robot.redoButton, findsNothing);
+            }
+
+            final boardRect = tester.getRect(robot.hexBoard);
+            final actionBarRect = tester.getRect(robot.actionBar);
+            final controlsRect = tester.getRect(controlsFinder);
+
+            if (isWide) {
+              expect(actionBarRect.left, greaterThanOrEqualTo(boardRect.right));
+              expect(actionBarRect.bottom, lessThanOrEqualTo(controlsRect.top + 1));
+            } else {
+              expect(actionBarRect.top, greaterThanOrEqualTo(boardRect.bottom - 1));
+              expect(actionBarRect.bottom, lessThanOrEqualTo(controlsRect.top + 1));
+            }
+          }
+
+          // When / Then — Hexa Lines (Pause only)
+          final game = GameRobot(tester);
+          await game.home.pumpApp(
+            progressRepository: FakeProgressRepository(),
+            levelDocument: numberedFitLevelDocument(2),
+            clock: FakeClock(),
+            locale: const Locale('en'),
+          );
+          await game.openVariantFromHome('hexa_lines');
+          await verifyGameChrome(
+            robot: game,
+            controlsFinder: find.byKey(const Key('hexa_lines_tray')),
+            expectsUndo: false,
+          );
+          await game.tapBackToHome();
+
+          // When / Then — Hexa Merge (Undo + Redo + Pause)
+          await game.openVariantFromHome('hexa_merge');
+          await verifyGameChrome(
+            robot: game,
+            controlsFinder: game.directionPad,
+            expectsUndo: true,
+          );
+          await game.tapBackToHome();
+
+          // When / Then — Hexa Fit (Undo + Redo + Pause + discrete Level 1 AppBar subtitle)
+          final fit = HexaFitRobot(tester);
+          await fit.openLevel('fit_1');
+          await verifyGameChrome(
+            robot: game,
+            controlsFinder: find.byKey(const Key('hexa_fit_piece_pool')),
+            expectsUndo: true,
+            expectedLevelSubtitle: 'Level 1',
+          );
+        },
+      );
+    }
   });
 }

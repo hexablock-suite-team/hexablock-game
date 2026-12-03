@@ -420,7 +420,8 @@ void main() {
         );
         await fit.openLevel('fit_1');
         clock.advance(const Duration(seconds: 5));
-        await fit.tapPoolPiece(0);
+        await fit.tapPoolPiece(0); // select
+        await fit.tapPoolPiece(0); // rotate 60° CW
         expect(fit.textOf(fit.hudTime), startsWith('00:05'));
         expect(fit.textOf(fit.hudMoves), startsWith('1'));
 
@@ -443,7 +444,7 @@ void main() {
           settings.currentLocale(game.gameScreen),
           equals(const Locale('es')),
         );
-        expect(find.text('Nivel'), findsOneWidget);
+        expect(find.text('Nivel 1'), findsOneWidget);
         expect(fit.textOf(fit.hudTime), startsWith('00:07'));
         expect(fit.textOf(fit.hudMoves), startsWith('1'));
         expect(
@@ -642,13 +643,15 @@ final class _TimedSpyUiAdapter extends IVariantUiAdapter {
   Widget buildPlayArea(
     BuildContext context,
     IGameSessionController controller,
-    GameViewState<Object?> state,
-  ) {
+    GameViewState<Object?> state, {
+    Widget? actionBar,
+  }) {
     final spy = controller as _TimedSpySessionController;
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          ?actionBar,
           FilledButton(
             key: const Key('timed_spy_place_0'),
             onPressed: () => spy.placeAt(const Coord(0, 0), 'A'),
@@ -759,6 +762,7 @@ final class _SpyTerminalUiAdapter extends IVariantUiAdapter {
   Widget buildPlayArea(
     BuildContext context,
     IGameSessionController controller,
-    GameViewState<Object?> state,
-  ) => const SizedBox.expand();
+    GameViewState<Object?> state, {
+    Widget? actionBar,
+  }) => actionBar ?? const SizedBox.expand();
 }

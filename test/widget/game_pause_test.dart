@@ -125,7 +125,14 @@ void main() {
 
           // Then
           expect(robot.gameScreen, findsNothing);
-          expect(robot.home.variantResumeBadge(gameId), findsOneWidget);
+          expect(robot.home.variantResumeBadge(gameId), findsNothing);
+          expect(
+            find.descendant(
+              of: robot.home.variantActionButton(gameId),
+              matching: find.text('Resume'),
+            ),
+            findsOneWidget,
+          );
           expect(await saved.hasSavedSession(gameId), isTrue);
         },
       );
@@ -145,8 +152,15 @@ void main() {
     );
     await robot.openVariantFromHome('hexa_lines');
 
-    // Then
-    expect(tester.widget<IconButton>(robot.pauseButton).tooltip, 'Pausar');
+    // Then — Spanish Pause pill renders localized label and tooltip outside the AppBar
+    expect(
+      find.descendant(of: robot.pauseButton, matching: find.text('Pausar')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: find.byType(AppBar), matching: robot.pauseButton),
+      findsNothing,
+    );
   });
 
   testWidgets('should_render_the_spanish_pause_menu_when_locale_is_es', (

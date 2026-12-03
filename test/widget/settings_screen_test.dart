@@ -253,10 +253,7 @@ void main() {
         );
 
         // Then — Home is not blocked and starts in English default locale
-        expect(
-          find.text('Choose a hexagonal puzzle to play'),
-          findsOneWidget,
-        );
+        expect(find.text('Offline'), findsOneWidget);
         expect(
           robot.currentLocale(robot.home.settingsButton),
           equals(const Locale('en')),
@@ -271,11 +268,8 @@ void main() {
           robot.currentLocale(robot.home.settingsButton),
           equals(const Locale('es')),
         );
-        expect(
-          find.text('Elige un rompecabezas hexagonal para jugar'),
-          findsOneWidget,
-        );
-        expect(find.text('Invitado · Sin conexión'), findsOneWidget);
+        expect(find.text('Invitado'), findsOneWidget);
+        expect(find.text('Sin conexión'), findsOneWidget);
       },
     );
 
@@ -315,11 +309,8 @@ void main() {
           robot.currentLocale(robot.home.settingsButton),
           equals(const Locale('es')),
         );
-        expect(
-          find.text('Elige un rompecabezas hexagonal para jugar'),
-          findsOneWidget,
-        );
-        expect(find.text('Invitado · Sin conexión'), findsOneWidget);
+        expect(find.text('Invitado'), findsOneWidget);
+        expect(find.text('Sin conexión'), findsOneWidget);
 
         // When — Re-open Settings and switch back to English
         await robot.openFromHome();
@@ -340,11 +331,8 @@ void main() {
         await robot.tapBack();
 
         // Then — Home reflects live English localization
-        expect(
-          find.text('Choose a hexagonal puzzle to play'),
-          findsOneWidget,
-        );
-        expect(find.text('Guest · Offline'), findsOneWidget);
+        expect(find.text('Guest'), findsOneWidget);
+        expect(find.text('Offline'), findsOneWidget);
 
         // When — Re-open Settings and switch back to System
         await robot.openFromHome();
@@ -387,10 +375,7 @@ void main() {
         await robot.tapBack();
 
         // Then — In-session Spanish locale holds on Home
-        expect(
-          find.text('Elige un rompecabezas hexagonal para jugar'),
-          findsOneWidget,
-        );
+        expect(find.text('Sin conexión'), findsOneWidget);
       },
     );
 
@@ -417,16 +402,19 @@ void main() {
             robot.currentLocale(robot.home.settingsButton),
             equals(const Locale('en')),
           );
-          expect(
-            find.text('Choose a hexagonal puzzle to play'),
-            findsOneWidget,
-          );
-          expect(find.text('Guest · Offline'), findsOneWidget);
+          expect(find.text('Guest'), findsOneWidget);
+          expect(find.text('Offline'), findsOneWidget);
 
           // When — Open Settings
           await robot.openFromHome();
 
-          // Then — Settings also displays complete English copy with System selected
+          // Then — Settings also displays complete English copy with rounded back button
+          final backBtn = tester.widget<IconButton>(robot.backButton);
+          expect(backBtn.style?.backgroundColor, isNotNull);
+          expect(
+            backBtn.style?.shape?.resolve(<WidgetState>{}),
+            isA<RoundedRectangleBorder>(),
+          );
           expect(robot.selectedLanguage(), equals(LocalePreference.system));
           expect(find.text('Settings'), findsOneWidget);
           expect(find.text('Language'), findsOneWidget);
