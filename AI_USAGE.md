@@ -2,7 +2,7 @@
 
 **Repository:** hexablock-game — HexaBlock Suite Game (Flutter client)
 **Course:** Desarrollo de Software NRC 15671
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-03
 
 ---
 
@@ -33,6 +33,7 @@
 | Claude Code             | Claude Opus 5.5      | TDD implementation of pause and background auto-pause for all variants (Issue #41): `GameViewModel.pause()` / `resume()`, `isPaused`, pause button and menu on the shared Game screen, lifecycle observer, two-axis code review. |
 | Antigravity             | Gemini 4 Neon (High) | Integrate `feature/hexa-fit` into `feat/integrate-fit` (`develop` base), resolve conflicts & ADR-0011 collision, verify Hexa Fit SQLite `Progress`/`LevelRecord` persistence, and implement Hexa Fit SFX cues, mapper, and offline `.wav` assets. |
 | Antigravity             | Gemini 4 Neon (High) | Diagnose and fix progressive gameplay lag across all three variants on Android/Web (`AudioplayersAudioService` `FramePositionUpdater` callback leak & `SoundPoolPlayer` LRU reuse, SQLite WAL mode, and hex board/label paint optimizations) with regression tests. |
+| Antigravity             | Gemini 4 Neon (High) | Implement Issue #47 infrastructure-only UI/UX redesign (forest-green/mint theme & tokens, redesigned Home menu with per-variant cold accents & hex emblems, clean Game AppBar + shared action bar, borderless Hexa Fit Par HUD & live stars, board contrast, tap-to-select + rotate bar, and carousel piece pool) with TDD and two-axis code review. |
 
 ---
 
@@ -472,3 +473,33 @@
 **Team modifications:** Confirmed keeping per-turn checkpointing with SQLite WAL mode and provided Android multi-device reproduction context.
 
 **Lessons learned:** `audioplayers`'s default `AudioPlayer` constructor attaches a `FramePositionUpdater` that is unsafe for fire-and-forget `PlayerMode.lowLatency` SFX unless explicitly cleared (`player.positionUpdater = null`); inspecting installed plugin source code alongside a real `MethodChannel` regression test pinpoints native/platform-channel performance bugs far faster than guessing from app-layer code alone.
+
+### Entry 024 — Infrastructure UI/UX redesign: theme, Menu, shared Game chrome, and Hexa Fit ergonomics (Issue #47)
+
+**Task:** Implement GitHub Issue #47 strictly within `lib/infrastructure/ui/` and `lib/l10n/` (keeping `domain/`, `application/`, and `adapters/` untouched): introduce a forest-green/mint dark and complementary light theme with semantic UI tokens, redesign the Home menu with per-variant cold accents and custom hex emblems, extract Undo/Redo and Pause from the Game AppBar into a shared variant-agnostic action bar, upgrade Hexa Fit with a borderless Par HUD, strict-overflow `+` capping, live dynamic 3-to-1 stars, high-contrast playable Shape cells with softened outer outlines, safe tap-to-select with second-tap 60° CW rotation, always-visible Rotate left/right buttons, and a backgroundless Piece Pool that becomes a horizontal carousel on overflow with directional drag disambiguation.
+
+**Session Prompts (paraphrase):** Run `/implement #47` following TDD at the pre-agreed seams, run static analysis and the full test suite, run the two-axis `code-review` skill, and commit the work to the current branch (`feature/ui-ux-improve`).
+
+**Result obtained:**
+- **Theme, Semantic Tokens & Shared Chrome (`lib/infrastructure/ui/theme/app_theme.dart`, `lib/infrastructure/ui/widgets/`):**
+  - Replaced default `ColorScheme.fromSeed` with custom forest-green/mint dark and high-contrast light `ColorScheme`s, zero-tint `AppBarTheme`, and outlined `CardThemeData`.
+  - Added `HexaUiTokens` (`ThemeExtension`) providing light/dark `offlineBadge` (warm orange/brownish), `onlineBadge` (cool blueish), `variantAccents` (`green`, `blue`, `purple`, `neutral`), `fitShapeEmptyFill`, `mutedHexOutline`, and `starActive`/`starInactive`.
+  - Created `RoundedChromeIconButton`, `ConnectionStatusPill`, and `VariantHexEmblem` (horizontal bar, `2`, checkmark, and neutral hexagon outline fallback).
+- **Home Screen & Variant UI Contract (`lib/infrastructure/ui/home/home_screen.dart`, `variant_ui_adapter.dart`, `level_list_screen.dart`, `settings_screen.dart`):**
+  - Extended `IVariantUiAdapter` with default `menuAccentRole` and `buildMenuEmblem` (Open/Closed) and provided concrete overrides for Hexa Lines (green + bar), Hexa Merge (blue + `2`), and Hexa Fit (purple + checkmark).
+  - Lowered Home header with rounded Settings button, separated Player/Guest identity and Offline status pill, updated concise one-line EN/ES descriptions, replaced the `"In progress"` badge with a highlighted `Resume` CTA + accent card border (preserving `Continue / New Game` dialog), added the centered uppercase `"THREE WAYS TO PLAY."` / `"TRES FORMAS DE JUGAR."` footer, and applied rounded-background Back buttons across Level List, Settings, and Game screens.
+- **Shared Game Shell & Hexa Fit Ergonomics (`game_screen.dart`, `hex_board.dart`, `hexa_lines_ui_adapter.dart`, `hexa_merge_ui_adapter.dart`, `hexa_fit_ui_adapter.dart`, `hexa_merge_input.dart`, `lib/l10n/`):**
+  - Simplified `GameScreen` AppBar to rounded Back, Title (with discrete `Level N` subtitle), and rounded Settings; moved Undo/Redo and rounded Pause pill into a single variant-agnostic `_GameActionBar` passed via `buildPlayArea(..., actionBar:)` across all three variants (portrait and wide/landscape). Fixed `HexaMergeKeyboardHandler` focus reclaim (`hasPrimaryFocus`) after Undo moved inside the play area's focus subtree.
+  - Added borderless `_LevelHudBar` with strict `>` Par `+` capping in error color without `/ par`, live dynamic 3-to-1 stars with localized semantics and Undo/Redo synchronization, while keeping actual final values on the Victory overlay.
+  - Extended `HexBoardWidget` with optional `emptyCellFillOverride`, `mutedOutlineCoords`, and `mutedOutlineColor` (two-pass painter so playable Shape outlines render crisply over softened outer canvas cells).
+  - Updated Hexa Fit so first tap selects without rotating, second tap rotates 60° CW, always-visible `Rotate left` / `Rotate right` buttons stay disabled until selection, and the backgroundless Piece Pool becomes a horizontal carousel on overflow using vertical-drag disambiguation for piece pickup.
+  - Updated EN/ES ARB catalogs and regenerated `AppLocalizations` (removing unused legacy keys).
+- **Tests, Code Review & Verification:**
+  - Added `test/widget/connection_status_pill_test.dart` and expanded Home, Session Resume, Game Screen, Pause, Settings, Level List, Level Victory, and Hexa Fit play widget suites & robots.
+  - Applied two-axis `code-review` follow-ups: fixed Hexa Fit `_selectedPiece` reset so Undo-to-0 preserves selection, merged duplicate `SliverFillRemaining` when variants are empty, extracted `_buildActionBar`, deduplicated drag handlers, made `RoundedChromeIconButton._styleFor` private, removed unused `piecePoolLabel`/`hudLevelLabel` ARB keys, and added tests for no-Par star-row hiding and stub fallback emblem.
+  - Kept `_LevelHudBar` remaining-stars calculation in `infrastructure/` per Issue #47's explicit Out-of-Scope rule forbidding `adapters/` edits, and kept per-adapter `actionBar` layout placement per Implementation Decisions.
+  - Verification: `python3 tool/check_architecture.py` passed, `flutter analyze --fatal-infos` reported 0 issues, and all 668 tests passed (`flutter test`).
+
+**Team modifications:** None.
+
+**Lessons learned:** Moving Undo into the shared play area placed it inside `HexaMergeKeyboardHandler`'s `Focus` subtree, where `_focusNode.hasFocus` remained true while the child Undo button was being disabled; checking `_focusNode.hasPrimaryFocus` on explicit reclaim preserved seamless desktop/web keyboard play after clicking Undo. Also, Flutter's Ahem test font renders wide square glyphs, so pairing `Expanded`/`Flexible` with `FittedBox(fit: BoxFit.scaleDown)` on compact mobile HUD and status rows catches and prevents narrow-screen Spanish layout overflows cleanly.
