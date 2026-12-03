@@ -22,6 +22,9 @@ final class HexBoardWidget extends StatelessWidget {
   final Map<Coord, Color> previewCellColors;
   final bool? previewIsValid;
   final Set<Coord> highlightedCoords;
+  final Color? emptyCellFillOverride;
+  final Set<Coord> mutedOutlineCoords;
+  final Color? mutedOutlineColor;
   final double padding;
   final void Function(Coord coord)? onCellTap;
   final void Function(HexGeometry geometry)? onGeometryChanged;
@@ -36,6 +39,9 @@ final class HexBoardWidget extends StatelessWidget {
     this.previewCellColors = const <Coord, Color>{},
     this.previewIsValid,
     this.highlightedCoords = const <Coord>{},
+    this.emptyCellFillOverride,
+    this.mutedOutlineCoords = const <Coord>{},
+    this.mutedOutlineColor,
     this.padding = 8.0,
     this.onCellTap,
     this.onGeometryChanged,
@@ -95,8 +101,10 @@ final class HexBoardWidget extends StatelessWidget {
                 previewCellColors: previewCellColors,
                 previewBorderColor: previewBorderColor,
                 highlightedCoords: highlightedCoords,
-                emptyCellFill: palette.emptyCellFill,
+                emptyCellFill: emptyCellFillOverride ?? palette.emptyCellFill,
                 hexOutline: palette.hexOutline,
+                mutedOutlineCoords: mutedOutlineCoords,
+                mutedOutlineColor: mutedOutlineColor,
                 highlightColor: highlightColor,
               ),
             ),
@@ -120,6 +128,8 @@ final class _HexBoardPainter extends CustomPainter {
   final Set<Coord> highlightedCoords;
   final Color emptyCellFill;
   final Color hexOutline;
+  final Set<Coord> mutedOutlineCoords;
+  final Color? mutedOutlineColor;
   final Color highlightColor;
 
   const _HexBoardPainter({
@@ -135,6 +145,8 @@ final class _HexBoardPainter extends CustomPainter {
     required this.highlightedCoords,
     required this.emptyCellFill,
     required this.hexOutline,
+    required this.mutedOutlineCoords,
+    required this.mutedOutlineColor,
     required this.highlightColor,
   });
 
@@ -155,6 +167,14 @@ final class _HexBoardPainter extends CustomPainter {
       ..strokeWidth = strokeWidth
       ..strokeJoin = StrokeJoin.round;
 
+    final mutedStrokePaint = mutedOutlineColor == null
+        ? null
+        : (Paint()
+            ..color = mutedOutlineColor!
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = (strokeWidth * 0.85).clamp(0.75, 1.5)
+            ..strokeJoin = StrokeJoin.round);
+
     final previewStrokePaint = previewBorderColor == null
         ? null
         : (Paint()
@@ -166,7 +186,7 @@ final class _HexBoardPainter extends CustomPainter {
     final fillPaint = Paint()..style = PaintingStyle.fill;
     final highlightFillColor = highlightColor.withValues(alpha: 0.45);
 
-    for (final coord in coords) {
+    void drawCell(Coord coord, {required bool isMuted}) {
       final path = geometry.hexPath(coord, inset: inset);
       final cellColor = cellColors[coord];
       if (cellColor != null) {
@@ -187,7 +207,10 @@ final class _HexBoardPainter extends CustomPainter {
         canvas.drawPath(path, fillPaint);
       }
 
-      canvas.drawPath(path, strokePaint);
+      canvas.drawPath(
+        path,
+        isMuted && mutedStrokePaint != null ? mutedStrokePaint : strokePaint,
+      );
       if (previewColor != null && previewStrokePaint != null) {
         canvas.drawPath(path, previewStrokePaint);
       }
@@ -202,6 +225,26 @@ final class _HexBoardPainter extends CustomPainter {
           color: cellLabelColors[coord] ?? defaultLabelColor,
           textDirection: textDirection,
         );
+      }
+    }
+
+    if (mutedOutlineCoords.isEmpty || mutedStrokePaint == null) {
+      for (final coord in coords) {
+        drawCell(coord, isMuted: false);
+      }
+      return;
+    }
+
+    // Paint muted outer-canvas cells first so crisp active cell outlines sit
+    // cleanly on top.
+    for (final coord in coords) {
+      if (mutedOutlineCoords.contains(coord)) {
+        drawCell(coord, isMuted: true);
+      }
+    }
+    for (final coord in coords) {
+      if (!mutedOutlineCoords.contains(coord)) {
+        drawCell(coord, isMuted: false);
       }
     }
   }
@@ -220,5 +263,7 @@ final class _HexBoardPainter extends CustomPainter {
       !setEquals(oldDelegate.highlightedCoords, highlightedCoords) ||
       oldDelegate.emptyCellFill != emptyCellFill ||
       oldDelegate.hexOutline != hexOutline ||
+      !setEquals(oldDelegate.mutedOutlineCoords, mutedOutlineCoords) ||
+      oldDelegate.mutedOutlineColor != mutedOutlineColor ||
       oldDelegate.highlightColor != highlightColor;
 }

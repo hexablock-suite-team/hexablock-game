@@ -3,6 +3,8 @@ import 'package:hexa/adapters/adapters.dart';
 import 'package:hexa/application/application.dart';
 import 'package:hexa/domain/domain.dart';
 import 'package:hexa/infrastructure/di/providers.dart';
+import 'package:hexa/infrastructure/ui/theme/app_theme.dart';
+import 'package:hexa/infrastructure/ui/widgets/variant_hex_emblem.dart';
 import 'package:hexa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -71,6 +73,19 @@ abstract class IVariantUiAdapter {
   /// Localized short description for this variant (`BR-G2`).
   String localizedDescription(AppLocalizations l10n);
 
+  /// Cold accent role used for this variant's icon container and mode pill on
+  /// the Home menu. Defaults to [VariantAccentRole.neutral] so future variants
+  /// render cleanly without modifying [HomeScreen].
+  VariantAccentRole get menuAccentRole => VariantAccentRole.neutral;
+
+  /// Builds the hexagonal emblem rendered inside this variant's Home card icon
+  /// container. Defaults to a neutral outlined hexagon.
+  Widget buildMenuEmblem(BuildContext context, Color color) => VariantHexEmblem(
+    key: Key('variant_emblem_$gameId'),
+    color: color,
+    glyph: VariantHexEmblemGlyph.outline,
+  );
+
   /// Creates a fresh variant-typed [IGameSessionController] wired from root
   /// Riverpod providers.
   IGameSessionController createController(WidgetRef ref);
@@ -120,9 +135,14 @@ abstract class IVariantUiAdapter {
 
   /// Builds the variant's interactive play area (board canvas + controls) for
   /// the current [state].
+  ///
+  /// When [actionBar] is provided by the shared [GameScreen] shell (containing
+  /// Undo/Redo and Pause controls), the adapter renders it between the board
+  /// and variant controls in portrait or above the controls in wide layouts.
   Widget buildPlayArea(
     BuildContext context,
     IGameSessionController controller,
-    GameViewState<Object?> state,
-  );
+    GameViewState<Object?> state, {
+    Widget? actionBar,
+  });
 }

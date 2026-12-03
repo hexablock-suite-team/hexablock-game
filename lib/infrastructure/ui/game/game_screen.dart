@@ -7,6 +7,8 @@ import 'package:hexa/domain/domain.dart';
 import 'package:hexa/infrastructure/di/providers.dart';
 import 'package:hexa/infrastructure/ui/l10n/variant_l10n.dart';
 import 'package:hexa/infrastructure/ui/settings/settings_screen.dart';
+import 'package:hexa/infrastructure/ui/theme/app_theme.dart';
+import 'package:hexa/infrastructure/ui/widgets/rounded_chrome_button.dart';
 import 'package:hexa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -168,62 +170,52 @@ final class _GameScreenState extends ConsumerState<GameScreen>
     final controller = _controller;
     final state = _state;
 
+    final levelOrder = state?.level?.order;
+
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          key: const Key('game_back_button'),
-          icon: const Icon(Icons.arrow_back),
-          tooltip: l10n.backToHomeTooltip,
-          onPressed: () {
-            _playUiTap();
-            Navigator.of(context).maybePop();
-          },
+        leadingWidth: 64,
+        leading: Center(
+          child: RoundedChromeIconButton(
+            buttonKey: const Key('game_back_button'),
+            icon: Icons.arrow_back_rounded,
+            tooltip: l10n.backToHomeTooltip,
+            onPressed: () {
+              _playUiTap();
+              Navigator.of(context).maybePop();
+            },
+          ),
         ),
-        title: Text(copy.title),
+        title: levelOrder != null
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    copy.title,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    l10n.levelNumberLabel(levelOrder),
+                    key: const Key('game_appbar_level_subtitle'),
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              )
+            : Text(copy.title),
         actions: [
-          if (controller != null && state != null && _canPause(state))
-            IconButton(
-              key: const Key('game_pause_button'),
-              icon: const Icon(Icons.pause_rounded),
-              tooltip: l10n.pauseTooltip,
-              onPressed: () {
-                _playUiTap();
-                controller.pause();
-              },
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: RoundedChromeIconButton(
+              buttonKey: const Key('game_settings_button'),
+              icon: Icons.settings_outlined,
+              tooltip: l10n.settingsTitle,
+              onPressed: () => unawaited(_openSettings()),
             ),
-          if (controller != null && state != null && state.supportsUndo)
-            IconButton(
-              key: const Key('game_undo_button'),
-              icon: const Icon(Icons.undo_rounded),
-              tooltip: l10n.undoTooltip,
-              onPressed:
-                  state.canUndo &&
-                      !state.isResolving &&
-                      !state.isPaused &&
-                      !state.isLoading &&
-                      state.status == GameStatus.playing
-                  ? () => unawaited(controller.undo())
-                  : null,
-            ),
-          if (controller != null && state != null && state.supportsUndo)
-            IconButton(
-              key: const Key('game_redo_button'),
-              icon: const Icon(Icons.redo_rounded),
-              tooltip: l10n.redoTooltip,
-              onPressed:
-                  state.canRedo &&
-                      !state.isResolving &&
-                      !state.isPaused &&
-                      !state.isLoading &&
-                      state.status == GameStatus.playing
-                  ? () => unawaited(controller.redo())
-                  : null,
-            ),
-          IconButton(
-            key: const Key('game_settings_button'),
-            icon: const Icon(Icons.settings_outlined),
-            tooltip: l10n.settingsTitle,
-            onPressed: () => unawaited(_openSettings()),
           ),
         ],
       ),
@@ -248,10 +240,10 @@ final class _GameScreenState extends ConsumerState<GameScreen>
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                        child: _GameHudBar(
-                          metrics: state.level == null
-                              ? [
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                        child: state.level == null
+                            ? _GameHudBar(
+                                metrics: [
                                   _HudMetricTile(
                                     key: const Key('game_hud_score'),
                                     label: l10n.scoreLabel,
@@ -264,27 +256,22 @@ final class _GameScreenState extends ConsumerState<GameScreen>
                                     value: '${state.bestScore}',
                                     icon: Icons.emoji_events_outlined,
                                   ),
-                                ]
-                              : [
-                                  _HudMetricTile(
-                                    key: const Key('game_hud_level'),
-                                    valueKey: const Key('game_hud_level_value'),
-                                    label: l10n.hudLevelLabel,
-                                    value: '${state.level!.order ?? '-'}',
-                                    icon: Icons.flag_outlined,
-                                  ),
-                                  ..._parMetrics(
-                                    l10n,
-                                    colors,
-                                    state,
-                                    keyPrefix: 'game_hud',
-                                  ),
                                 ],
-                          accessory: adapter.buildHudAccessory(
-                            context,
-                            controller,
-                          ),
-                        ),
+                                accessory: adapter.buildHudAccessory(
+                                  context,
+                                  controller,
+                                ),
+                              )
+                            : _LevelHudBar(
+                                level: state.level!,
+                                elapsed: state.elapsed ?? Duration.zero,
+                                moveCount: state.moveCount,
+                                formatClock: _GameScreenState._formatClock,
+                                accessory: adapter.buildHudAccessory(
+                                  context,
+                                  controller,
+                                ),
+                              ),
                       ),
                       if (state.persistenceWarningCode != null)
                         Padding(
@@ -340,6 +327,10 @@ final class _GameScreenState extends ConsumerState<GameScreen>
                                       context,
                                       controller,
                                       state,
+                                      actionBar: _buildActionBar(
+                                        controller,
+                                        state,
+                                      ),
                                     ),
                                   ),
                                   if (state.isPaused)
@@ -443,6 +434,33 @@ final class _GameScreenState extends ConsumerState<GameScreen>
   bool _canPause(GameViewState<Object?> state) =>
       state.status == GameStatus.playing && !state.isLoading && !state.isPaused;
 
+  Widget? _buildActionBar(
+    IGameSessionController controller,
+    GameViewState<Object?> state,
+  ) {
+    final canPause = _canPause(state);
+    if (!state.supportsUndo && !canPause) {
+      return null;
+    }
+    final canAct =
+        !state.isResolving &&
+        !state.isPaused &&
+        !state.isLoading &&
+        state.status == GameStatus.playing;
+    return _GameActionBar(
+      supportsUndo: state.supportsUndo,
+      canUndo: state.canUndo && canAct,
+      canRedo: state.canRedo && canAct,
+      canPause: canPause,
+      onUndo: () => unawaited(controller.undo()),
+      onRedo: () => unawaited(controller.redo()),
+      onPause: () {
+        _playUiTap();
+        controller.pause();
+      },
+    );
+  }
+
   bool _shouldShowTerminalOverlay(GameViewState<Object?> state) {
     final isTerminal =
         state.status == GameStatus.lost || state.status == GameStatus.won;
@@ -482,6 +500,276 @@ final class _GameScreenState extends ConsumerState<GameScreen>
       return l10n.rejectionResolving;
     }
     return l10n.rejectionInvalidMove;
+  }
+}
+
+final class _GameActionBar extends StatelessWidget {
+  final bool supportsUndo;
+  final bool canUndo;
+  final bool canRedo;
+  final bool canPause;
+  final VoidCallback onUndo;
+  final VoidCallback onRedo;
+  final VoidCallback onPause;
+
+  const _GameActionBar({
+    required this.supportsUndo,
+    required this.canUndo,
+    required this.canRedo,
+    required this.canPause,
+    required this.onUndo,
+    required this.onRedo,
+    required this.onPause,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final colors = Theme.of(context).colorScheme;
+
+    return Row(
+      key: const Key('game_action_bar'),
+      children: [
+        if (supportsUndo) ...[
+          RoundedChromeIconButton(
+            buttonKey: const Key('game_undo_button'),
+            icon: Icons.undo_rounded,
+            tooltip: l10n.undoTooltip,
+            onPressed: canUndo ? onUndo : null,
+          ),
+          const SizedBox(width: 6),
+          RoundedChromeIconButton(
+            buttonKey: const Key('game_redo_button'),
+            icon: Icons.redo_rounded,
+            tooltip: l10n.redoTooltip,
+            onPressed: canRedo ? onRedo : null,
+          ),
+        ],
+        const Spacer(),
+        if (canPause)
+          Tooltip(
+            message: l10n.pauseTooltip,
+            child: OutlinedButton.icon(
+              key: const Key('game_pause_button'),
+              onPressed: onPause,
+              icon: const Icon(Icons.pause_rounded, size: 18),
+              label: Text(
+                l10n.pauseAction,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              style: OutlinedButton.styleFrom(
+                backgroundColor: colors.surfaceContainerHigh,
+                foregroundColor: colors.onSurface,
+                side: BorderSide(color: colors.outlineVariant),
+                minimumSize: const Size(0, 42),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(
+                    RoundedChromeIconButton.borderRadius,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Compact borderless HUD for level-based play: live time and moves against
+/// **Par** (capped with `+` on strict overflow) plus centered dynamic 3-to-1
+/// achievable stars.
+final class _LevelHudBar extends StatelessWidget {
+  final GameLevelView level;
+  final Duration elapsed;
+  final int moveCount;
+  final String Function(Duration) formatClock;
+  final Widget? accessory;
+
+  const _LevelHudBar({
+    required this.level,
+    required this.elapsed,
+    required this.moveCount,
+    required this.formatClock,
+    this.accessory,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final uiTokens = HexaUiTokens.of(context);
+
+    final isOverTime = level.isOverParTime(elapsed);
+    final isOverMoves = level.isOverParMoves(moveCount);
+    final hasParGoals = level.parTime != null || level.parMoves != null;
+    final maxStars = LevelProgressSummary.maxStarsPerLevel;
+    final remainingStars =
+        (maxStars - (isOverTime ? 1 : 0) - (isOverMoves ? 1 : 0)).clamp(
+          1,
+          maxStars,
+        );
+
+    return Column(
+      key: const Key('game_hud_bar'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Row(
+                  key: const Key('game_hud_time'),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.timer_outlined,
+                      size: 18,
+                      color: isOverTime ? colors.error : colors.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 6),
+                    _ParHudValue(
+                      valueKey: const Key('game_hud_time_value'),
+                      live: formatClock(elapsed),
+                      par: level.parTime == null
+                          ? null
+                          : formatClock(level.parTime!),
+                      isOverPar: isOverTime,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Row(
+                  key: const Key('game_hud_moves'),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      l10n.hudMovesLabel.toUpperCase(),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                        letterSpacing: 1.0,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    _ParHudValue(
+                      valueKey: const Key('game_hud_moves_value'),
+                      live: '$moveCount',
+                      par: level.parMoves?.toString(),
+                      isOverPar: isOverMoves,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (hasParGoals) ...[
+          const SizedBox(height: 6),
+          Semantics(
+            label: l10n.hudRemainingStarsLabel(remainingStars, maxStars),
+            excludeSemantics: true,
+            child: Row(
+              key: const Key('game_hud_stars'),
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (var i = 0; i < maxStars; i++)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: Icon(
+                      i < remainingStars
+                          ? Icons.star_rounded
+                          : Icons.star_border_rounded,
+                      size: 22,
+                      color: i < remainingStars
+                          ? uiTokens.starActive
+                          : uiTokens.starInactive,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+        if (accessory != null) ...[
+          const SizedBox(height: 6),
+          Align(alignment: Alignment.centerRight, child: accessory!),
+        ],
+      ],
+    );
+  }
+}
+
+final class _ParHudValue extends StatelessWidget {
+  final Key valueKey;
+  final String live;
+  final String? par;
+  final bool isOverPar;
+
+  const _ParHudValue({
+    required this.valueKey,
+    required this.live,
+    required this.par,
+    required this.isOverPar,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    if (isOverPar && par != null) {
+      return Text(
+        '$par+',
+        key: valueKey,
+        style: theme.textTheme.titleMedium?.copyWith(
+          fontWeight: FontWeight.w700,
+          color: colors.error,
+        ),
+      );
+    }
+    if (par != null) {
+      return Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(
+              text: live,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: colors.onSurface,
+              ),
+            ),
+            TextSpan(
+              text: ' / $par',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w500,
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+        key: valueKey,
+      );
+    }
+    return Text(
+      live,
+      key: valueKey,
+      style: theme.textTheme.titleMedium?.copyWith(
+        fontWeight: FontWeight.w700,
+        color: colors.onSurface,
+      ),
+    );
   }
 }
 

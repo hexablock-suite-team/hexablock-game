@@ -6,6 +6,8 @@ import 'package:hexa/application/application.dart';
 import 'package:hexa/domain/domain.dart';
 import 'package:hexa/domain/variants/hexa_merge/hexa_merge.dart';
 import 'package:hexa/infrastructure/di/providers.dart';
+import 'package:hexa/infrastructure/ui/theme/app_theme.dart';
+import 'package:hexa/infrastructure/ui/widgets/variant_hex_emblem.dart';
 import 'package:hexa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -180,6 +182,16 @@ final class HexaMergeUiAdapter extends IVariantUiAdapter {
       l10n.variantHexaMergeDescription;
 
   @override
+  VariantAccentRole get menuAccentRole => VariantAccentRole.blue;
+
+  @override
+  Widget buildMenuEmblem(BuildContext context, Color color) => VariantHexEmblem(
+    key: Key('variant_emblem_$gameId'),
+    color: color,
+    glyph: VariantHexEmblemGlyph.numberTwo,
+  );
+
+  @override
   String? localizeRejection(AppLocalizations l10n, Rejection rejection) {
     if (rejection.code == Rejection.invalidMove.code) {
       return l10n.rejectionHexaMergeBlockedSlide;
@@ -233,8 +245,9 @@ final class HexaMergeUiAdapter extends IVariantUiAdapter {
   Widget buildPlayArea(
     BuildContext context,
     IGameSessionController controller,
-    GameViewState<Object?> state,
-  ) {
+    GameViewState<Object?> state, {
+    Widget? actionBar,
+  }) {
     final boardView = state.boardView;
     if (boardView is! HexaMergeBoardView ||
         controller is! HexaMergeSessionController) {
@@ -248,6 +261,7 @@ final class HexaMergeUiAdapter extends IVariantUiAdapter {
       slideAnimationDuration: slideAnimationDuration,
       shakeDuration: shakeDuration,
       wideBreakpoint: _wideBreakpoint,
+      actionBar: actionBar,
     );
   }
 }
@@ -259,6 +273,7 @@ final class _HexaMergePlayArea extends ConsumerWidget {
   final Duration slideAnimationDuration;
   final Duration shakeDuration;
   final double wideBreakpoint;
+  final Widget? actionBar;
 
   const _HexaMergePlayArea({
     required this.controller,
@@ -267,6 +282,7 @@ final class _HexaMergePlayArea extends ConsumerWidget {
     required this.slideAnimationDuration,
     required this.shakeDuration,
     required this.wideBreakpoint,
+    this.actionBar,
   });
 
   bool get _isInputLocked =>
@@ -338,7 +354,19 @@ final class _HexaMergePlayArea extends ConsumerWidget {
                 children: [
                   Expanded(flex: 3, child: boardSurface),
                   const SizedBox(width: 20),
-                  SizedBox(width: 240, child: Center(child: directionPad)),
+                  SizedBox(
+                    width: 260,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (actionBar != null) ...[
+                          actionBar!,
+                          const SizedBox(height: 12),
+                        ],
+                        Expanded(child: Center(child: directionPad)),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             );
@@ -350,7 +378,11 @@ final class _HexaMergePlayArea extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(child: boardSurface),
-                const SizedBox(height: 12),
+                if (actionBar != null) ...[
+                  const SizedBox(height: 8),
+                  actionBar!,
+                ],
+                const SizedBox(height: 10),
                 SizedBox(height: 184, child: directionPad),
               ],
             ),

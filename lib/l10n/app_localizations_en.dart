@@ -15,10 +15,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appTitle => 'HexaBlock Suite';
 
   @override
-  String get homeSubtitle => 'Choose a hexagonal puzzle to play';
+  String get playerRoleLabel => 'PLAYER';
 
   @override
-  String get guestModeLabel => 'Guest · Offline';
+  String get guestNameLabel => 'Guest';
+
+  @override
+  String get statusOffline => 'Offline';
+
+  @override
+  String get statusOnline => 'Online';
+
+  @override
+  String get homeFooterTagline => 'Three ways to play.';
 
   @override
   String get progressLoadWarning =>
@@ -46,14 +55,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get variantHexaLinesDescription =>
-      'Place polyhex pieces on the board and clear full lines across all three axes.';
+      'Complete hex lines across three axes.';
 
   @override
   String get variantHexaMergeTitle => 'Hexa Merge';
 
   @override
   String get variantHexaMergeDescription =>
-      'Slide and merge matching numbered tiles across six directions to reach 2048.';
+      'Slide and merge tiles to reach 2048.';
 
   @override
   String get emptyVariantsMessage =>
@@ -79,6 +88,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pauseTooltip => 'Pause';
+
+  @override
+  String get pauseAction => 'Pause';
 
   @override
   String get pausedTitle => 'Paused';
@@ -150,9 +162,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeAction => 'Home';
-
-  @override
-  String get savedSessionBadge => 'In progress';
 
   @override
   String get resumeSessionTitle => 'Resume game?';
@@ -279,10 +288,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get variantHexaFitDescription =>
-      'Rotate and fit every piece to cover the shape exactly, level by level.';
+      'Rotate and fit pieces into the shape.';
 
   @override
-  String get piecePoolLabel => 'Piece pool';
+  String get rotateLeftAction => 'Rotate left';
+
+  @override
+  String get rotateRightAction => 'Rotate right';
 
   @override
   String get rotateClockwiseTooltip => 'Rotate clockwise';
@@ -296,9 +308,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get rejectionHexaFitOverlap => 'That piece overlaps another piece.';
-
-  @override
-  String get hudLevelLabel => 'Level';
 
   @override
   String get hudTimeLabel => 'Time';
@@ -325,5 +334,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String levelStarsLabel(int stars, int maxStars) {
     return '$stars of $maxStars stars';
+  }
+
+  @override
+  String hudRemainingStarsLabel(int stars, int maxStars) {
+    return '$stars of $maxStars stars remaining';
   }
 }

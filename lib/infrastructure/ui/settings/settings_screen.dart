@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hexa/application/application.dart';
 import 'package:hexa/infrastructure/di/providers.dart';
+import 'package:hexa/infrastructure/ui/widgets/rounded_chrome_button.dart';
 import 'package:hexa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -20,16 +21,19 @@ final class SettingsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          key: const Key('settings_back_button'),
-          icon: const Icon(Icons.arrow_back),
-          tooltip: l10n.settingsBackTooltip,
-          onPressed: () {
-            unawaited(
-              ref.read(audioServiceProvider).playSafely(SoundCue.uiTap),
-            );
-            Navigator.of(context).maybePop();
-          },
+        leadingWidth: 64,
+        leading: Center(
+          child: RoundedChromeIconButton(
+            buttonKey: const Key('settings_back_button'),
+            icon: Icons.arrow_back_rounded,
+            tooltip: l10n.settingsBackTooltip,
+            onPressed: () {
+              unawaited(
+                ref.read(audioServiceProvider).playSafely(SoundCue.uiTap),
+              );
+              Navigator.of(context).maybePop();
+            },
+          ),
         ),
         title: Text(l10n.settingsTitle),
       ),

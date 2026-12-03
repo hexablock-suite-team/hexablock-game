@@ -10,6 +10,10 @@ import 'package:hexa/infrastructure/ui/game/variant_ui_registry.dart';
 import 'package:hexa/infrastructure/ui/l10n/variant_l10n.dart';
 import 'package:hexa/infrastructure/ui/levels/level_list_screen.dart';
 import 'package:hexa/infrastructure/ui/settings/settings_screen.dart';
+import 'package:hexa/infrastructure/ui/theme/app_theme.dart';
+import 'package:hexa/infrastructure/ui/widgets/connection_status_pill.dart';
+import 'package:hexa/infrastructure/ui/widgets/rounded_chrome_button.dart';
+import 'package:hexa/infrastructure/ui/widgets/variant_hex_emblem.dart';
 import 'package:hexa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -30,22 +34,6 @@ final class HomeScreen extends ConsumerWidget {
     final colors = theme.colorScheme;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.appTitle),
-        actions: [
-          IconButton(
-            key: const Key('home_settings_button'),
-            icon: const Icon(Icons.settings_outlined),
-            tooltip: l10n.settingsTitle,
-            onPressed: () {
-              unawaited(ref.read(audioServiceProvider).playSafely(SoundCue.uiTap));
-              Navigator.of(context).push<void>(
-                MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
-              );
-            },
-          ),
-        ],
-      ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -60,30 +48,59 @@ final class HomeScreen extends ConsumerWidget {
                 return CustomScrollView(
                   slivers: [
                     SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+                      padding: const EdgeInsets.fromLTRB(20, 24, 20, 14),
                       sliver: SliverToBoxAdapter(
-                        child: Wrap(
-                          spacing: 12,
-                          runSpacing: 8,
-                          alignment: WrapAlignment.spaceBetween,
-                          crossAxisAlignment: WrapCrossAlignment.center,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            Text(
-                              l10n.homeSubtitle,
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                color: colors.onSurfaceVariant,
+                            Expanded(
+                              child: Text(
+                                l10n.appTitle,
+                                style: theme.textTheme.headlineSmall?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.3,
+                                ),
                               ),
                             ),
-                            Chip(
-                              key: const Key('home_guest_badge'),
-                              avatar: Icon(
-                                Icons.cloud_off_outlined,
-                                size: 16,
-                                color: colors.onSecondaryContainer,
+                            RoundedChromeIconButton(
+                              buttonKey: const Key('home_settings_button'),
+                              icon: Icons.settings_outlined,
+                              tooltip: l10n.settingsTitle,
+                              onPressed: () {
+                                unawaited(
+                                  ref
+                                      .read(audioServiceProvider)
+                                      .playSafely(SoundCue.uiTap),
+                                );
+                                Navigator.of(context).push<void>(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => const SettingsScreen(),
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
+                      sliver: SliverToBoxAdapter(
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Expanded(
+                              child: _PlayerIdentityBlock(
+                                key: const Key('home_player_identity'),
+                                roleLabel: l10n.playerRoleLabel,
+                                playerName: l10n.guestNameLabel,
                               ),
-                              label: Text(l10n.guestModeLabel),
-                              backgroundColor: colors.secondaryContainer,
-                              side: BorderSide.none,
+                            ),
+                            const SizedBox(width: 12),
+                            const ConnectionStatusPill(
+                              key: Key('home_connection_status_pill'),
+                              isOnline: false,
                             ),
                           ],
                         ),
@@ -101,28 +118,49 @@ final class HomeScreen extends ConsumerWidget {
                     if (state.variants.isEmpty)
                       SliverFillRemaining(
                         hasScrollBody: false,
-                        child: Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Text(
-                              l10n.emptyVariantsMessage,
-                              style: theme.textTheme.bodyLarge,
-                              textAlign: TextAlign.center,
+                        child: Column(
+                          children: [
+                            Expanded(
+                              child: Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(24),
+                                  child: Text(
+                                    l10n.emptyVariantsMessage,
+                                    style: theme.textTheme.bodyLarge,
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                              child: Text(
+                                l10n.homeFooterTagline.toUpperCase(),
+                                key: const Key('home_footer'),
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: colors.onSurfaceVariant.withValues(
+                                    alpha: 0.72,
+                                  ),
+                                  letterSpacing: 1.6,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       )
-                    else
+                    else ...[
                       SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
                         sliver: isWide && state.variants.length > 1
                             ? SliverGrid.builder(
                                 gridDelegate:
                                     const SliverGridDelegateWithMaxCrossAxisExtent(
                                       maxCrossAxisExtent: 420,
-                                      mainAxisSpacing: 16,
+                                      mainAxisSpacing: 14,
                                       crossAxisSpacing: 16,
-                                      mainAxisExtent: 232,
+                                      mainAxisExtent: 176,
                                     ),
                                 itemCount: state.variants.length,
                                 itemBuilder: (context, index) => _VariantCard(
@@ -138,7 +176,7 @@ final class HomeScreen extends ConsumerWidget {
                             : SliverList.separated(
                                 itemCount: state.variants.length,
                                 separatorBuilder: (context, index) =>
-                                    const SizedBox(height: 16),
+                                    const SizedBox(height: 14),
                                 itemBuilder: (context, index) => _VariantCard(
                                   variant: state.variants[index],
                                   uiRegistry: uiRegistry,
@@ -150,6 +188,28 @@ final class HomeScreen extends ConsumerWidget {
                                 ),
                               ),
                       ),
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: Align(
+                          alignment: Alignment.bottomCenter,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                            child: Text(
+                              l10n.homeFooterTagline.toUpperCase(),
+                              key: const Key('home_footer'),
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: colors.onSurfaceVariant.withValues(
+                                  alpha: 0.72,
+                                ),
+                                letterSpacing: 1.6,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 );
               },
@@ -222,7 +282,9 @@ final class HomeScreen extends ConsumerWidget {
           OutlinedButton(
             key: const Key('resume_new_game_button'),
             onPressed: () {
-              unawaited(ref.read(audioServiceProvider).playSafely(SoundCue.uiTap));
+              unawaited(
+                ref.read(audioServiceProvider).playSafely(SoundCue.uiTap),
+              );
               Navigator.of(dialogContext).pop(false);
             },
             child: Text(l10n.newGameAction),
@@ -230,13 +292,78 @@ final class HomeScreen extends ConsumerWidget {
           FilledButton(
             key: const Key('resume_continue_button'),
             onPressed: () {
-              unawaited(ref.read(audioServiceProvider).playSafely(SoundCue.uiTap));
+              unawaited(
+                ref.read(audioServiceProvider).playSafely(SoundCue.uiTap),
+              );
               Navigator.of(dialogContext).pop(true);
             },
             child: Text(l10n.continueAction),
           ),
         ],
       ),
+    );
+  }
+}
+
+final class _PlayerIdentityBlock extends StatelessWidget {
+  final String roleLabel;
+  final String playerName;
+
+  const _PlayerIdentityBlock({
+    super.key,
+    required this.roleLabel,
+    required this.playerName,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: colors.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: colors.outlineVariant),
+          ),
+          child: Icon(
+            Icons.person_outline_rounded,
+            size: 18,
+            color: colors.primary,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                roleLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                  letterSpacing: 1.1,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              Text(
+                playerName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -290,6 +417,18 @@ final class _VariantCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final uiTokens = HexaUiTokens.of(context);
+    final adapter = uiRegistry.tryGet(variant.gameId);
+    final accent = uiTokens.accentFor(
+      adapter?.menuAccentRole ?? VariantAccentRole.neutral,
+    );
+    final emblem =
+        adapter?.buildMenuEmblem(context, accent.foreground) ??
+        VariantHexEmblem(
+          key: Key('variant_emblem_${variant.gameId}'),
+          color: accent.foreground,
+          glyph: VariantHexEmblemGlyph.outline,
+        );
     final copy = localizedVariantCopy(l10n, variant.gameId, uiRegistry);
     final modeLabel = localizedGameMode(l10n, variant.mode);
     final levelProgress = variant.levelProgress;
@@ -304,40 +443,69 @@ final class _VariantCard extends StatelessWidget {
         ? l10n.bestScoreLabel(variant.bestScore)
         : l10n.noRecord;
 
+    final hasSavedSession = variant.hasSavedSession;
+    final borderSide = hasSavedSession
+        ? BorderSide(color: colors.primary.withValues(alpha: 0.72), width: 1.75)
+        : BorderSide(color: colors.outlineVariant, width: 1.0);
+
     return Card(
       key: Key('variant_card_${variant.gameId}'),
+      margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: borderSide,
+      ),
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
               Row(
                 children: [
-                  Icon(Icons.hexagon_outlined, color: colors.primary, size: 28),
+                  Container(
+                    key: Key('variant_icon_${variant.gameId}'),
+                    width: 44,
+                    height: 44,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: accent.container,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: accent.border),
+                    ),
+                    child: emblem,
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       copy.title,
-                      style: theme.textTheme.titleLarge,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
+                  const SizedBox(width: 8),
                   Container(
+                    key: Key('variant_mode_pill_${variant.gameId}'),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: colors.primaryContainer,
+                      color: accent.container,
                       borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: accent.border),
                     ),
                     child: Text(
                       modeLabel,
                       style: theme.textTheme.labelMedium?.copyWith(
-                        color: colors.onPrimaryContainer,
+                        color: accent.foreground,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -345,50 +513,16 @@ final class _VariantCard extends StatelessWidget {
               ),
               if (copy.description.isNotEmpty) ...[
                 const SizedBox(height: 10),
-                Flexible(
-                  child: Text(
-                    copy.description,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
+                Text(
+                  copy.description,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
                   ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
-              if (variant.hasSavedSession) ...[
-                const SizedBox(height: 10),
-                Container(
-                  key: Key('variant_resume_badge_${variant.gameId}'),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colors.tertiaryContainer,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.play_circle_outline_rounded,
-                        size: 16,
-                        color: colors.onTertiaryContainer,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        l10n.savedSessionBadge,
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: colors.onTertiaryContainer,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               Row(
                 children: [
                   Icon(
@@ -402,13 +536,25 @@ final class _VariantCard extends StatelessWidget {
                       recordLabel,
                       key: Key('variant_record_${variant.gameId}'),
                       style: theme.textTheme.labelLarge,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  FilledButton.tonalIcon(
-                    onPressed: onTap,
-                    icon: const Icon(Icons.play_arrow_rounded),
-                    label: Text(l10n.playAction),
-                  ),
+                  const SizedBox(width: 8),
+                  if (hasSavedSession)
+                    FilledButton.icon(
+                      key: Key('variant_action_${variant.gameId}'),
+                      onPressed: onTap,
+                      icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                      label: Text(l10n.resumeAction),
+                    )
+                  else
+                    FilledButton.tonalIcon(
+                      key: Key('variant_action_${variant.gameId}'),
+                      onPressed: onTap,
+                      icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                      label: Text(l10n.playAction),
+                    ),
                 ],
               ),
             ],

@@ -105,17 +105,35 @@ abstract class AppLocalizations {
   /// **'HexaBlock Suite'**
   String get appTitle;
 
-  /// Subtitle displayed on the Home screen header.
+  /// Uppercase role caption shown above or beside the player name on the Home screen.
   ///
   /// In en, this message translates to:
-  /// **'Choose a hexagonal puzzle to play'**
-  String get homeSubtitle;
+  /// **'PLAYER'**
+  String get playerRoleLabel;
 
-  /// Badge indicating the player is in offline guest mode.
+  /// Default player display name on the Home screen when playing as a guest.
   ///
   /// In en, this message translates to:
-  /// **'Guest · Offline'**
-  String get guestModeLabel;
+  /// **'Guest'**
+  String get guestNameLabel;
+
+  /// Connectivity status pill label when the app is offline.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline'**
+  String get statusOffline;
+
+  /// Connectivity status pill label when the app is online.
+  ///
+  /// In en, this message translates to:
+  /// **'Online'**
+  String get statusOnline;
+
+  /// Subtle centered footer tagline displayed at the bottom of the Home screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Three ways to play.'**
+  String get homeFooterTagline;
 
   /// Non-blocking warning shown on Home when local progress fails to read.
   ///
@@ -159,10 +177,10 @@ abstract class AppLocalizations {
   /// **'Hexa Lines'**
   String get variantHexaLinesTitle;
 
-  /// Short description for the Hexa Lines variant.
+  /// Short one-line description for the Hexa Lines variant.
   ///
   /// In en, this message translates to:
-  /// **'Place polyhex pieces on the board and clear full lines across all three axes.'**
+  /// **'Complete hex lines across three axes.'**
   String get variantHexaLinesDescription;
 
   /// Display title for the Hexa Merge variant.
@@ -171,10 +189,10 @@ abstract class AppLocalizations {
   /// **'Hexa Merge'**
   String get variantHexaMergeTitle;
 
-  /// Short description for the Hexa Merge variant.
+  /// Short one-line description for the Hexa Merge variant.
   ///
   /// In en, this message translates to:
-  /// **'Slide and merge matching numbered tiles across six directions to reach 2048.'**
+  /// **'Slide and merge tiles to reach 2048.'**
   String get variantHexaMergeDescription;
 
   /// Message shown if the variant registry has no registered variants.
@@ -224,6 +242,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pause'**
   String get pauseTooltip;
+
+  /// Visible label on the rounded Pause pill button in the shared game action bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get pauseAction;
 
   /// Title of the pause menu that covers the board while the game is paused.
   ///
@@ -344,12 +368,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Home'**
   String get homeAction;
-
-  /// Badge shown on a Home variant card when an unfinished saved session can be resumed.
-  ///
-  /// In en, this message translates to:
-  /// **'In progress'**
-  String get savedSessionBadge;
 
   /// Dialog title asking whether to continue a saved session or start a new game.
   ///
@@ -579,17 +597,23 @@ abstract class AppLocalizations {
   /// **'Hexa Fit'**
   String get variantHexaFitTitle;
 
-  /// Short description for the Hexa Fit variant.
+  /// Short one-line description for the Hexa Fit variant.
   ///
   /// In en, this message translates to:
-  /// **'Rotate and fit every piece to cover the shape exactly, level by level.'**
+  /// **'Rotate and fit pieces into the shape.'**
   String get variantHexaFitDescription;
 
-  /// Header of the Hexa Fit Piece Pool panel listing unplaced pieces.
+  /// Visible button label for rotating the selected Hexa Fit piece 60° counter-clockwise.
   ///
   /// In en, this message translates to:
-  /// **'Piece pool'**
-  String get piecePoolLabel;
+  /// **'Rotate left'**
+  String get rotateLeftAction;
+
+  /// Visible button label for rotating the selected Hexa Fit piece 60° clockwise.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate right'**
+  String get rotateRightAction;
 
   /// Tooltip for the button rotating the selected Hexa Fit pool piece 60° clockwise.
   ///
@@ -614,12 +638,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'That piece overlaps another piece.'**
   String get rejectionHexaFitOverlap;
-
-  /// HUD label for the number of the level being played.
-  ///
-  /// In en, this message translates to:
-  /// **'Level'**
-  String get hudLevelLabel;
 
   /// HUD and result label for elapsed play time against par time.
   ///
@@ -668,6 +686,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{stars} of {maxStars} stars'**
   String levelStarsLabel(int stars, int maxStars);
+
+  /// Accessibility summary for the live dynamic stars indicator in the level HUD.
+  ///
+  /// In en, this message translates to:
+  /// **'{stars} of {maxStars} stars remaining'**
+  String hudRemainingStarsLabel(int stars, int maxStars);
 }
 
 class _AppLocalizationsDelegate
