@@ -68,10 +68,21 @@ final class SettingsRobot {
     await tester.pumpAndSettle();
   }
 
-  Future<void> selectThemeLabel(String label) async {
-    await tester.tap(
-      find.descendant(of: themeSelector, matching: find.text(label)),
+  Future<void> _scrollIntoViewIfNeeded(Finder target) async {
+    await Scrollable.ensureVisible(
+      tester.element(target),
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
     );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> selectThemeLabel(String label) async {
+    final target = find.descendant(
+      of: themeSelector,
+      matching: find.text(label),
+    );
+    await _scrollIntoViewIfNeeded(target);
+    await tester.tap(target);
     await tester.pumpAndSettle();
   }
 
@@ -85,9 +96,12 @@ final class SettingsRobot {
   Slider readSfxSlider() => tester.widget<Slider>(sfxSlider);
 
   Future<void> selectLanguageLabel(String label) async {
-    await tester.tap(
-      find.descendant(of: languageSelector, matching: find.text(label)),
+    final target = find.descendant(
+      of: languageSelector,
+      matching: find.text(label),
     );
+    await _scrollIntoViewIfNeeded(target);
+    await tester.tap(target);
     await tester.pumpAndSettle();
   }
 

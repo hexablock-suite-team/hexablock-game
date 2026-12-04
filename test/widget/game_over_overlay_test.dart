@@ -52,7 +52,17 @@ void main() {
         await tester.pumpAndSettle();
 
         // Then
+        final colors = Theme.of(
+          tester.element(robot.gameOverOverlay),
+        ).colorScheme;
         expect(robot.gameOverOverlay, findsOneWidget);
+        expect(
+          find.descendant(
+            of: robot.gameOverOverlay,
+            matching: find.byIcon(Icons.flag_rounded),
+          ),
+          findsOneWidget,
+        );
         expect(
           find.descendant(
             of: robot.gameOverOverlay,
@@ -66,6 +76,13 @@ void main() {
         expect(
           find.descendant(
             of: robot.gameOverFinalScore,
+            matching: find.text('FINAL SCORE'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: robot.gameOverFinalScore,
             matching: find.text('4'),
           ),
           findsOneWidget,
@@ -73,12 +90,25 @@ void main() {
         expect(
           find.descendant(
             of: robot.gameOverBestScore,
-            matching: find.text('4'),
+            matching: find.text('BEST SCORE'),
           ),
           findsOneWidget,
         );
+        final bestValueFinder = find.descendant(
+          of: robot.gameOverBestScore,
+          matching: find.text('4'),
+        );
+        expect(bestValueFinder, findsOneWidget);
+        expect(tester.widget<Text>(bestValueFinder).style?.color, colors.primary);
         expect(find.text('Play Again'), findsOneWidget);
         expect(find.text('Home'), findsOneWidget);
+        for (final finder in [robot.playAgainButton, robot.overlayHomeButton]) {
+          final button = tester.widget<ButtonStyleButton>(finder);
+          expect(
+            button.style?.shape?.resolve(<WidgetState>{}),
+            isA<RoundedRectangleBorder>(),
+          );
+        }
         expect(robot.warningBanner, findsNothing);
         expect(progressRepo.snapshot['hexa_lines']!.bestScore, 4);
       },
@@ -120,7 +150,21 @@ void main() {
         expect(
           find.descendant(
             of: robot.gameOverFinalScore,
+            matching: find.text('PUNTUACIÓN FINAL'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: robot.gameOverFinalScore,
             matching: find.text('4'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: robot.gameOverBestScore,
+            matching: find.text('MEJOR PUNTUACIÓN'),
           ),
           findsOneWidget,
         );
@@ -311,6 +355,13 @@ void main() {
         expect(
           find.descendant(
             of: robot.gameOverOverlay,
+            matching: find.byIcon(Icons.emoji_events_rounded),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: robot.gameOverOverlay,
             matching: find.text('Victory!'),
           ),
           findsOneWidget,
@@ -411,6 +462,7 @@ final class _InstantVictoryUiAdapter extends IVariantUiAdapter {
   Widget buildPlayArea(
     BuildContext context,
     IGameSessionController controller,
-    GameViewState<Object?> state,
-  ) => const SizedBox.expand();
+    GameViewState<Object?> state, {
+    Widget? actionBar,
+  }) => actionBar ?? const SizedBox.expand();
 }

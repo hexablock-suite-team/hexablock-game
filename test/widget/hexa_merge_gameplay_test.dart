@@ -313,8 +313,15 @@ void main() {
         // When — Leave active session to Home
         await robot.tapBackToHome();
 
-        // Then — "In progress" badge shown on Hexa Merge Home card (UC-003 A1)
-        expect(robot.home.variantResumeBadge('hexa_merge'), findsOneWidget);
+        // Then — Highlighted Resume CTA shown on Hexa Merge Home card (UC-003 A1)
+        expect(robot.home.variantResumeBadge('hexa_merge'), findsNothing);
+        expect(
+          find.descendant(
+            of: robot.home.variantActionButton('hexa_merge'),
+            matching: find.text('Resume'),
+          ),
+          findsOneWidget,
+        );
 
         // When — Tap Hexa Merge card and choose Continue
         await robot.home.tapVariant('hexa_merge');
@@ -834,8 +841,9 @@ final class _NeutralRejectUiAdapter extends IVariantUiAdapter {
   Widget buildPlayArea(
     BuildContext context,
     IGameSessionController controller,
-    GameViewState<Object?> state,
-  ) {
+    GameViewState<Object?> state, {
+    Widget? actionBar,
+  }) {
     final neutralController = controller as _NeutralSessionController;
     return Center(
       child: FilledButton(

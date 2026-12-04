@@ -120,7 +120,8 @@ void main() {
         // Given
         final (fit, _, audio) = await _openFirstFitLevel(tester);
 
-        // When — Tap pool piece 0 (select + CW), then tap CCW button
+        // When — Select piece 0, second tap rotates CW, then tap Rotate left button
+        await fit.tapPoolPiece(0);
         await fit.tapPoolPiece(0);
         await fit.tapRotateCounterClockwise();
 

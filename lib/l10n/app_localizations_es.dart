@@ -12,13 +12,22 @@ class AppLocalizationsEs extends AppLocalizations {
   AppLocalizationsEs([String locale = 'es']) : super(locale);
 
   @override
-  String get appTitle => 'HexaBlock Suite';
+  String get appTitle => 'Hexa Suite';
 
   @override
-  String get homeSubtitle => 'Elige un rompecabezas hexagonal para jugar';
+  String get playerRoleLabel => 'JUGADOR';
 
   @override
-  String get guestModeLabel => 'Invitado · Sin conexión';
+  String get guestNameLabel => 'Invitado';
+
+  @override
+  String get statusOffline => 'Sin conexión';
+
+  @override
+  String get statusOnline => 'En línea';
+
+  @override
+  String get homeFooterTagline => 'Tres formas de jugar.';
 
   @override
   String get progressLoadWarning =>
@@ -46,14 +55,14 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get variantHexaLinesDescription =>
-      'Coloca piezas polihexagonales en el tablero y completa líneas en los tres ejes.';
+      'Completa líneas hexagonales en tres ejes.';
 
   @override
   String get variantHexaMergeTitle => 'Hexa Merge';
 
   @override
   String get variantHexaMergeDescription =>
-      'Desliza y fusiona fichas numeradas iguales en seis direcciones para alcanzar 2048.';
+      'Desliza y fusiona fichas hasta 2048.';
 
   @override
   String get emptyVariantsMessage =>
@@ -81,6 +90,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get pauseTooltip => 'Pausar';
 
   @override
+  String get pauseAction => 'Pausar';
+
+  @override
   String get pausedTitle => 'Pausa';
 
   @override
@@ -99,9 +111,20 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get hudStreakLabel => 'Racha';
+
+  @override
+  String hudStreakMultiplier(int count) {
+    return '×$count';
+  }
+
+  @override
   String targetTileLabel(int value) {
     return 'Objetivo: $value';
   }
+
+  @override
+  String get hudTargetLabel => 'Objetivo';
 
   @override
   String get rejectionInvalidMove => 'Ese movimiento no es válido.';
@@ -149,9 +172,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get homeAction => 'Inicio';
-
-  @override
-  String get savedSessionBadge => 'En curso';
 
   @override
   String get resumeSessionTitle => '¿Continuar partida?';
@@ -278,11 +298,13 @@ class AppLocalizationsEs extends AppLocalizations {
   String get variantHexaFitTitle => 'Hexa Fit';
 
   @override
-  String get variantHexaFitDescription =>
-      'Gira y encaja todas las piezas para cubrir la figura exactamente, nivel a nivel.';
+  String get variantHexaFitDescription => 'Gira y encaja piezas en la figura.';
 
   @override
-  String get piecePoolLabel => 'Piezas disponibles';
+  String get rotateLeftAction => 'Girar izquierda';
+
+  @override
+  String get rotateRightAction => 'Girar derecha';
 
   @override
   String get rotateClockwiseTooltip => 'Girar en sentido horario';
@@ -299,13 +321,16 @@ class AppLocalizationsEs extends AppLocalizations {
       'Esa pieza se superpone con otra pieza.';
 
   @override
-  String get hudLevelLabel => 'Nivel';
-
-  @override
   String get hudTimeLabel => 'Tiempo';
 
   @override
   String get hudMovesLabel => 'Movimientos';
+
+  @override
+  String get resultTimeTakenLabel => 'Tiempo';
+
+  @override
+  String get resultMovesMadeLabel => 'Movimientos';
 
   @override
   String get nextLevelAction => 'Siguiente nivel';
@@ -326,5 +351,10 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String levelStarsLabel(int stars, int maxStars) {
     return '$stars de $maxStars estrellas';
+  }
+
+  @override
+  String hudRemainingStarsLabel(int stars, int maxStars) {
+    return '$stars de $maxStars estrellas restantes';
   }
 }

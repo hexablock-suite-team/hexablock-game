@@ -6,9 +6,11 @@ import 'package:hexa/application/application.dart';
 import 'package:hexa/domain/domain.dart';
 import 'package:hexa/domain/variants/hexa_fit/hexa_fit.dart';
 import 'package:hexa/infrastructure/di/providers.dart';
+import 'package:hexa/infrastructure/ui/theme/app_theme.dart';
 import 'package:hexa/infrastructure/ui/widgets/hex_board.dart';
 import 'package:hexa/infrastructure/ui/widgets/hex_geometry.dart';
 import 'package:hexa/infrastructure/ui/widgets/hex_piece_preview.dart';
+import 'package:hexa/infrastructure/ui/widgets/variant_hex_emblem.dart';
 import 'package:hexa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -174,6 +176,16 @@ final class HexaFitUiAdapter extends IVariantUiAdapter {
       l10n.variantHexaFitDescription;
 
   @override
+  VariantAccentRole get menuAccentRole => VariantAccentRole.purple;
+
+  @override
+  Widget buildMenuEmblem(BuildContext context, Color color) => VariantHexEmblem(
+    key: Key('variant_emblem_$gameId'),
+    color: color,
+    glyph: VariantHexEmblemGlyph.checkmark,
+  );
+
+  @override
   String? localizeRejection(AppLocalizations l10n, Rejection rejection) =>
       switch (rejection.code) {
         HexaFitRules.outOfShapeCode => l10n.rejectionHexaFitOutOfShape,
@@ -218,8 +230,9 @@ final class HexaFitUiAdapter extends IVariantUiAdapter {
   Widget buildPlayArea(
     BuildContext context,
     IGameSessionController controller,
-    GameViewState<Object?> state,
-  ) {
+    GameViewState<Object?> state, {
+    Widget? actionBar,
+  }) {
     final boardView = state.boardView;
     if (boardView is! FitBoardView || controller is! HexaFitSessionController) {
       return const SizedBox.shrink();
@@ -230,6 +243,7 @@ final class HexaFitUiAdapter extends IVariantUiAdapter {
       boardView: boardView,
       audioService: controller.audioService,
       wideBreakpoint: _wideBreakpoint,
+      actionBar: actionBar,
     );
   }
 }
@@ -240,6 +254,7 @@ final class _HexaFitPlayArea extends StatefulWidget {
   final FitBoardView boardView;
   final IAudioService? audioService;
   final double wideBreakpoint;
+  final Widget? actionBar;
 
   const _HexaFitPlayArea({
     required this.controller,
@@ -247,6 +262,7 @@ final class _HexaFitPlayArea extends StatefulWidget {
     required this.boardView,
     required this.audioService,
     required this.wideBreakpoint,
+    this.actionBar,
   });
 
   @override
@@ -278,6 +294,17 @@ final class _HexaFitPlayAreaState extends State<_HexaFitPlayArea> {
   @override
   void didUpdateWidget(covariant _HexaFitPlayArea oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final levelChanged =
+        widget.state.level?.levelId != oldWidget.state.level?.levelId;
+    final restarted =
+        (oldWidget.state.isLoading && !widget.state.isLoading) ||
+        (oldWidget.state.status != GameStatus.playing &&
+            widget.state.status == GameStatus.playing);
+    if (levelChanged || restarted) {
+      _selectedPiece = null;
+      _resetDrag();
+      return;
+    }
     if (_poolPiece(_selectedPiece) == null) _selectedPiece = null;
     if (_poolPiece(_draggingPiece) == null) _resetDrag();
   }
@@ -295,7 +322,10 @@ final class _HexaFitPlayAreaState extends State<_HexaFitPlayArea> {
 
   void _onPoolPieceTap(int pieceId) {
     if (_isLocked) return;
-    setState(() => _selectedPiece = pieceId);
+    if (_selectedPiece != pieceId) {
+      setState(() => _selectedPiece = pieceId);
+      return;
+    }
     unawaited(widget.controller.rotatePiece(pieceId, 1));
   }
 
@@ -424,16 +454,20 @@ final class _HexaFitPlayAreaState extends State<_HexaFitPlayArea> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final uiTokens = HexaUiTokens.of(context);
     final l10n = AppLocalizations.of(context)!;
     final boardView = widget.boardView;
     final shape = boardView.shapeCoords.toSet();
     final canvas = boardView.canvasCoords;
-
-    // Cells outside the Shape blend into the background so the Shape reads as
-    // an outlined target area.
-    final cellColors = <Coord, Color>{
+    final mutedOutlineCoords = <Coord>{
       for (final coord in canvas)
-        if (!shape.contains(coord)) coord: colors.surface,
+        if (!shape.contains(coord)) coord,
+    };
+
+    // Cells outside the Shape blend into the background with softened outlines,
+    // while empty playable Shape cells use the high-contrast fitShapeEmptyFill.
+    final cellColors = <Coord, Color>{
+      for (final coord in mutedOutlineCoords) coord: colors.surface,
       for (final piece in boardView.placedPieces)
         for (final coord in piece.coords) coord: _pieceColor(piece.colorIndex),
     };
@@ -450,6 +484,7 @@ final class _HexaFitPlayAreaState extends State<_HexaFitPlayArea> {
           };
 
     final overlay = _buildDraggedOverlay();
+    final canRotate = !_isLocked && _selectedPiece != null;
 
     return Stack(
       key: _playAreaKey,
@@ -468,25 +503,33 @@ final class _HexaFitPlayAreaState extends State<_HexaFitPlayArea> {
                 cellColors: cellColors,
                 previewCellColors: previewCellColors,
                 previewIsValid: preview?.isValid,
+                emptyCellFillOverride: uiTokens.fitShapeEmptyFill,
+                mutedOutlineCoords: mutedOutlineCoords,
+                mutedOutlineColor: uiTokens.mutedHexOutline,
                 padding: _boardPadding,
                 onCellTap: _onBoardCellTap,
                 onGeometryChanged: (geometry) => _boardGeometry = geometry,
               ),
             );
             final pool = _HexaFitPiecePool(
-              label: l10n.piecePoolLabel,
               pieces: boardView.poolPieces,
               selectedPiece: _selectedPiece,
               draggingPiece: _draggingPiece,
               isLocked: _isLocked,
-              rotateClockwiseTooltip: l10n.rotateClockwiseTooltip,
-              rotateCounterClockwiseTooltip: l10n.rotateCounterClockwiseTooltip,
+              vertical: isWide,
               onTap: _onPoolPieceTap,
-              onRotate: _rotateSelected,
               onPanStart: _onPanStart,
               onPanUpdate: _onPanUpdate,
               onPanEnd: _onPanEnd,
               onPanCancel: _onPanCancel,
+            );
+            final rotateBar = _HexaFitRotateBar(
+              rotateLeftLabel: l10n.rotateLeftAction,
+              rotateRightLabel: l10n.rotateRightAction,
+              rotateLeftTooltip: l10n.rotateCounterClockwiseTooltip,
+              rotateRightTooltip: l10n.rotateClockwiseTooltip,
+              onRotateLeft: canRotate ? () => _rotateSelected(-1) : null,
+              onRotateRight: canRotate ? () => _rotateSelected(1) : null,
             );
             if (isWide) {
               return Padding(
@@ -496,7 +539,21 @@ final class _HexaFitPlayAreaState extends State<_HexaFitPlayArea> {
                   children: [
                     Expanded(child: board),
                     const SizedBox(width: 20),
-                    SizedBox(width: 280, child: pool),
+                    SizedBox(
+                      width: 280,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (widget.actionBar != null) ...[
+                            widget.actionBar!,
+                            const SizedBox(height: 12),
+                          ],
+                          Expanded(child: pool),
+                          const SizedBox(height: 12),
+                          rotateBar,
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               );
@@ -507,8 +564,14 @@ final class _HexaFitPlayAreaState extends State<_HexaFitPlayArea> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Expanded(child: board),
-                  const SizedBox(height: 12),
+                  if (widget.actionBar != null) ...[
+                    const SizedBox(height: 8),
+                    widget.actionBar!,
+                  ],
+                  const SizedBox(height: 10),
                   pool,
+                  const SizedBox(height: 10),
+                  rotateBar,
                 ],
               ),
             );
@@ -520,33 +583,30 @@ final class _HexaFitPlayAreaState extends State<_HexaFitPlayArea> {
   }
 }
 
-final class _HexaFitPiecePool extends StatelessWidget {
-  static const double _pieceExtent = 64.0;
+enum _PieceDragMode { pan, verticalOnly, horizontalOnly }
 
-  final String label;
+final class _HexaFitPiecePool extends StatelessWidget {
+  static const double _pieceExtent = 68.0;
+  static const double _pieceSpacing = 10.0;
+
   final List<FitPoolPieceView> pieces;
   final int? selectedPiece;
   final int? draggingPiece;
   final bool isLocked;
-  final String rotateClockwiseTooltip;
-  final String rotateCounterClockwiseTooltip;
+  final bool vertical;
   final ValueChanged<int> onTap;
-  final ValueChanged<int> onRotate;
   final void Function(int pieceId, DragStartDetails details) onPanStart;
   final void Function(int pieceId, DragUpdateDetails details) onPanUpdate;
   final ValueChanged<int> onPanEnd;
   final ValueChanged<int> onPanCancel;
 
   const _HexaFitPiecePool({
-    required this.label,
     required this.pieces,
     required this.selectedPiece,
     required this.draggingPiece,
     required this.isLocked,
-    required this.rotateClockwiseTooltip,
-    required this.rotateCounterClockwiseTooltip,
+    required this.vertical,
     required this.onTap,
-    required this.onRotate,
     required this.onPanStart,
     required this.onPanUpdate,
     required this.onPanEnd,
@@ -555,129 +615,223 @@ final class _HexaFitPiecePool extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-
-    return Container(
+    return LayoutBuilder(
       key: const Key('hexa_fit_piece_pool'),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: colors.surfaceContainer,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            label,
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: colors.onSurfaceVariant,
-            ),
+      builder: (context, constraints) {
+        if (vertical) {
+          final columns =
+              ((constraints.maxWidth + _pieceSpacing) /
+                      (_pieceExtent + _pieceSpacing))
+                  .floor()
+                  .clamp(1, 99);
+          final rows = (pieces.length / columns).ceil();
+          final totalHeight = rows == 0
+              ? 0.0
+              : rows * _pieceExtent + (rows - 1) * _pieceSpacing;
+          final overflowsVertically =
+              constraints.hasBoundedHeight &&
+              totalHeight > constraints.maxHeight;
+          final dragMode = overflowsVertically
+              ? _PieceDragMode.horizontalOnly
+              : _PieceDragMode.pan;
+          final wrap = Wrap(
+            spacing: _pieceSpacing,
+            runSpacing: _pieceSpacing,
+            children: [
+              for (final piece in pieces)
+                _buildPiece(context, piece, dragMode: dragMode),
+            ],
+          );
+          if (!overflowsVertically) {
+            return Align(alignment: Alignment.topLeft, child: wrap);
+          }
+          return SingleChildScrollView(
+            key: const Key('hexa_fit_piece_pool_scroll'),
+            scrollDirection: Axis.vertical,
+            child: wrap,
+          );
+        }
+
+        final totalWidth = pieces.isEmpty
+            ? 0.0
+            : pieces.length * _pieceExtent +
+                  (pieces.length - 1) * _pieceSpacing;
+        final overflowsHorizontally = totalWidth > constraints.maxWidth;
+        final dragMode = overflowsHorizontally
+            ? _PieceDragMode.verticalOnly
+            : _PieceDragMode.pan;
+
+        final row = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < pieces.length; i++) ...[
+              if (i > 0) const SizedBox(width: _pieceSpacing),
+              _buildPiece(context, pieces[i], dragMode: dragMode),
+            ],
+          ],
+        );
+
+        if (!overflowsHorizontally) {
+          return SizedBox(
+            height: _pieceExtent,
+            child: Center(child: row),
+          );
+        }
+
+        return SizedBox(
+          height: _pieceExtent,
+          child: SingleChildScrollView(
+            key: const Key('hexa_fit_piece_pool_scroll'),
+            scrollDirection: Axis.horizontal,
+            child: row,
           ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [for (final piece in pieces) _buildPiece(context, piece)],
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 
-  Widget _buildPiece(BuildContext context, FitPoolPieceView piece) {
+  Widget _buildPiece(
+    BuildContext context,
+    FitPoolPieceView piece, {
+    required _PieceDragMode dragMode,
+  }) {
     final colors = Theme.of(context).colorScheme;
     final id = piece.pieceId;
     final isSelected = selectedPiece == id;
     final isDragging = draggingPiece == id;
     final color = _pieceColor(piece.colorIndex);
 
-    final card = GestureDetector(
-      key: Key('hexa_fit_pool_piece_$id'),
-      behavior: HitTestBehavior.opaque,
-      onTap: isLocked ? null : () => onTap(id),
-      onPanStart: isLocked ? null : (details) => onPanStart(id, details),
-      onPanUpdate: isLocked ? null : (details) => onPanUpdate(id, details),
-      onPanEnd: isLocked ? null : (_) => onPanEnd(id),
-      onPanCancel: isLocked ? null : () => onPanCancel(id),
-      child: Container(
-        width: _pieceExtent,
-        height: _pieceExtent,
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? colors.primaryContainer.withValues(alpha: 0.45)
-              : colors.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: isSelected ? colors.primary : colors.outlineVariant,
-            width: isSelected ? 2.5 : 1.0,
-          ),
-        ),
-        child: Opacity(
-          opacity: isDragging ? 0.25 : 1.0,
-          child: HexPiecePreview(
-            cells: {for (final offset in piece.offsets) offset: color},
-            maxHexSize: 12.0,
-            padding: 2.0,
-          ),
-        ),
-      ),
-    );
+    final usePan = !isLocked && dragMode == _PieceDragMode.pan;
+    final useVertical = !isLocked && dragMode == _PieceDragMode.verticalOnly;
+    final useHorizontal =
+        !isLocked && dragMode == _PieceDragMode.horizontalOnly;
 
-    // The tree shape must not depend on selection: selecting a piece on pan
-    // start would otherwise re-parent the detector and drop the live drag.
+    void handleDragStart(DragStartDetails details) => onPanStart(id, details);
+    void handleDragUpdate(DragUpdateDetails details) =>
+        onPanUpdate(id, details);
+    void handleDragEnd(DragEndDetails _) => onPanEnd(id);
+    void handleDragCancel() => onPanCancel(id);
+
     return Semantics(
       button: true,
       selected: isSelected,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          card,
-          if (isSelected)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _RotateButton(
-                  key: const Key('hexa_fit_rotate_ccw_button'),
-                  icon: Icons.rotate_left_rounded,
-                  tooltip: rotateCounterClockwiseTooltip,
-                  onPressed: isLocked ? null : () => onRotate(-1),
-                ),
-                _RotateButton(
-                  key: const Key('hexa_fit_rotate_cw_button'),
-                  icon: Icons.rotate_right_rounded,
-                  tooltip: rotateClockwiseTooltip,
-                  onPressed: isLocked ? null : () => onRotate(1),
-                ),
-              ],
+      child: GestureDetector(
+        key: Key('hexa_fit_pool_piece_$id'),
+        behavior: HitTestBehavior.opaque,
+        onTap: isLocked ? null : () => onTap(id),
+        onPanStart: usePan ? handleDragStart : null,
+        onPanUpdate: usePan ? handleDragUpdate : null,
+        onPanEnd: usePan ? handleDragEnd : null,
+        onPanCancel: usePan ? handleDragCancel : null,
+        onVerticalDragStart: useVertical ? handleDragStart : null,
+        onVerticalDragUpdate: useVertical ? handleDragUpdate : null,
+        onVerticalDragEnd: useVertical ? handleDragEnd : null,
+        onVerticalDragCancel: useVertical ? handleDragCancel : null,
+        onHorizontalDragStart: useHorizontal ? handleDragStart : null,
+        onHorizontalDragUpdate: useHorizontal ? handleDragUpdate : null,
+        onHorizontalDragEnd: useHorizontal ? handleDragEnd : null,
+        onHorizontalDragCancel: useHorizontal ? handleDragCancel : null,
+        child: Container(
+          width: _pieceExtent,
+          height: _pieceExtent,
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: isSelected
+                ? colors.primaryContainer.withValues(alpha: 0.5)
+                : colors.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: isSelected ? colors.primary : colors.outlineVariant,
+              width: isSelected ? 2.5 : 1.0,
             ),
-        ],
+          ),
+          child: Opacity(
+            opacity: isDragging ? 0.25 : 1.0,
+            child: HexPiecePreview(
+              cells: {for (final offset in piece.offsets) offset: color},
+              maxHexSize: 12.0,
+              padding: 2.0,
+            ),
+          ),
+        ),
       ),
     );
   }
 }
 
-final class _RotateButton extends StatelessWidget {
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback? onPressed;
+final class _HexaFitRotateBar extends StatelessWidget {
+  final String rotateLeftLabel;
+  final String rotateRightLabel;
+  final String rotateLeftTooltip;
+  final String rotateRightTooltip;
+  final VoidCallback? onRotateLeft;
+  final VoidCallback? onRotateRight;
 
-  const _RotateButton({
-    super.key,
-    required this.icon,
-    required this.tooltip,
-    required this.onPressed,
+  const _HexaFitRotateBar({
+    required this.rotateLeftLabel,
+    required this.rotateRightLabel,
+    required this.rotateLeftTooltip,
+    required this.rotateRightTooltip,
+    required this.onRotateLeft,
+    required this.onRotateRight,
   });
 
   @override
-  Widget build(BuildContext context) => IconButton(
-    icon: Icon(icon, size: 20),
-    tooltip: tooltip,
-    visualDensity: VisualDensity.compact,
-    padding: EdgeInsets.zero,
-    constraints: const BoxConstraints.tightFor(width: 32, height: 32),
-    onPressed: onPressed,
-  );
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final buttonStyle = FilledButton.styleFrom(
+      backgroundColor: colors.surfaceContainerHigh,
+      foregroundColor: colors.onSurface,
+      disabledBackgroundColor: colors.surfaceContainer.withValues(alpha: 0.5),
+      disabledForegroundColor: colors.onSurfaceVariant.withValues(alpha: 0.38),
+      minimumSize: const Size(0, 48),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: onRotateLeft != null
+              ? colors.outline
+              : colors.outlineVariant.withValues(alpha: 0.5),
+        ),
+      ),
+    );
+
+    return Row(
+      children: [
+        Expanded(
+          child: Tooltip(
+            message: rotateLeftTooltip,
+            child: FilledButton.tonalIcon(
+              key: const Key('hexa_fit_rotate_ccw_button'),
+              onPressed: onRotateLeft,
+              icon: const Icon(Icons.rotate_left_rounded, size: 20),
+              label: Text(
+                rotateLeftLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              style: buttonStyle,
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Tooltip(
+            message: rotateRightTooltip,
+            child: FilledButton.tonalIcon(
+              key: const Key('hexa_fit_rotate_cw_button'),
+              onPressed: onRotateRight,
+              icon: const Icon(Icons.rotate_right_rounded, size: 20),
+              label: Text(
+                rotateRightLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              style: buttonStyle,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
