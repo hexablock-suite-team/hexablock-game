@@ -273,15 +273,60 @@ void main() {
         await robot.solveFixtureLevel();
 
         // Then
+        final colors = Theme.of(tester.element(robot.resultOverlay)).colorScheme;
         expect(robot.resultOverlay, findsOneWidget);
+        expect(
+          find.descendant(
+            of: robot.resultOverlay,
+            matching: find.byIcon(Icons.emoji_events_rounded),
+          ),
+          findsOneWidget,
+        );
         expect(robot.resultFilledStars, findsNWidgets(3));
-        expect(robot.textOf(robot.resultTime), '00:05 / 00:30');
-        expect(robot.textOf(robot.resultMoves), '2 / 3');
+        expect(
+          find.descendant(
+            of: robot.resultOverlay,
+            matching: find.text('TIME TAKEN'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: robot.resultOverlay,
+            matching: find.text('MOVES MADE'),
+          ),
+          findsOneWidget,
+        );
+        expect(robot.textOf(robot.resultTime), '00:05');
+        expect(robot.textOf(robot.resultMoves), '2');
+        expect(robot.colorOf(robot.resultTime), isNot(colors.error));
+        expect(robot.colorOf(robot.resultMoves), isNot(colors.error));
         expect(robot.resultNewRecordBadge, findsOneWidget);
         expect(robot.resultAllLevelsCompleted, findsNothing);
         expect(robot.nextLevelButton, findsOneWidget);
         expect(robot.retryButton, findsOneWidget);
         expect(robot.levelsButton, findsOneWidget);
+
+        // Next level primary button sits above side-by-side Retry & Levels
+        final nextRect = tester.getRect(robot.nextLevelButton);
+        final retryRect = tester.getRect(robot.retryButton);
+        final levelsRect = tester.getRect(robot.levelsButton);
+        expect(nextRect.bottom, lessThan(retryRect.top));
+        expect(retryRect.top, closeTo(levelsRect.top, 1.0));
+        expect(retryRect.right, lessThan(levelsRect.left));
+
+        // All modal action buttons use rounded rectangles (not pills)
+        for (final finder in [
+          robot.nextLevelButton,
+          robot.retryButton,
+          robot.levelsButton,
+        ]) {
+          final button = tester.widget<ButtonStyleButton>(finder);
+          expect(
+            button.style?.shape?.resolve(<WidgetState>{}),
+            isA<RoundedRectangleBorder>(),
+          );
+        }
       },
     );
 
@@ -343,10 +388,15 @@ void main() {
         clock.advance(const Duration(minutes: 1));
         await robot.solveFixtureLevel();
 
-        // Then — Victory overlay still displays actual final time and actual moves against Par
+        // Then — Victory overlay shows actual time and moves without `/ par`, highlighted in error color when over par
+        final error = Theme.of(
+          tester.element(robot.resultTime),
+        ).colorScheme.error;
         expect(robot.resultFilledStars, findsOneWidget);
-        expect(robot.textOf(robot.resultTime), '01:00 / 00:30');
-        expect(robot.textOf(robot.resultMoves), '4 / 3');
+        expect(robot.textOf(robot.resultTime), '01:00');
+        expect(robot.textOf(robot.resultMoves), '4');
+        expect(robot.colorOf(robot.resultTime), error);
+        expect(robot.colorOf(robot.resultMoves), error);
         expect(robot.resultNewRecordBadge, findsNothing);
         expect(progress.snapshot['hexa_fit']!.levelRecords['fit_1']!.stars, 3);
       },
@@ -370,10 +420,30 @@ void main() {
 
         // Then
         expect(robot.nextLevelButton, findsNothing);
+        expect(
+          find.descendant(
+            of: robot.resultOverlay,
+            matching: find.text('TIEMPO'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: robot.resultOverlay,
+            matching: find.text('MOVIMIENTOS'),
+          ),
+          findsOneWidget,
+        );
         expect(robot.resultAllLevelsCompleted, findsOneWidget);
         expect(find.text('¡Completaste todos los niveles!'), findsOneWidget);
         expect(robot.retryButton, findsOneWidget);
         expect(robot.levelsButton, findsOneWidget);
+        expect(tester.widget(robot.retryButton), isA<FilledButton>());
+        expect(tester.widget(robot.levelsButton), isA<OutlinedButton>());
+        expect(
+          tester.getRect(robot.retryButton).bottom,
+          lessThan(tester.getRect(robot.levelsButton).top),
+        );
       },
     );
 

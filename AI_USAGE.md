@@ -34,6 +34,7 @@
 | Antigravity             | Gemini 4 Neon (High) | Integrate `feature/hexa-fit` into `feat/integrate-fit` (`develop` base), resolve conflicts & ADR-0011 collision, verify Hexa Fit SQLite `Progress`/`LevelRecord` persistence, and implement Hexa Fit SFX cues, mapper, and offline `.wav` assets. |
 | Antigravity             | Gemini 4 Neon (High) | Diagnose and fix progressive gameplay lag across all three variants on Android/Web (`AudioplayersAudioService` `FramePositionUpdater` callback leak & `SoundPoolPlayer` LRU reuse, SQLite WAL mode, and hex board/label paint optimizations) with regression tests. |
 | Antigravity             | Gemini 4 Neon (High) | Implement Issue #47 infrastructure-only UI/UX redesign (forest-green/mint theme & tokens, redesigned Home menu with per-variant cold accents & hex emblems, clean Game AppBar + shared action bar, borderless Hexa Fit Par HUD & live stars, board contrast, tap-to-select + rotate bar, and carousel piece pool) with TDD and two-axis code review. |
+| Antigravity             | Gemini 4 Neon (High) | Plan and implement infrastructure-only UI polish for endless score bars (`HudMetricColumn`, always-visible Hexa Lines streak & borderless tray, highlighted Hexa Merge target), Victory/Game Over/Pause modals (`GameModalCard`, centered metric cards, rounded-rectangle buttons, side-by-side Fit Retry/Levels), and consistent Home-aligned `HexaAppBar` margins across Settings, Level List, and Game screens. |
 
 ---
 
@@ -503,3 +504,31 @@
 **Team modifications:** None.
 
 **Lessons learned:** Moving Undo into the shared play area placed it inside `HexaMergeKeyboardHandler`'s `Focus` subtree, where `_focusNode.hasFocus` remained true while the child Undo button was being disabled; checking `_focusNode.hasPrimaryFocus` on explicit reclaim preserved seamless desktop/web keyboard play after clicking Undo. Also, Flutter's Ahem test font renders wide square glyphs, so pairing `Expanded`/`Flexible` with `FittedBox(fit: BoxFit.scaleDown)` on compact mobile HUD and status rows catches and prevents narrow-screen Spanish layout overflows cleanly.
+
+### Entry 025 — Infrastructure UI polish: endless score bars, borderless tray, modals, and consistent AppBar margins
+
+**Task:** Refine the remaining UI surfaces strictly inside `lib/infrastructure/` and `lib/l10n/` (keeping `domain/`, `application/`, and `adapters/` untouched): redesign the Hexa Lines and Hexa Merge endless HUD score bars, remove the outer background from the Hexa Lines pieces tray, redesign the Victory, Game Over, and Pause modals to match the app's rounded-rectangle visual language, and give the Settings, Level List, and Game screen AppBars generous top and horizontal margins matching the Home menu header.
+
+**Session Prompts (paraphrase):**
+1. `/plan` (infrastructure-only) to redesign the Hexa Lines and Hexa Merge score bars (borderless `SCORE`, `BEST`, always-visible Hexa Lines streak starting at `×1` and highlighting in amber-orange with a flame icon from `×2` onwards, highlighted Hexa Merge `TARGET` tile) and remove the outer Hexa Lines tray background while keeping each individual piece background. Follow-up: center the endless score bar and its custom column slightly further inward from screen borders.
+2. `/plan` (infrastructure-only) to redesign the Victory, Game Over, and Pause modals with centered score/metric cards, `Next level` as the primary Fit button above side-by-side `Retry` and `Levels` buttons, elapsed time and moves used without `/ max` (highlighted in red when over par), `14px` rounded-rectangle buttons, unchanged trophy/flag/pause icons and stars, and no modal subtitles.
+3. Match the AppBar margins on Settings and game variant screens to the Home menu title and config button margins, then record the `AI_USAGE.md` entry.
+
+**Result obtained:**
+- **Theme Tokens & Shared UI Widgets (`lib/infrastructure/ui/theme/app_theme.dart`, `lib/infrastructure/ui/widgets/`):**
+  - Added light and dark `streakActive`, `streakInactive`, and `targetHighlight` semantic tokens to `HexaUiTokens`.
+  - Created `HudMetricColumn` (`hud_metric_column.dart`) for uppercase tracked captions above bold tabular-digit HUD values.
+  - Created `GameModalCard`, `GameModalMetricCard`, `GameModalMetricRow`, and `GameModalButtonStyles` (`game_modal_card.dart`) providing unified `24px`-radius modal cards, centered `14px`-radius inset metric tiles, and `14px` rounded-rectangle primary/secondary button styles.
+  - Created `HexaAppBar` (`hexa_app_bar.dart`) with `toolbarHeight: 80.0`, `20px` left/right margins, `24px` top offset, and `14px` bottom padding around `42px` rounded chrome icon buttons, matching `HomeScreen`'s header geometry pixel-for-pixel.
+- **Endless HUD, Borderless Tray, Modals & Screen Chrome (`game_screen.dart`, `hexa_lines_ui_adapter.dart`, `hexa_merge_ui_adapter.dart`, `settings_screen.dart`, `level_list_screen.dart`, `lib/l10n/`):**
+  - Redesigned `_GameHudBar` into a centered, inset (`maxWidth: 520`, `horizontal: 16`) borderless row with `SCORE`, muted `BEST`, and inline variant accessories.
+  - Updated `HexaLinesUiAdapter` so `STREAK` is always visible (`×1` muted without flame → `🔥 ×2+` warm amber-orange from 2 consecutive clears) and removed `_HexaLinesTray`'s outer container decoration while preserving each `tray_slot_0..2` card.
+  - Updated `HexaMergeUiAdapter` to render inline borderless `TARGET` / `OBJETIVO` with `targetHighlight` on `2048`.
+  - Updated `_GameTerminalOverlay` and `_GamePauseMenu` to use `GameModalCard`, centered `GameModalMetricCard` tiles, rounded-rectangle buttons, preserved bare `48px` trophy/flag/pause icons and `40px` 3-star row, no subtitles, and level Victory time/moves without `/ par` (red `colors.error` when over par) plus `Next level` above side-by-side `Retry` and `Levels` buttons (promoting `Retry` on the final level).
+  - Applied `HexaAppBar` across `SettingsScreen`, `GameScreen`, and `LevelListScreen`.
+  - Added EN/ES ARB keys (`hudStreakLabel`, `hudStreakMultiplier`, `hudTargetLabel`, `resultTimeTakenLabel`, `resultMovesMadeLabel`) and regenerated `AppLocalizations` via `flutter gen-l10n`.
+- **Tests & Verification:** Updated and expanded widget tests in `game_screen_test.dart`, `hexa_merge_home_and_start_test.dart`, `game_settings_test.dart`, `connection_status_pill_test.dart`, `level_victory_test.dart`, `game_over_overlay_test.dart`, `game_pause_test.dart`, `settings_screen_test.dart`, and `level_list_screen_test.dart`. Verified `python3 tool/check_architecture.py` (0 violations), `dart analyze` (`No issues found!`), and `flutter test` (all 669 tests passing).
+
+**Team modifications:** During plan reviews and iterations, the team removed the Home card mode tag and in-progress highlight (`db4b02f`), confirmed `×1`/`×2` streak notation with the flame icon appearing from `×2` onwards, requested centering the endless score bar further inward from screen borders, chose bare unchanged trophy/flag/pause icons (Option A), requested red over-par highlights on the Level Victory modal, and opted to omit modal subtitles.
+
+**Lessons learned:** Keeping `_GameTerminalOverlay` and `_GamePauseMenu` inside `GameScreen`'s play-area `Stack` preserves AppBar Settings access and non-blocking warning banner visibility (`game_settings_test.dart`, `game_over_overlay_test.dart`) while maintaining full board concealment on pause (`UC-007`). Sharing `HexaAppBar` across Settings, Level List, and Game screens keeps `find.byType(AppBar)` contracts intact while aligning the Settings gear and Back button to the exact `(20px, 24px)` inset of `HomeScreen`.

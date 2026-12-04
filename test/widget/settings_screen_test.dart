@@ -408,13 +408,18 @@ void main() {
           // When — Open Settings
           await robot.openFromHome();
 
-          // Then — Settings also displays complete English copy with rounded back button
+          // Then — Settings also displays complete English copy with rounded back button and Home-aligned AppBar margins
           final backBtn = tester.widget<IconButton>(robot.backButton);
           expect(backBtn.style?.backgroundColor, isNotNull);
           expect(
             backBtn.style?.shape?.resolve(<WidgetState>{}),
             isA<RoundedRectangleBorder>(),
           );
+          final appBarRect = tester.getRect(find.byType(AppBar));
+          final backRect = tester.getRect(robot.backButton);
+          expect(appBarRect.height, closeTo(80.0, 0.5));
+          expect(backRect.left, closeTo(20.0, 0.5));
+          expect(backRect.top, closeTo(21.0, 0.5));
           expect(robot.selectedLanguage(), equals(LocalePreference.system));
           expect(find.text('Settings'), findsOneWidget);
           expect(find.text('Language'), findsOneWidget);

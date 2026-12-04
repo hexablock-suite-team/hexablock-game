@@ -585,6 +585,19 @@ void main() {
               findsOneWidget,
             );
 
+            // AppBar margins match Home header (20px horizontal, lowered top, 80px height)
+            final appBarRect = tester.getRect(appBar);
+            final backRect = tester.getRect(robot.backButton);
+            final settingsRect = tester.getRect(robot.settingsButton);
+            expect(appBarRect.height, closeTo(80.0, 0.5));
+            expect(backRect.left, closeTo(20.0, 0.5));
+            expect(backRect.top, closeTo(21.0, 0.5));
+            expect(
+              appBarRect.right - settingsRect.right,
+              closeTo(20.0, 0.5),
+            );
+            expect(settingsRect.top, closeTo(21.0, 0.5));
+
             // No Pause / Undo / Redo inside AppBar
             expect(
               find.descendant(of: appBar, matching: robot.pauseButton),

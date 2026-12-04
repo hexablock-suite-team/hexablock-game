@@ -428,6 +428,14 @@
   "@hudMovesLabel": {
     "description": "HUD and result label for the move count against par moves."
   },
+  "resultTimeTakenLabel": "Time taken",
+  "@resultTimeTakenLabel": {
+    "description": "Caption above elapsed play time on the level result modal."
+  },
+  "resultMovesMadeLabel": "Moves made",
+  "@resultMovesMadeLabel": {
+    "description": "Caption above the move count on the level result modal."
+  },
   "nextLevelAction": "Next level",
   "@nextLevelAction": {
     "description": "Victory screen button starting the following level."

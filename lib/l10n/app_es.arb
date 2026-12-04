@@ -95,6 +95,8 @@
   "rejectionHexaFitOverlap": "Esa pieza se superpone con otra pieza.",
   "hudTimeLabel": "Tiempo",
   "hudMovesLabel": "Movimientos",
+  "resultTimeTakenLabel": "Tiempo",
+  "resultMovesMadeLabel": "Movimientos",
   "nextLevelAction": "Siguiente nivel",
   "retryAction": "Reintentar",
   "levelsAction": "Niveles",

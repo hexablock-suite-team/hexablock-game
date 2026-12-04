@@ -669,6 +669,18 @@ abstract class AppLocalizations {
   /// **'Moves'**
   String get hudMovesLabel;
 
+  /// Caption above elapsed play time on the level result modal.
+  ///
+  /// In en, this message translates to:
+  /// **'Time taken'**
+  String get resultTimeTakenLabel;
+
+  /// Caption above the move count on the level result modal.
+  ///
+  /// In en, this message translates to:
+  /// **'Moves made'**
+  String get resultMovesMadeLabel;
+
   /// Victory screen button starting the following level.
   ///
   /// In en, this message translates to:

@@ -59,9 +59,26 @@ void main() {
 
           // Then
           expect(robot.pauseMenu, findsOneWidget);
+          expect(
+            find.descendant(
+              of: robot.pauseMenu,
+              matching: find.byIcon(Icons.pause_circle_outline_rounded),
+            ),
+            findsOneWidget,
+          );
           expect(find.text('Paused'), findsOneWidget);
           expect(robot.pauseResumeButton, findsOneWidget);
           expect(robot.pauseExitButton, findsOneWidget);
+          for (final finder in [
+            robot.pauseResumeButton,
+            robot.pauseExitButton,
+          ]) {
+            final button = tester.widget<ButtonStyleButton>(finder);
+            expect(
+              button.style?.shape?.resolve(<WidgetState>{}),
+              isA<RoundedRectangleBorder>(),
+            );
+          }
           expect(robot.hexBoard, findsNothing);
           expect(robot.pauseButton, findsNothing);
         },

@@ -327,6 +327,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hudMovesLabel => 'Moves';
 
   @override
+  String get resultTimeTakenLabel => 'Time taken';
+
+  @override
+  String get resultMovesMadeLabel => 'Moves made';
+
+  @override
   String get nextLevelAction => 'Next level';
 
   @override

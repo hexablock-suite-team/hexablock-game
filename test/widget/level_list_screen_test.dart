@@ -164,6 +164,13 @@ void main() {
 
         // Then
         expect(robot.levelList, findsOneWidget);
+        final appBarRect = tester.getRect(find.byType(AppBar));
+        final backRect = tester.getRect(
+          find.byKey(const Key('level_list_back_button')),
+        );
+        expect(appBarRect.height, closeTo(80.0, 0.5));
+        expect(backRect.left, closeTo(20.0, 0.5));
+        expect(backRect.top, closeTo(21.0, 0.5));
         expect(
           find.text('Could not load the levels. Try again later.'),
           findsOneWidget,

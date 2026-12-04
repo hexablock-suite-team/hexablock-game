@@ -8,6 +8,8 @@ import 'package:hexa/infrastructure/di/providers.dart';
 import 'package:hexa/infrastructure/ui/l10n/variant_l10n.dart';
 import 'package:hexa/infrastructure/ui/settings/settings_screen.dart';
 import 'package:hexa/infrastructure/ui/theme/app_theme.dart';
+import 'package:hexa/infrastructure/ui/widgets/game_modal_card.dart';
+import 'package:hexa/infrastructure/ui/widgets/hexa_app_bar.dart';
 import 'package:hexa/infrastructure/ui/widgets/hud_metric_column.dart';
 import 'package:hexa/infrastructure/ui/widgets/rounded_chrome_button.dart';
 import 'package:hexa/l10n/app_localizations.dart';
@@ -174,19 +176,13 @@ final class _GameScreenState extends ConsumerState<GameScreen>
     final levelOrder = state?.level?.order;
 
     return Scaffold(
-      appBar: AppBar(
-        leadingWidth: 64,
-        leading: Center(
-          child: RoundedChromeIconButton(
-            buttonKey: const Key('game_back_button'),
-            icon: Icons.arrow_back_rounded,
-            tooltip: l10n.backToHomeTooltip,
-            onPressed: () {
-              _playUiTap();
-              Navigator.of(context).maybePop();
-            },
-          ),
-        ),
+      appBar: HexaAppBar(
+        backButtonKey: const Key('game_back_button'),
+        backTooltip: l10n.backToHomeTooltip,
+        onBack: () {
+          _playUiTap();
+          Navigator.of(context).maybePop();
+        },
         title: levelOrder != null
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -209,14 +205,11 @@ final class _GameScreenState extends ConsumerState<GameScreen>
               )
             : Text(copy.title),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: RoundedChromeIconButton(
-              buttonKey: const Key('game_settings_button'),
-              icon: Icons.settings_outlined,
-              tooltip: l10n.settingsTitle,
-              onPressed: () => unawaited(_openSettings()),
-            ),
+          RoundedChromeIconButton(
+            buttonKey: const Key('game_settings_button'),
+            icon: Icons.settings_outlined,
+            tooltip: l10n.settingsTitle,
+            onPressed: () => unawaited(_openSettings()),
           ),
         ],
       ),
@@ -343,7 +336,7 @@ final class _GameScreenState extends ConsumerState<GameScreen>
                                           ? null
                                           : _LevelResult(
                                               view: state.level!,
-                                              metrics: _parMetrics(
+                                              metrics: _levelResultMetrics(
                                                 l10n,
                                                 colors,
                                                 state,
@@ -376,41 +369,32 @@ final class _GameScreenState extends ConsumerState<GameScreen>
     );
   }
 
-  /// Time and moves of a level against **Par**, each in the warning color
-  /// once its Par is exceeded.
-  List<Widget> _parMetrics(
+  /// Elapsed time and moves used on a level result modal, highlighted in the
+  /// warning color when the corresponding **Par** goal was exceeded.
+  List<Widget> _levelResultMetrics(
     AppLocalizations l10n,
     ColorScheme colors,
     GameViewState<Object?> state, {
     required String keyPrefix,
   }) {
     final level = state.level!;
-    final parTime = level.parTime;
     return [
-      _HudMetricTile(
+      GameModalMetricCard(
         key: Key('${keyPrefix}_time'),
         valueKey: Key('${keyPrefix}_time_value'),
-        label: l10n.hudTimeLabel,
-        value: _againstPar(
-          _formatClock(state.elapsed ?? Duration.zero),
-          parTime == null ? null : _formatClock(parTime),
-        ),
-        icon: Icons.timer_outlined,
+        label: l10n.resultTimeTakenLabel,
+        value: _formatClock(state.elapsed ?? Duration.zero),
         valueColor: level.isOverParTime(state.elapsed) ? colors.error : null,
       ),
-      _HudMetricTile(
+      GameModalMetricCard(
         key: Key('${keyPrefix}_moves'),
         valueKey: Key('${keyPrefix}_moves_value'),
-        label: l10n.hudMovesLabel,
-        value: _againstPar('${state.moveCount}', level.parMoves?.toString()),
-        icon: Icons.swap_horiz_rounded,
+        label: l10n.resultMovesMadeLabel,
+        value: '${state.moveCount}',
         valueColor: level.isOverParMoves(state.moveCount) ? colors.error : null,
       ),
     ];
   }
-
-  static String _againstPar(String value, String? par) =>
-      par == null ? value : '$value / $par';
 
   /// `mm:ss`, e.g. `00:42` or `01:30`.
   static String _formatClock(Duration duration) {
@@ -842,85 +826,6 @@ final class _GameHudBar extends StatelessWidget {
   }
 }
 
-/// Evenly spaced row of HUD or result tiles.
-final class _MetricRow extends StatelessWidget {
-  final List<Widget> metrics;
-
-  const _MetricRow({required this.metrics});
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      for (var i = 0; i < metrics.length; i++) ...[
-        if (i > 0) const SizedBox(width: 12),
-        Expanded(child: metrics[i]),
-      ],
-    ],
-  );
-}
-
-final class _HudMetricTile extends StatelessWidget {
-  final String label;
-  final String value;
-  final IconData icon;
-  final Key? valueKey;
-
-  /// Overrides the value color, e.g. the warning color once **Par** is
-  /// exceeded.
-  final Color? valueColor;
-
-  const _HudMetricTile({
-    super.key,
-    required this.label,
-    required this.value,
-    required this.icon,
-    this.valueKey,
-    this.valueColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, size: 20, color: colors.primary),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  label,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-                Text(
-                  value,
-                  key: valueKey,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: valueColor,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 final class _GameFeedbackBanner extends StatelessWidget {
   final IconData icon;
   final String message;
@@ -978,56 +883,38 @@ final class _GamePauseMenu extends StatelessWidget {
     return ColoredBox(
       key: const Key('game_pause_menu'),
       color: colors.surface,
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 400),
-            child: Card(
-              elevation: 6,
-              color: colors.surfaceContainerHigh,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Icon(
-                      Icons.pause_circle_outline_rounded,
-                      size: 48,
-                      color: colors.primary,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      l10n.pausedTitle,
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    FilledButton.icon(
-                      key: const Key('game_pause_resume_button'),
-                      onPressed: onResume,
-                      icon: const Icon(Icons.play_arrow_rounded),
-                      label: Text(l10n.resumeAction),
-                    ),
-                    const SizedBox(height: 10),
-                    OutlinedButton.icon(
-                      key: const Key('game_pause_exit_button'),
-                      onPressed: onExit,
-                      icon: const Icon(Icons.logout_rounded),
-                      label: Text(l10n.exitAction),
-                    ),
-                  ],
-                ),
-              ),
+      child: GameModalCard(
+        children: [
+          Icon(
+            Icons.pause_circle_outline_rounded,
+            size: 48,
+            color: colors.primary,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            l10n.pausedTitle,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w700,
             ),
           ),
-        ),
+          const SizedBox(height: 24),
+          FilledButton.icon(
+            key: const Key('game_pause_resume_button'),
+            onPressed: onResume,
+            style: GameModalButtonStyles.primary(context),
+            icon: const Icon(Icons.play_arrow_rounded),
+            label: Text(l10n.resumeAction),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            key: const Key('game_pause_exit_button'),
+            onPressed: onExit,
+            style: GameModalButtonStyles.secondary(context),
+            icon: const Icon(Icons.logout_rounded),
+            label: Text(l10n.exitAction),
+          ),
+        ],
       ),
     );
   }
@@ -1077,50 +964,28 @@ final class _GameTerminalOverlay extends StatelessWidget {
 
     return ColoredBox(
       key: const Key('game_over_overlay'),
-      color: colors.scrim.withValues(alpha: 0.54),
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 400),
-            child: Card(
-              elevation: 6,
-              color: colors.surfaceContainerHigh,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Icon(
-                      isVictory
-                          ? Icons.emoji_events_rounded
-                          : Icons.flag_rounded,
-                      size: 48,
-                      color: isVictory ? colors.tertiary : colors.primary,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      isVictory ? l10n.victoryTitle : l10n.gameOverTitle,
-                      key: const Key('game_over_title'),
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    if (level != null)
-                      ..._buildLevelSection(context, level!, isVictory)
-                    else
-                      ..._buildEndlessSection(context),
-                  ],
-                ),
-              ),
+      color: colors.scrim.withValues(alpha: 0.62),
+      child: GameModalCard(
+        children: [
+          Icon(
+            isVictory ? Icons.emoji_events_rounded : Icons.flag_rounded,
+            size: 48,
+            color: isVictory ? colors.tertiary : colors.primary,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            isVictory ? l10n.victoryTitle : l10n.gameOverTitle,
+            key: const Key('game_over_title'),
+            textAlign: TextAlign.center,
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w700,
             ),
           ),
-        ),
+          if (level != null)
+            ..._buildLevelSection(context, level!, isVictory)
+          else
+            ..._buildEndlessSection(context),
+        ],
       ),
     );
   }
@@ -1133,6 +998,8 @@ final class _GameTerminalOverlay extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final primaryStyle = GameModalButtonStyles.primary(context);
+    final secondaryStyle = GameModalButtonStyles.secondary(context);
     final stars = level.view.stars;
     final hasNext = isVictory && level.view.hasNextLevel;
     return [
@@ -1163,7 +1030,7 @@ final class _GameTerminalOverlay extends StatelessWidget {
         const _NewRecordBadge(key: Key('level_result_new_record_badge')),
       ],
       const SizedBox(height: 20),
-      _MetricRow(metrics: level.metrics),
+      GameModalMetricRow(metrics: level.metrics),
       if (isVictory && level.view.isLastLevel) ...[
         const SizedBox(height: 16),
         Text(
@@ -1181,49 +1048,81 @@ final class _GameTerminalOverlay extends StatelessWidget {
         FilledButton.icon(
           key: const Key('level_next_button'),
           onPressed: level.onNextLevel,
-          icon: const Icon(Icons.skip_next_rounded),
+          style: primaryStyle,
+          icon: const Icon(Icons.arrow_forward_rounded),
           label: Text(l10n.nextLevelAction),
         ),
         const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                key: const Key('level_retry_button'),
+                onPressed: onPlayAgain,
+                style: secondaryStyle,
+                icon: const Icon(Icons.replay_rounded, size: 18),
+                label: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(l10n.retryAction, maxLines: 1),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton.icon(
+                key: const Key('level_levels_button'),
+                onPressed: onHome,
+                style: secondaryStyle,
+                icon: const Icon(Icons.grid_view_rounded, size: 18),
+                label: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(l10n.levelsAction, maxLines: 1),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ] else ...[
+        FilledButton.icon(
+          key: const Key('level_retry_button'),
+          onPressed: onPlayAgain,
+          style: primaryStyle,
+          icon: const Icon(Icons.replay_rounded),
+          label: Text(l10n.retryAction),
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          key: const Key('level_levels_button'),
+          onPressed: onHome,
+          style: secondaryStyle,
+          icon: const Icon(Icons.grid_view_rounded),
+          label: Text(l10n.levelsAction),
+        ),
       ],
-      // Retry is the primary action when there is no next level.
-      (hasNext ? OutlinedButton.icon : FilledButton.icon)(
-        key: const Key('level_retry_button'),
-        onPressed: onPlayAgain,
-        icon: const Icon(Icons.replay_rounded),
-        label: Text(l10n.retryAction),
-      ),
-      const SizedBox(height: 10),
-      OutlinedButton.icon(
-        key: const Key('level_levels_button'),
-        onPressed: onHome,
-        icon: const Icon(Icons.grid_view_rounded),
-        label: Text(l10n.levelsAction),
-      ),
     ];
   }
 
   List<Widget> _buildEndlessSection(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = Theme.of(context).colorScheme;
     return [
       if (isNewBest) ...[
         const SizedBox(height: 12),
         const _NewRecordBadge(key: Key('game_over_new_record_badge')),
       ],
       const SizedBox(height: 20),
-      _MetricRow(
+      GameModalMetricRow(
         metrics: [
-          _HudMetricTile(
+          GameModalMetricCard(
             key: const Key('game_over_final_score'),
             label: l10n.finalScoreLabel,
             value: '$finalScore',
-            icon: Icons.stars_rounded,
           ),
-          _HudMetricTile(
+          GameModalMetricCard(
             key: const Key('game_over_best_score'),
             label: l10n.bestScoreTitle,
             value: '$bestScore',
-            icon: Icons.emoji_events_outlined,
+            valueColor: colors.primary,
           ),
         ],
       ),
@@ -1231,6 +1130,7 @@ final class _GameTerminalOverlay extends StatelessWidget {
       FilledButton.icon(
         key: const Key('game_over_play_again_button'),
         onPressed: onPlayAgain,
+        style: GameModalButtonStyles.primary(context),
         icon: const Icon(Icons.replay_rounded),
         label: Text(l10n.playAgainAction),
       ),
@@ -1238,6 +1138,7 @@ final class _GameTerminalOverlay extends StatelessWidget {
       OutlinedButton.icon(
         key: const Key('game_over_home_button'),
         onPressed: onHome,
+        style: GameModalButtonStyles.secondary(context),
         icon: const Icon(Icons.home_outlined),
         label: Text(l10n.homeAction),
       ),
