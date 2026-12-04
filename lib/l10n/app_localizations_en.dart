@@ -12,7 +12,7 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appTitle => 'HexaBlock Suite';
+  String get appTitle => 'Hexa Suite';
 
   @override
   String get playerRoleLabel => 'PLAYER';

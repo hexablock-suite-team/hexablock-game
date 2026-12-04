@@ -34,8 +34,8 @@ void main() {
         );
 
         // Then — Lowered header, rounded settings button, separated player & offline status, and footer
-        expect(find.text('HexaBlock Suite'), findsOneWidget);
-        expect(tester.getTopLeft(find.text('HexaBlock Suite')).dy, greaterThanOrEqualTo(16));
+        expect(find.text('Hexa Suite'), findsOneWidget);
+        expect(tester.getTopLeft(find.text('Hexa Suite')).dy, greaterThanOrEqualTo(16));
         final settingsBtn = tester.widget<IconButton>(robot.settingsButton);
         expect(settingsBtn.style?.backgroundColor, isNotNull);
         expect(
@@ -254,7 +254,7 @@ void main() {
         );
 
         // Then
-        expect(find.text('HexaBlock Suite'), findsOneWidget);
+        expect(find.text('Hexa Suite'), findsOneWidget);
         expect(
           find.descendant(of: robot.playerIdentity, matching: find.text('JUGADOR')),
           findsOneWidget,

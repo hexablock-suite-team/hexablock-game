@@ -102,7 +102,7 @@ abstract class AppLocalizations {
   /// Application title shown in the app bar and window title.
   ///
   /// In en, this message translates to:
-  /// **'HexaBlock Suite'**
+  /// **'Hexa Suite'**
   String get appTitle;
 
   /// Uppercase role caption shown above or beside the player name on the Home screen.

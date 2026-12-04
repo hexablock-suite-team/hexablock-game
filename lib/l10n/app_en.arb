@@ -1,6 +1,6 @@
 {
   "@@locale": "en",
-  "appTitle": "HexaBlock Suite",
+  "appTitle": "Hexa Suite",
   "@appTitle": {
     "description": "Application title shown in the app bar and window title."
   },
