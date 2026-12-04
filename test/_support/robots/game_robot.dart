@@ -107,6 +107,8 @@ final class GameRobot {
 
   Finder get backButton => find.byKey(const Key('game_back_button'));
 
+  Finder get actionBar => find.byKey(const Key('game_action_bar'));
+
   Finder get undoButton => find.byKey(const Key('game_undo_button'));
 
   Finder get settingsButton => find.byKey(const Key('game_settings_button'));

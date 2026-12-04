@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hexa/application/application.dart';
 import 'package:hexa/infrastructure/di/providers.dart';
+import 'package:hexa/infrastructure/ui/widgets/hexa_app_bar.dart';
 import 'package:hexa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -19,91 +20,95 @@ final class SettingsScreen extends ConsumerWidget {
     final prefs = state.preferences;
 
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          key: const Key('settings_back_button'),
-          icon: const Icon(Icons.arrow_back),
-          tooltip: l10n.settingsBackTooltip,
-          onPressed: () {
-            unawaited(
-              ref.read(audioServiceProvider).playSafely(SoundCue.uiTap),
-            );
-            Navigator.of(context).maybePop();
-          },
-        ),
+      appBar: HexaAppBar(
+        backButtonKey: const Key('settings_back_button'),
+        backTooltip: l10n.settingsBackTooltip,
+        onBack: () {
+          unawaited(ref.read(audioServiceProvider).playSafely(SoundCue.uiTap));
+          Navigator.of(context).maybePop();
+        },
         title: Text(l10n.settingsTitle),
       ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: _maxContentWidth),
-            child: ListView(
-              padding: const EdgeInsets.all(20),
-              children: [
-                if (state.saveFailed) ...[
-                  _SettingsWarningBanner(
-                    key: const Key('settings_save_warning_banner'),
-                    message: l10n.settingsSaveWarning,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (state.saveFailed) ...[
+                    _SettingsWarningBanner(
+                      key: const Key('settings_save_warning_banner'),
+                      message: l10n.settingsSaveWarning,
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  _SfxAudioCard(
+                    key: const Key('settings_audio_section'),
+                    sfxEnabled: prefs.sfxEnabled,
+                    sfxVolume: prefs.sfxVolume,
                   ),
                   const SizedBox(height: 16),
+                  _SettingsChoiceCard<ThemePreference>(
+                    key: const Key('settings_appearance_section'),
+                    selectorKey: const Key('settings_theme_selector'),
+                    icon: Icons.palette_outlined,
+                    title: l10n.settingsAppearanceTitle,
+                    label: l10n.settingsThemeLabel,
+                    selected: prefs.theme,
+                    options: <({ThemePreference value, String label})>[
+                      (value: ThemePreference.system, label: l10n.themeSystem),
+                      (value: ThemePreference.light, label: l10n.themeLight),
+                      (value: ThemePreference.dark, label: l10n.themeDark),
+                    ],
+                    onSelected: (selectedTheme) {
+                      unawaited(
+                        ref.read(audioServiceProvider).playSafely(SoundCue.uiTap),
+                      );
+                      unawaited(
+                        ref
+                            .read(settingsControllerProvider.notifier)
+                            .setTheme(selectedTheme),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  _SettingsChoiceCard<LocalePreference>(
+                    key: const Key('settings_language_section'),
+                    selectorKey: const Key('settings_language_selector'),
+                    icon: Icons.language_outlined,
+                    title: l10n.settingsLanguageTitle,
+                    label: l10n.settingsLanguageLabel,
+                    selected: prefs.locale,
+                    options: <({LocalePreference value, String label})>[
+                      (
+                        value: LocalePreference.system,
+                        label: l10n.languageSystem,
+                      ),
+                      (
+                        value: LocalePreference.en,
+                        label: l10n.languageEnglish,
+                      ),
+                      (
+                        value: LocalePreference.es,
+                        label: l10n.languageSpanish,
+                      ),
+                    ],
+                    onSelected: (selectedLocale) {
+                      unawaited(
+                        ref.read(audioServiceProvider).playSafely(SoundCue.uiTap),
+                      );
+                      unawaited(
+                        ref
+                            .read(settingsControllerProvider.notifier)
+                            .setLocale(selectedLocale),
+                      );
+                    },
+                  ),
                 ],
-                _SfxAudioCard(
-                  key: const Key('settings_audio_section'),
-                  sfxEnabled: prefs.sfxEnabled,
-                  sfxVolume: prefs.sfxVolume,
-                ),
-                const SizedBox(height: 16),
-                _SettingsChoiceCard<ThemePreference>(
-                  key: const Key('settings_appearance_section'),
-                  selectorKey: const Key('settings_theme_selector'),
-                  icon: Icons.palette_outlined,
-                  title: l10n.settingsAppearanceTitle,
-                  label: l10n.settingsThemeLabel,
-                  selected: prefs.theme,
-                  options: <({ThemePreference value, String label})>[
-                    (value: ThemePreference.system, label: l10n.themeSystem),
-                    (value: ThemePreference.light, label: l10n.themeLight),
-                    (value: ThemePreference.dark, label: l10n.themeDark),
-                  ],
-                  onSelected: (selectedTheme) {
-                    unawaited(
-                      ref.read(audioServiceProvider).playSafely(SoundCue.uiTap),
-                    );
-                    unawaited(
-                      ref
-                          .read(settingsControllerProvider.notifier)
-                          .setTheme(selectedTheme),
-                    );
-                  },
-                ),
-                const SizedBox(height: 16),
-                _SettingsChoiceCard<LocalePreference>(
-                  key: const Key('settings_language_section'),
-                  selectorKey: const Key('settings_language_selector'),
-                  icon: Icons.language_outlined,
-                  title: l10n.settingsLanguageTitle,
-                  label: l10n.settingsLanguageLabel,
-                  selected: prefs.locale,
-                  options: <({LocalePreference value, String label})>[
-                    (
-                      value: LocalePreference.system,
-                      label: l10n.languageSystem,
-                    ),
-                    (value: LocalePreference.en, label: l10n.languageEnglish),
-                    (value: LocalePreference.es, label: l10n.languageSpanish),
-                  ],
-                  onSelected: (selectedLocale) {
-                    unawaited(
-                      ref.read(audioServiceProvider).playSafely(SoundCue.uiTap),
-                    );
-                    unawaited(
-                      ref
-                          .read(settingsControllerProvider.notifier)
-                          .setLocale(selectedLocale),
-                    );
-                  },
-                ),
-              ],
+              ),
             ),
           ),
         ),

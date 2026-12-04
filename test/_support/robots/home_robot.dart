@@ -73,7 +73,12 @@ final class HomeRobot {
     }
   }
 
-  Finder get guestBadge => find.byKey(const Key('home_guest_badge'));
+  Finder get playerIdentity => find.byKey(const Key('home_player_identity'));
+
+  Finder get connectionStatusPill =>
+      find.byKey(const Key('home_connection_status_pill'));
+
+  Finder get homeFooter => find.byKey(const Key('home_footer'));
 
   Finder get settingsButton => find.byKey(const Key('home_settings_button'));
 
@@ -84,6 +89,15 @@ final class HomeRobot {
 
   Finder variantRecord(String gameId) =>
       find.byKey(Key('variant_record_$gameId'));
+
+  Finder variantActionButton(String gameId) =>
+      find.byKey(Key('variant_action_$gameId'));
+
+  Finder variantIconContainer(String gameId) =>
+      find.byKey(Key('variant_icon_$gameId'));
+
+  Finder variantModePill(String gameId) =>
+      find.byKey(Key('variant_mode_pill_$gameId'));
 
   Finder variantResumeBadge(String gameId) =>
       find.byKey(Key('variant_resume_badge_$gameId'));
@@ -117,6 +131,13 @@ final class HomeRobot {
 
   Future<void> tapVariant(String gameId) async {
     final card = variantCard(gameId);
+    if (card.evaluate().isEmpty) {
+      await tester.scrollUntilVisible(
+        card,
+        150,
+        scrollable: find.byType(Scrollable).first,
+      );
+    }
     await tester.ensureVisible(card);
     await tester.pumpAndSettle();
     await tester.tap(card);

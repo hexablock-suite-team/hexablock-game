@@ -6,6 +6,9 @@ import 'package:hexa/application/application.dart';
 import 'package:hexa/domain/domain.dart';
 import 'package:hexa/domain/variants/hexa_merge/hexa_merge.dart';
 import 'package:hexa/infrastructure/di/providers.dart';
+import 'package:hexa/infrastructure/ui/theme/app_theme.dart';
+import 'package:hexa/infrastructure/ui/widgets/hud_metric_column.dart';
+import 'package:hexa/infrastructure/ui/widgets/variant_hex_emblem.dart';
 import 'package:hexa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -180,6 +183,16 @@ final class HexaMergeUiAdapter extends IVariantUiAdapter {
       l10n.variantHexaMergeDescription;
 
   @override
+  VariantAccentRole get menuAccentRole => VariantAccentRole.blue;
+
+  @override
+  Widget buildMenuEmblem(BuildContext context, Color color) => VariantHexEmblem(
+    key: Key('variant_emblem_$gameId'),
+    color: color,
+    glyph: VariantHexEmblemGlyph.numberTwo,
+  );
+
+  @override
   String? localizeRejection(AppLocalizations l10n, Rejection rejection) {
     if (rejection.code == Rejection.invalidMove.code) {
       return l10n.rejectionHexaMergeBlockedSlide;
@@ -196,8 +209,7 @@ final class HexaMergeUiAdapter extends IVariantUiAdapter {
     if (boardView is! HexaMergeBoardView) {
       return null;
     }
-    final l10n = AppLocalizations.of(context)!;
-    return _TargetTileBadge(label: l10n.targetTileLabel(boardView.targetValue));
+    return _TargetHudMetric(targetValue: boardView.targetValue);
   }
 
   @override
@@ -233,8 +245,9 @@ final class HexaMergeUiAdapter extends IVariantUiAdapter {
   Widget buildPlayArea(
     BuildContext context,
     IGameSessionController controller,
-    GameViewState<Object?> state,
-  ) {
+    GameViewState<Object?> state, {
+    Widget? actionBar,
+  }) {
     final boardView = state.boardView;
     if (boardView is! HexaMergeBoardView ||
         controller is! HexaMergeSessionController) {
@@ -248,6 +261,7 @@ final class HexaMergeUiAdapter extends IVariantUiAdapter {
       slideAnimationDuration: slideAnimationDuration,
       shakeDuration: shakeDuration,
       wideBreakpoint: _wideBreakpoint,
+      actionBar: actionBar,
     );
   }
 }
@@ -259,6 +273,7 @@ final class _HexaMergePlayArea extends ConsumerWidget {
   final Duration slideAnimationDuration;
   final Duration shakeDuration;
   final double wideBreakpoint;
+  final Widget? actionBar;
 
   const _HexaMergePlayArea({
     required this.controller,
@@ -267,6 +282,7 @@ final class _HexaMergePlayArea extends ConsumerWidget {
     required this.slideAnimationDuration,
     required this.shakeDuration,
     required this.wideBreakpoint,
+    this.actionBar,
   });
 
   bool get _isInputLocked =>
@@ -338,7 +354,19 @@ final class _HexaMergePlayArea extends ConsumerWidget {
                 children: [
                   Expanded(flex: 3, child: boardSurface),
                   const SizedBox(width: 20),
-                  SizedBox(width: 240, child: Center(child: directionPad)),
+                  SizedBox(
+                    width: 260,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (actionBar != null) ...[
+                          actionBar!,
+                          const SizedBox(height: 12),
+                        ],
+                        Expanded(child: Center(child: directionPad)),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             );
@@ -350,7 +378,11 @@ final class _HexaMergePlayArea extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(child: boardSurface),
-                const SizedBox(height: 12),
+                if (actionBar != null) ...[
+                  const SizedBox(height: 8),
+                  actionBar!,
+                ],
+                const SizedBox(height: 10),
                 SizedBox(height: 184, child: directionPad),
               ],
             ),
@@ -361,41 +393,23 @@ final class _HexaMergePlayArea extends ConsumerWidget {
   }
 }
 
-final class _TargetTileBadge extends StatelessWidget {
-  final String label;
+final class _TargetHudMetric extends StatelessWidget {
+  final int targetValue;
 
-  const _TargetTileBadge({required this.label});
+  const _TargetHudMetric({required this.targetValue});
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    final uiTokens = HexaUiTokens.of(context);
 
-    return Container(
+    return HudMetricColumn(
       key: const Key('hexa_merge_target_badge'),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-      decoration: BoxDecoration(
-        color: colors.secondaryContainer,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.flag_rounded,
-            size: 16,
-            color: colors.onSecondaryContainer,
-          ),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: colors.onSecondaryContainer,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
+      label: l10n.hudTargetLabel,
+      value: '$targetValue',
+      valueColor: uiTokens.targetHighlight,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      semanticsLabel: l10n.targetTileLabel(targetValue),
     );
   }
 }

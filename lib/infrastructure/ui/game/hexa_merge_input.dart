@@ -294,7 +294,10 @@ final class _HexaMergeKeyboardHandlerState
   }
 
   void _reclaimFocusIfEligible({required bool onlyWhenUnfocusedScope}) {
-    if (!mounted || !widget.slideEnabled || _focusNode.hasFocus) {
+    final alreadyFocused = onlyWhenUnfocusedScope
+        ? _focusNode.hasFocus
+        : _focusNode.hasPrimaryFocus;
+    if (!mounted || !widget.slideEnabled || alreadyFocused) {
       return;
     }
     final route = ModalRoute.of(context);

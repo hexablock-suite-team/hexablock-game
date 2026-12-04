@@ -3,11 +3,15 @@ import 'package:hexa/domain/domain.dart';
 import 'package:hexa/domain/variants/hexa_lines/hexa_lines.dart';
 import 'package:hexa/infrastructure/ui/game/hexa_lines_ui_adapter.dart';
 import 'package:hexa/infrastructure/ui/game/variant_ui_registry.dart';
+import 'package:hexa/infrastructure/ui/theme/app_theme.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../_support/fakes/fake_clock.dart';
 import '../_support/fakes/fake_progress_repository.dart';
 import '../_support/fakes/fake_seed_generator.dart';
+import '../_support/fixtures/fit_level_document.dart';
 import '../_support/robots/game_robot.dart';
+import '../_support/robots/hexa_fit_robot.dart';
 
 final Piece<HexColor> _singleCellPiece = Piece<HexColor>(<Coord, HexColor>{
   const Coord(0, 0): HexColor.cyan,
@@ -142,8 +146,10 @@ void main() {
 
         // Then
         expect(find.text('Hexa Lines'), findsOneWidget);
-        expect(find.text('Puntuación'), findsOneWidget);
-        expect(find.text('Mejor'), findsOneWidget);
+        expect(find.text('PUNTUACIÓN'), findsOneWidget);
+        expect(find.text('MEJOR'), findsOneWidget);
+        expect(find.text('RACHA'), findsOneWidget);
+        expect(find.text('×1'), findsOneWidget);
         expect(find.text('Piezas'), findsOneWidget);
         expect(robot.warningBanner, findsOneWidget);
         expect(
@@ -180,6 +186,11 @@ void main() {
         expect(robot.trayPiecePreview(0), findsOneWidget);
         expect(robot.trayPiecePreview(1), findsOneWidget);
         expect(robot.trayPiecePreview(2), findsOneWidget);
+        final mobileHudRect = tester.getRect(
+          find.byKey(const Key('game_hud_bar')),
+        );
+        expect(mobileHudRect.left, greaterThanOrEqualTo(32.0));
+        expect(390.0 - mobileHudRect.right, greaterThanOrEqualTo(32.0));
 
         // When — Wide web viewport
         tester.view.physicalSize = const Size(1280, 800);
@@ -191,6 +202,11 @@ void main() {
         expect(robot.trayPiecePreview(0), findsOneWidget);
         expect(robot.trayPiecePreview(1), findsOneWidget);
         expect(robot.trayPiecePreview(2), findsOneWidget);
+        final wideHudRect = tester.getRect(
+          find.byKey(const Key('game_hud_bar')),
+        );
+        expect(wideHudRect.center.dx, closeTo(640.0, 1.0));
+        expect(wideHudRect.width, lessThanOrEqualTo(520.0));
       },
     );
 
@@ -279,7 +295,31 @@ void main() {
         await robot.placePieceByTap(1, const Coord(2, -1));
         await robot.placePieceByTap(2, const Coord(-2, 2));
         await robot.placePieceByTap(0, const Coord(-1, 2));
-        expect(robot.streakBadge, findsNothing);
+
+        final uiTokens = HexaUiTokens.of(tester.element(robot.streakBadge));
+        final flameIcon = find.descendant(
+          of: robot.streakBadge,
+          matching: find.byIcon(Icons.local_fire_department_outlined),
+        );
+
+        // Streak is always visible at start showing ×1 in muted color without flame icon
+        expect(robot.streakBadge, findsOneWidget);
+        expect(
+          find.descendant(of: robot.streakBadge, matching: find.text('STREAK')),
+          findsOneWidget,
+        );
+        final initialStreakText = tester.widget<Text>(
+          find.descendant(of: robot.streakBadge, matching: find.text('×1')),
+        );
+        expect(initialStreakText.style?.color, uiTokens.streakInactive);
+        expect(flameIcon, findsNothing);
+
+        // Score, Best, and Streak align inline on the same HUD row
+        final scoreTop = tester.getTopLeft(robot.scoreValue).dy;
+        final bestTop = tester.getTopLeft(robot.bestScoreValue).dy;
+        final streakTop = tester.getTopLeft(robot.streakBadge).dy;
+        expect((scoreTop - bestTop).abs(), lessThanOrEqualTo(2.0));
+        expect((scoreTop - streakTop).abs(), lessThanOrEqualTo(2.0));
 
         // When — Place (2, 0) to complete line q=2: (2,-2), (2,-1), (2,0)
         await robot.placePieceByTap(1, const Coord(2, 0));
@@ -297,8 +337,13 @@ void main() {
           find.descendant(of: robot.scoreValue, matching: find.text('15')),
           findsOneWidget,
         );
-        // Streak == 1 does not show streak badge (only streak > 1)
-        expect(robot.streakBadge, findsNothing);
+        // Streak == 1 stays at ×1 in muted color without flame icon
+        expect(robot.streakBadge, findsOneWidget);
+        final singleClearStreakText = tester.widget<Text>(
+          find.descendant(of: robot.streakBadge, matching: find.text('×1')),
+        );
+        expect(singleClearStreakText.style?.color, uiTokens.streakInactive);
+        expect(flameIcon, findsNothing);
 
         // When — Advance 100ms (still inside ~280ms window) and attempt concurrent tap
         await tester.pump(const Duration(milliseconds: 100));
@@ -322,7 +367,7 @@ void main() {
         // When — Place (0, 2) on consecutive turn to complete r=2 and reach streak 2
         await robot.placePieceByTap(2, const Coord(0, 2));
 
-        // Then — Streak x2 badge is shown in shared HUD (not tray) and highlight activates for r=2
+        // Then — Streak ×2 highlights in warm color with flame icon in shared HUD (not tray)
         expect(robot.streakBadge, findsOneWidget);
         expect(
           find.descendant(
@@ -338,7 +383,15 @@ void main() {
           ),
           findsNothing,
         );
-        expect(find.text('Streak x2'), findsOneWidget);
+        final hotStreakLabel = tester.widget<Text>(
+          find.descendant(of: robot.streakBadge, matching: find.text('STREAK')),
+        );
+        final hotStreakValue = tester.widget<Text>(
+          find.descendant(of: robot.streakBadge, matching: find.text('×2')),
+        );
+        expect(hotStreakLabel.style?.color, uiTokens.streakActive);
+        expect(hotStreakValue.style?.color, uiTokens.streakActive);
+        expect(flameIcon, findsOneWidget);
         expect(
           find.descendant(of: robot.scoreValue, matching: find.text('36')),
           findsOneWidget,
@@ -352,10 +405,20 @@ void main() {
           },
         );
 
-        // Cleanly flush pending highlight timer before test teardown
+        // Cleanly flush pending highlight timer, then make a non-clearing move
         await tester.pump(const Duration(milliseconds: 350));
         await tester.pump();
         expect(robot.readHexBoard().highlightedCoords, isEmpty);
+
+        // When — Place (0, 0) without completing any line
+        await robot.placePieceByTap(0, const Coord(0, 0));
+
+        // Then — Streak resets back to muted ×1 without flame icon
+        final resetStreakValue = tester.widget<Text>(
+          find.descendant(of: robot.streakBadge, matching: find.text('×1')),
+        );
+        expect(resetStreakValue.style?.color, uiTokens.streakInactive);
+        expect(flameIcon, findsNothing);
       },
     );
 
@@ -441,5 +504,204 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      'should_render_borderless_pieces_tray_keeping_individual_slot_backgrounds_when_playing_hexa_lines',
+      (tester) async {
+        // Given
+        final robot = GameRobot(tester);
+
+        // When
+        await robot.pumpApp(
+          progressRepository: FakeProgressRepository(),
+          seedGenerator: FakeSeedGenerator(const [42]),
+          locale: const Locale('en'),
+          themeMode: ThemeMode.dark,
+        );
+        await robot.openVariantFromHome('hexa_lines');
+
+        // Then — Outer tray has no boxed background container
+        final trayFinder = find.byKey(const Key('hexa_lines_tray'));
+        expect(trayFinder, findsOneWidget);
+        expect(tester.widget(trayFinder), isNot(isA<Container>()));
+
+        // And — Each individual piece slot retains its own card background fill
+        final colors = Theme.of(tester.element(trayFinder)).colorScheme;
+        for (var i = 0; i < 3; i++) {
+          final slotMaterial = tester.widget<Material>(
+            find.descendant(
+              of: robot.traySlot(i),
+              matching: find.byType(Material),
+            ),
+          );
+          expect(slotMaterial.color, colors.surfaceContainerLow);
+        }
+      },
+    );
+
+    for (final (viewportName, viewportSize, isWide) in <(String, Size, bool)>[
+      ('portrait', const Size(420, 820), false),
+      ('landscape', const Size(900, 560), true),
+    ]) {
+      testWidgets(
+        viewportName == 'portrait'
+            ? 'should_render_clean_appbar_and_shared_action_bar_when_in_portrait_viewport'
+            : 'should_render_clean_appbar_and_shared_action_bar_when_in_landscape_viewport',
+        (tester) async {
+          // Given
+          tester.view.physicalSize = viewportSize;
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+
+          Future<void> verifyGameChrome({
+            required GameRobot robot,
+            required Finder controlsFinder,
+            required bool expectsUndo,
+            String? expectedLevelSubtitle,
+          }) async {
+            final appBar = find.byType(AppBar);
+            expect(appBar, findsOneWidget);
+
+            // Rounded Back & Settings in AppBar
+            final backBtn = tester.widget<IconButton>(robot.backButton);
+            expect(backBtn.style?.backgroundColor, isNotNull);
+            expect(
+              backBtn.style?.shape?.resolve(<WidgetState>{}),
+              isA<RoundedRectangleBorder>(),
+            );
+            final settingsBtn = tester.widget<IconButton>(robot.settingsButton);
+            expect(settingsBtn.style?.backgroundColor, isNotNull);
+            expect(
+              settingsBtn.style?.shape?.resolve(<WidgetState>{}),
+              isA<RoundedRectangleBorder>(),
+            );
+            expect(
+              find.descendant(of: appBar, matching: robot.backButton),
+              findsOneWidget,
+            );
+            expect(
+              find.descendant(of: appBar, matching: robot.settingsButton),
+              findsOneWidget,
+            );
+
+            // AppBar margins match Home header (20px horizontal, lowered top, 80px height)
+            final appBarRect = tester.getRect(appBar);
+            final backRect = tester.getRect(robot.backButton);
+            final settingsRect = tester.getRect(robot.settingsButton);
+            expect(appBarRect.height, closeTo(80.0, 0.5));
+            expect(backRect.left, closeTo(20.0, 0.5));
+            expect(backRect.top, closeTo(21.0, 0.5));
+            expect(
+              appBarRect.right - settingsRect.right,
+              closeTo(20.0, 0.5),
+            );
+            expect(settingsRect.top, closeTo(21.0, 0.5));
+
+            // No Pause / Undo / Redo inside AppBar
+            expect(
+              find.descendant(of: appBar, matching: robot.pauseButton),
+              findsNothing,
+            );
+            expect(
+              find.descendant(of: appBar, matching: robot.undoButton),
+              findsNothing,
+            );
+            expect(
+              find.descendant(of: appBar, matching: robot.redoButton),
+              findsNothing,
+            );
+
+            if (expectedLevelSubtitle != null) {
+              expect(
+                find.descendant(
+                  of: appBar,
+                  matching: find.text(expectedLevelSubtitle),
+                ),
+                findsOneWidget,
+              );
+            }
+
+            // Shared action bar outside AppBar
+            expect(robot.actionBar, findsOneWidget);
+            expect(
+              find.descendant(of: robot.actionBar, matching: robot.pauseButton),
+              findsOneWidget,
+            );
+            expect(
+              find.descendant(
+                of: robot.pauseButton,
+                matching: find.text('Pause'),
+              ),
+              findsOneWidget,
+            );
+            if (expectsUndo) {
+              expect(
+                find.descendant(of: robot.actionBar, matching: robot.undoButton),
+                findsOneWidget,
+              );
+              expect(
+                find.descendant(of: robot.actionBar, matching: robot.redoButton),
+                findsOneWidget,
+              );
+              expect(
+                tester.getTopLeft(robot.undoButton).dx,
+                lessThan(tester.getTopLeft(robot.pauseButton).dx),
+              );
+            } else {
+              expect(robot.undoButton, findsNothing);
+              expect(robot.redoButton, findsNothing);
+            }
+
+            final boardRect = tester.getRect(robot.hexBoard);
+            final actionBarRect = tester.getRect(robot.actionBar);
+            final controlsRect = tester.getRect(controlsFinder);
+
+            if (isWide) {
+              expect(actionBarRect.left, greaterThanOrEqualTo(boardRect.right));
+              expect(actionBarRect.bottom, lessThanOrEqualTo(controlsRect.top + 1));
+            } else {
+              expect(actionBarRect.top, greaterThanOrEqualTo(boardRect.bottom - 1));
+              expect(actionBarRect.bottom, lessThanOrEqualTo(controlsRect.top + 1));
+            }
+          }
+
+          // When / Then — Hexa Lines (Pause only)
+          final game = GameRobot(tester);
+          await game.home.pumpApp(
+            progressRepository: FakeProgressRepository(),
+            levelDocument: numberedFitLevelDocument(2),
+            clock: FakeClock(),
+            locale: const Locale('en'),
+          );
+          await game.openVariantFromHome('hexa_lines');
+          await verifyGameChrome(
+            robot: game,
+            controlsFinder: find.byKey(const Key('hexa_lines_tray')),
+            expectsUndo: false,
+          );
+          await game.tapBackToHome();
+
+          // When / Then — Hexa Merge (Undo + Redo + Pause)
+          await game.openVariantFromHome('hexa_merge');
+          await verifyGameChrome(
+            robot: game,
+            controlsFinder: game.directionPad,
+            expectsUndo: true,
+          );
+          await game.tapBackToHome();
+
+          // When / Then — Hexa Fit (Undo + Redo + Pause + discrete Level 1 AppBar subtitle)
+          final fit = HexaFitRobot(tester);
+          await fit.openLevel('fit_1');
+          await verifyGameChrome(
+            robot: game,
+            controlsFinder: find.byKey(const Key('hexa_fit_piece_pool')),
+            expectsUndo: true,
+            expectedLevelSubtitle: 'Level 1',
+          );
+        },
+      );
+    }
   });
 }

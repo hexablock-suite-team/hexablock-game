@@ -33,17 +33,60 @@ void main() {
           locale: const Locale('en'),
         );
 
-        // Then
-        expect(find.text('HexaBlock Suite'), findsOneWidget);
-        expect(robot.guestBadge, findsOneWidget);
-        expect(find.text('Guest · Offline'), findsOneWidget);
+        // Then — Lowered header, rounded settings button, separated player & offline status, and footer
+        expect(find.text('Hexa Suite'), findsOneWidget);
+        expect(tester.getTopLeft(find.text('Hexa Suite')).dy, greaterThanOrEqualTo(16));
+        final settingsBtn = tester.widget<IconButton>(robot.settingsButton);
+        expect(settingsBtn.style?.backgroundColor, isNotNull);
+        expect(
+          settingsBtn.style?.shape?.resolve(<WidgetState>{}),
+          isA<RoundedRectangleBorder>(),
+        );
+        expect(robot.playerIdentity, findsOneWidget);
+        expect(
+          find.descendant(of: robot.playerIdentity, matching: find.text('PLAYER')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: robot.playerIdentity, matching: find.text('Guest')),
+          findsOneWidget,
+        );
+        expect(robot.connectionStatusPill, findsOneWidget);
+        expect(
+          find.descendant(
+            of: robot.connectionStatusPill,
+            matching: find.text('Offline'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          tester.getTopLeft(robot.playerIdentity).dx,
+          lessThan(tester.getTopLeft(robot.connectionStatusPill).dx),
+        );
+
         final linesCard = robot.variantCard('hexa_lines');
         expect(linesCard, findsOneWidget);
         expect(find.text('Hexa Lines'), findsOneWidget);
         expect(
+          find.descendant(
+            of: linesCard,
+            matching: find.text('Complete hex lines across three axes.'),
+          ),
+          findsOneWidget,
+        );
+        expect(
           find.descendant(of: linesCard, matching: find.text('No record yet')),
           findsOneWidget,
         );
+        expect(
+          find.descendant(
+            of: robot.variantActionButton('hexa_lines'),
+            matching: find.text('Play'),
+          ),
+          findsOneWidget,
+        );
+        expect(robot.homeFooter, findsOneWidget);
+        expect(find.text('THREE WAYS TO PLAY.'), findsOneWidget);
         expect(robot.warningBanner, findsNothing);
       },
     );
@@ -172,11 +215,26 @@ void main() {
           locale: const Locale('en'),
         );
 
-        // Then
+        // Then — All variants render with distinct cold accents, unique emblems, no mode tags, and fallback for unknown stub
         expect(robot.variantCard('hexa_lines'), findsOneWidget);
         expect(robot.variantCard('dynamic_variant'), findsOneWidget);
-        expect(find.text('Endless'), findsOneWidget);
-        expect(find.text('Levels'), findsOneWidget);
+        expect(find.text('Endless'), findsNothing);
+        expect(find.text('Levels'), findsNothing);
+        expect(robot.variantModePill('hexa_lines'), findsNothing);
+        expect(robot.variantModePill('dynamic_variant'), findsNothing);
+        final linesIconBg =
+            (tester.widget<Container>(robot.variantIconContainer('hexa_lines')).decoration!
+                    as BoxDecoration)
+                .color;
+        final fallbackIconBg =
+            (tester.widget<Container>(robot.variantIconContainer('dynamic_variant')).decoration!
+                    as BoxDecoration)
+                .color;
+        expect(linesIconBg, isNot(fallbackIconBg));
+        expect(
+          find.byKey(const Key('variant_emblem_dynamic_variant')),
+          findsOneWidget,
+        );
       },
     );
 
@@ -196,10 +254,20 @@ void main() {
         );
 
         // Then
-        expect(find.text('HexaBlock Suite'), findsOneWidget);
-        expect(find.text('Invitado · Sin conexión'), findsOneWidget);
+        expect(find.text('Hexa Suite'), findsOneWidget);
         expect(
-          find.text('Elige un rompecabezas hexagonal para jugar'),
+          find.descendant(of: robot.playerIdentity, matching: find.text('JUGADOR')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: robot.playerIdentity, matching: find.text('Invitado')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: robot.connectionStatusPill,
+            matching: find.text('Sin conexión'),
+          ),
           findsOneWidget,
         );
         expect(
@@ -210,17 +278,26 @@ void main() {
         );
         final linesCard = robot.variantCard('hexa_lines');
         expect(
+          find.descendant(
+            of: linesCard,
+            matching: find.text('Completa líneas hexagonales en tres ejes.'),
+          ),
+          findsOneWidget,
+        );
+        expect(
           find.descendant(of: linesCard, matching: find.text('Sin récord')),
           findsOneWidget,
         );
         expect(
           find.descendant(of: linesCard, matching: find.text('Infinito')),
-          findsOneWidget,
+          findsNothing,
         );
         expect(
           find.descendant(of: linesCard, matching: find.text('Jugar')),
           findsOneWidget,
         );
+        await tester.scrollUntilVisible(robot.homeFooter, 100);
+        expect(find.text('TRES FORMAS DE JUGAR.'), findsOneWidget);
       },
     );
 
@@ -265,6 +342,58 @@ void main() {
         expect(
           darkTheme.extension<HexaPalette>()!.tileColors.length,
           HexColor.values.length,
+        );
+      },
+    );
+
+    testWidgets(
+      'should_render_distinct_cold_accents_and_hex_emblems_when_home_lists_all_variants',
+      (tester) async {
+        // Given
+        final robot = HomeRobot(tester);
+
+        // When
+        await robot.pumpApp(
+          progressRepository: FakeProgressRepository(),
+          locale: const Locale('en'),
+          themeMode: ThemeMode.dark,
+        );
+        final tokens = HexaUiTokens.of(
+          tester.element(robot.variantCard('hexa_lines')),
+        );
+
+        // Then — Distinct cold accent colors on icon containers and no mode pills
+        Color? bgOf(Finder finder) =>
+            (tester.widget<Container>(finder).decoration! as BoxDecoration).color;
+
+        expect(
+          bgOf(robot.variantIconContainer('hexa_lines')),
+          tokens.accentFor(VariantAccentRole.green).container,
+        );
+        expect(robot.variantModePill('hexa_lines'), findsNothing);
+        expect(
+          bgOf(robot.variantIconContainer('hexa_merge')),
+          tokens.accentFor(VariantAccentRole.blue).container,
+        );
+        expect(robot.variantModePill('hexa_merge'), findsNothing);
+        expect(
+          bgOf(robot.variantIconContainer('hexa_fit')),
+          tokens.accentFor(VariantAccentRole.purple).container,
+        );
+        expect(robot.variantModePill('hexa_fit'), findsNothing);
+
+        // Distinct hexagonal emblems per variant
+        expect(
+          find.byKey(const Key('variant_emblem_hexa_lines')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('variant_emblem_hexa_merge')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('variant_emblem_hexa_fit')),
+          findsOneWidget,
         );
       },
     );

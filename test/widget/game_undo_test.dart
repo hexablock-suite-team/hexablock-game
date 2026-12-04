@@ -550,14 +550,16 @@ final class _FakeUndoableUiAdapter extends IVariantUiAdapter {
   Widget buildPlayArea(
     BuildContext context,
     IGameSessionController controller,
-    GameViewState<Object?> state,
-  ) {
+    GameViewState<Object?> state, {
+    Widget? actionBar,
+  }) {
     final fakeController = controller as _FakeUndoableSessionController;
     final cells = state.boardView as Map<Coord, FakeCell>?;
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          ?actionBar,
           Text('cells:${cells?.length ?? 0}'),
           FilledButton(
             key: const Key('fake_place_move_button'),
@@ -661,6 +663,7 @@ final class _ControllableUndoUiAdapter extends IVariantUiAdapter {
   Widget buildPlayArea(
     BuildContext context,
     IGameSessionController controller,
-    GameViewState<Object?> state,
-  ) => const SizedBox.shrink();
+    GameViewState<Object?> state, {
+    Widget? actionBar,
+  }) => actionBar ?? const SizedBox.shrink();
 }

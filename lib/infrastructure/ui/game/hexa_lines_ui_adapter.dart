@@ -10,6 +10,8 @@ import 'package:hexa/infrastructure/ui/theme/app_theme.dart';
 import 'package:hexa/infrastructure/ui/widgets/hex_board.dart';
 import 'package:hexa/infrastructure/ui/widgets/hex_geometry.dart';
 import 'package:hexa/infrastructure/ui/widgets/hex_piece_preview.dart';
+import 'package:hexa/infrastructure/ui/widgets/hud_metric_column.dart';
+import 'package:hexa/infrastructure/ui/widgets/variant_hex_emblem.dart';
 import 'package:hexa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -159,6 +161,16 @@ final class HexaLinesUiAdapter extends IVariantUiAdapter {
       l10n.variantHexaLinesDescription;
 
   @override
+  VariantAccentRole get menuAccentRole => VariantAccentRole.green;
+
+  @override
+  Widget buildMenuEmblem(BuildContext context, Color color) => VariantHexEmblem(
+    key: Key('variant_emblem_$gameId'),
+    color: color,
+    glyph: VariantHexEmblemGlyph.horizontalBar,
+  );
+
+  @override
   String? localizeRejection(AppLocalizations l10n, Rejection rejection) {
     if (rejection.code == Rejection.invalidMove.code) {
       return l10n.rejectionHexaLinesInvalidMove;
@@ -172,11 +184,11 @@ final class HexaLinesUiAdapter extends IVariantUiAdapter {
     IGameSessionController controller,
   ) {
     final boardView = controller.state.boardView;
-    if (boardView is! HexaLinesBoardView || boardView.streak <= 1) {
+    if (boardView is! HexaLinesBoardView) {
       return null;
     }
-    final l10n = AppLocalizations.of(context)!;
-    return _StreakBadge(label: l10n.streakLabel(boardView.streak));
+    final displayStreak = boardView.streak < 1 ? 1 : boardView.streak;
+    return _StreakHudMetric(streak: displayStreak);
   }
 
   @override
@@ -209,8 +221,9 @@ final class HexaLinesUiAdapter extends IVariantUiAdapter {
   Widget buildPlayArea(
     BuildContext context,
     IGameSessionController controller,
-    GameViewState<Object?> state,
-  ) {
+    GameViewState<Object?> state, {
+    Widget? actionBar,
+  }) {
     final boardView = state.boardView;
     if (boardView is! HexaLinesBoardView ||
         controller is! HexaLinesSessionController) {
@@ -225,6 +238,7 @@ final class HexaLinesUiAdapter extends IVariantUiAdapter {
       highlightDuration: highlightDuration,
       snapBackDuration: snapBackDuration,
       wideBreakpoint: _wideBreakpoint,
+      actionBar: actionBar,
     );
   }
 }
@@ -237,6 +251,7 @@ final class _HexaLinesPlayArea extends StatefulWidget {
   final Duration highlightDuration;
   final Duration snapBackDuration;
   final double wideBreakpoint;
+  final Widget? actionBar;
 
   const _HexaLinesPlayArea({
     required this.controller,
@@ -246,6 +261,7 @@ final class _HexaLinesPlayArea extends StatefulWidget {
     required this.highlightDuration,
     required this.snapBackDuration,
     required this.wideBreakpoint,
+    this.actionBar,
   });
 
   @override
@@ -816,7 +832,19 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea>
                   children: [
                     Expanded(flex: 3, child: boardWidget),
                     const SizedBox(width: 20),
-                    SizedBox(width: 260, child: trayPanel),
+                    SizedBox(
+                      width: 260,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (widget.actionBar != null) ...[
+                            widget.actionBar!,
+                            const SizedBox(height: 12),
+                          ],
+                          Expanded(child: trayPanel),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               );
@@ -828,8 +856,12 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea>
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Expanded(child: boardWidget),
-                  const SizedBox(height: 12),
-                  SizedBox(height: 148, child: trayPanel),
+                  if (widget.actionBar != null) ...[
+                    const SizedBox(height: 8),
+                    widget.actionBar!,
+                  ],
+                  const SizedBox(height: 10),
+                  SizedBox(height: 132, child: trayPanel),
                 ],
               ),
             );
@@ -951,76 +983,56 @@ final class _HexaLinesTray extends StatelessWidget {
       );
     });
 
-    return Container(
+    return Column(
       key: const Key('hexa_lines_tray'),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: colors.surfaceContainer,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: colors.onSurfaceVariant,
-            ),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.titleSmall?.copyWith(
+            color: colors.onSurface,
+            fontWeight: FontWeight.w600,
           ),
-          const SizedBox(height: 8),
-          Expanded(
-            child: vertical
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: slots,
-                  )
-                : Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: slots,
-                  ),
-          ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 8),
+        Expanded(
+          child: vertical
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: slots,
+                )
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: slots,
+                ),
+        ),
+      ],
     );
   }
 }
 
-final class _StreakBadge extends StatelessWidget {
-  final String label;
+final class _StreakHudMetric extends StatelessWidget {
+  final int streak;
 
-  const _StreakBadge({required this.label});
+  const _StreakHudMetric({required this.streak});
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    final uiTokens = HexaUiTokens.of(context);
+    final isHot = streak >= 2;
+    final color = isHot ? uiTokens.streakActive : uiTokens.streakInactive;
 
-    return Container(
+    return HudMetricColumn(
       key: const Key('hexa_lines_streak_badge'),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-      decoration: BoxDecoration(
-        color: colors.tertiaryContainer,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.local_fire_department_rounded,
-            size: 16,
-            color: colors.onTertiaryContainer,
-          ),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: colors.onTertiaryContainer,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
+      label: l10n.hudStreakLabel,
+      value: l10n.hudStreakMultiplier(streak),
+      leadingIcon: isHot ? Icons.local_fire_department_outlined : null,
+      labelColor: color,
+      valueColor: color,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      semanticsLabel: l10n.streakLabel(streak),
     );
   }
 }

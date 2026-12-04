@@ -1,12 +1,18 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hexa/adapters/adapters.dart';
 import 'package:hexa/application/application.dart';
 import 'package:hexa/domain/domain.dart';
 import 'package:hexa/infrastructure/ui/game/game_screen.dart';
+import 'package:hexa/infrastructure/ui/game/variant_ui_adapter.dart';
+import 'package:hexa/infrastructure/ui/game/variant_ui_registry.dart';
+import 'package:hexa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../_support/fakes/fake_clock.dart';
 import '../_support/fakes/fake_progress_repository.dart';
 import '../_support/fixtures/fit_level_document.dart';
+import '../_support/robots/game_robot.dart';
 import '../_support/robots/hexa_fit_robot.dart';
 
 // Fixture levels fit_1…N: Par 3 moves in 30 seconds; solution domino #0 at
@@ -34,6 +40,7 @@ Future<HexaFitRobot> _openLevel(
   required FakeClock clock,
   String levelId = 'fit_1',
   int levelCount = 3,
+  String? levelDocument,
   FakeProgressRepository? progress,
   String? unloadableLevelId,
   Locale locale = const Locale('en'),
@@ -41,7 +48,7 @@ Future<HexaFitRobot> _openLevel(
   final robot = HexaFitRobot(tester);
   await robot.home.pumpApp(
     progressRepository: progress ?? FakeProgressRepository(),
-    levelDocument: numberedFitLevelDocument(levelCount),
+    levelDocument: levelDocument ?? numberedFitLevelDocument(levelCount),
     wrapLevelCatalog: unloadableLevelId == null
         ? null
         : (bundled) => _UnloadableLevelCatalog(bundled, unloadableLevelId),
@@ -105,18 +112,55 @@ void main() {
         // When
         final robot = await _openLevel(tester, clock: clock);
 
-        // Then
+        // Then — Discrete Level 1 subtitle in AppBar, compact Par HUD, and 3 live filled stars
         final error = Theme.of(tester.element(robot.hudTime)).colorScheme.error;
-        expect(robot.textOf(robot.hudLevel), '1');
+        expect(robot.textOf(robot.hudLevel), 'Level 1');
+        expect(
+          find.descendant(of: find.byType(AppBar), matching: robot.hudLevel),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('game_hud_level')), findsNothing);
         expect(robot.textOf(robot.hudTime), '00:00 / 00:30');
         expect(robot.textOf(robot.hudMoves), '0 / 3');
         expect(robot.colorOf(robot.hudTime), isNot(error));
         expect(robot.colorOf(robot.hudMoves), isNot(error));
+        expect(robot.hudFilledStars, findsNWidgets(3));
+        expect(robot.hudOutlinedStars, findsNothing);
+        expect(
+          find.bySemanticsLabel('3 of 3 stars remaining'),
+          findsOneWidget,
+        );
       },
     );
 
     testWidgets(
-      'should_show_time_in_the_warning_color_when_elapsed_time_exceeds_par_time',
+      'should_keep_normal_color_no_plus_and_three_stars_when_time_and_moves_equal_par_exactly',
+      (tester) async {
+        // Given — Par is 30 seconds and 3 moves
+        final clock = FakeClock();
+        final robot = await _openLevel(tester, clock: clock);
+
+        // When — Reach exact Par boundary (30s and 3 moves: select then 3 rotations)
+        clock.advance(const Duration(seconds: 30));
+        await _tick(tester);
+        await robot.tapPoolPiece(1); // select
+        for (var i = 0; i < 3; i++) {
+          await robot.tapPoolPiece(1);
+        }
+
+        // Then — Strict `>` rule: exact Par keeps `/ par`, normal color, and 3 stars
+        final error = Theme.of(tester.element(robot.hudTime)).colorScheme.error;
+        expect(robot.textOf(robot.hudTime), '00:30 / 00:30');
+        expect(robot.textOf(robot.hudMoves), '3 / 3');
+        expect(robot.colorOf(robot.hudTime), isNot(error));
+        expect(robot.colorOf(robot.hudMoves), isNot(error));
+        expect(robot.hudFilledStars, findsNWidgets(3));
+        expect(robot.hudOutlinedStars, findsNothing);
+      },
+    );
+
+    testWidgets(
+      'should_cap_time_with_plus_in_error_color_and_drop_one_star_when_elapsed_time_exceeds_par_time',
       (tester) async {
         // Given
         final clock = FakeClock();
@@ -126,32 +170,92 @@ void main() {
         clock.advance(const Duration(seconds: 42));
         await _tick(tester);
 
-        // Then
+        // Then — HUD caps at `00:30+` in error color without `/ par`, stars drop 3 -> 2
         final error = Theme.of(tester.element(robot.hudTime)).colorScheme.error;
-        expect(robot.textOf(robot.hudTime), '00:42 / 00:30');
+        expect(robot.textOf(robot.hudTime), '00:30+');
         expect(robot.colorOf(robot.hudTime), error);
         expect(robot.colorOf(robot.hudMoves), isNot(error));
+        expect(robot.hudFilledStars, findsNWidgets(2));
+        expect(robot.hudOutlinedStars, findsNWidgets(1));
+        expect(
+          find.bySemanticsLabel('2 of 3 stars remaining'),
+          findsOneWidget,
+        );
       },
     );
 
     testWidgets(
-      'should_show_moves_in_the_warning_color_when_moves_exceed_par_moves',
+      'should_cap_moves_with_plus_drop_stars_and_rewind_live_when_undo_and_redo_are_tapped',
       (tester) async {
         // Given
-        final robot = await _openLevel(tester, clock: FakeClock());
+        final clock = FakeClock();
+        final robot = await _openLevel(tester, clock: clock);
+        final undo = find.byKey(const Key('game_undo_button'));
+        final redo = find.byKey(const Key('game_redo_button'));
 
-        // When — four rotations against a Par of 3 moves
+        // When — four rotations against a Par of 3 moves (and over par time too)
+        clock.advance(const Duration(seconds: 42));
+        await _tick(tester);
+        await robot.tapPoolPiece(1); // select
         for (var i = 0; i < 4; i++) {
           await robot.tapPoolPiece(1);
         }
 
-        // Then
+        // Then — Both capped with `+` in error color, stars clamped at minimum 1
         final error = Theme.of(
           tester.element(robot.hudMoves),
         ).colorScheme.error;
-        expect(robot.textOf(robot.hudMoves), '4 / 3');
+        expect(robot.textOf(robot.hudTime), '00:30+');
+        expect(robot.textOf(robot.hudMoves), '3+');
         expect(robot.colorOf(robot.hudMoves), error);
-        expect(robot.colorOf(robot.hudTime), isNot(error));
+        expect(robot.hudFilledStars, findsNWidgets(1));
+        expect(robot.hudOutlinedStars, findsNWidgets(2));
+
+        // When — Undo 1 move (4 -> 3 moves, back to exact Par moves)
+        await robot.tapAndSettle(undo);
+
+        // Then — Moves revert to `3 / 3` in normal color and stars rebound 1 -> 2
+        expect(robot.textOf(robot.hudMoves), '3 / 3');
+        expect(robot.colorOf(robot.hudMoves), isNot(error));
+        expect(robot.hudFilledStars, findsNWidgets(2));
+        expect(robot.hudOutlinedStars, findsNWidgets(1));
+
+        // When — Redo 1 move (3 -> 4 moves)
+        await robot.tapAndSettle(redo);
+
+        // Then — Moves return to `3+` in error color and stars drop 2 -> 1
+        expect(robot.textOf(robot.hudMoves), '3+');
+        expect(robot.colorOf(robot.hudMoves), error);
+        expect(robot.hudFilledStars, findsNWidgets(1));
+        expect(robot.hudOutlinedStars, findsNWidgets(2));
+      },
+    );
+
+    testWidgets(
+      'should_hide_dynamic_stars_when_level_defines_no_par_goals',
+      (tester) async {
+        // Given — A level session whose GameLevelView defines neither parTime nor parMoves
+        final registry = GameVariantRegistry()
+          ..register(const _NoParStubVariant());
+        final uiRegistry = VariantUiRegistry()
+          ..register(const _NoParStubUiAdapter());
+        final game = GameRobot(tester);
+        await game.pumpApp(
+          progressRepository: FakeProgressRepository(),
+          registry: registry,
+          uiRegistry: uiRegistry,
+          locale: const Locale('en'),
+        );
+
+        // When
+        await game.openVariantFromHome('no_par_stub');
+
+        // Then — Live Time and Moves appear without `/ par` and the star row is hidden
+        final fit = HexaFitRobot(tester);
+        expect(fit.textOf(fit.hudLevel), 'Level 1');
+        expect(fit.textOf(fit.hudTime), '00:12');
+        expect(fit.textOf(fit.hudMoves), '2');
+        expect(fit.hudStars, findsNothing);
       },
     );
   });
@@ -169,15 +273,60 @@ void main() {
         await robot.solveFixtureLevel();
 
         // Then
+        final colors = Theme.of(tester.element(robot.resultOverlay)).colorScheme;
         expect(robot.resultOverlay, findsOneWidget);
+        expect(
+          find.descendant(
+            of: robot.resultOverlay,
+            matching: find.byIcon(Icons.emoji_events_rounded),
+          ),
+          findsOneWidget,
+        );
         expect(robot.resultFilledStars, findsNWidgets(3));
-        expect(robot.textOf(robot.resultTime), '00:05 / 00:30');
-        expect(robot.textOf(robot.resultMoves), '2 / 3');
+        expect(
+          find.descendant(
+            of: robot.resultOverlay,
+            matching: find.text('TIME TAKEN'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: robot.resultOverlay,
+            matching: find.text('MOVES MADE'),
+          ),
+          findsOneWidget,
+        );
+        expect(robot.textOf(robot.resultTime), '00:05');
+        expect(robot.textOf(robot.resultMoves), '2');
+        expect(robot.colorOf(robot.resultTime), isNot(colors.error));
+        expect(robot.colorOf(robot.resultMoves), isNot(colors.error));
         expect(robot.resultNewRecordBadge, findsOneWidget);
         expect(robot.resultAllLevelsCompleted, findsNothing);
         expect(robot.nextLevelButton, findsOneWidget);
         expect(robot.retryButton, findsOneWidget);
         expect(robot.levelsButton, findsOneWidget);
+
+        // Next level primary button sits above side-by-side Retry & Levels
+        final nextRect = tester.getRect(robot.nextLevelButton);
+        final retryRect = tester.getRect(robot.retryButton);
+        final levelsRect = tester.getRect(robot.levelsButton);
+        expect(nextRect.bottom, lessThan(retryRect.top));
+        expect(retryRect.top, closeTo(levelsRect.top, 1.0));
+        expect(retryRect.right, lessThan(levelsRect.left));
+
+        // All modal action buttons use rounded rectangles (not pills)
+        for (final finder in [
+          robot.nextLevelButton,
+          robot.retryButton,
+          robot.levelsButton,
+        ]) {
+          final button = tester.widget<ButtonStyleButton>(finder);
+          expect(
+            button.style?.shape?.resolve(<WidgetState>{}),
+            isA<RoundedRectangleBorder>(),
+          );
+        }
       },
     );
 
@@ -192,7 +341,7 @@ void main() {
 
         // Then
         expect(robot.resultOverlay, findsNothing);
-        expect(robot.textOf(robot.hudLevel), '2');
+        expect(robot.textOf(robot.hudLevel), 'Level 2');
         expect(robot.textOf(robot.hudTime), '00:00 / 00:30');
         expect(robot.textOf(robot.hudMoves), '0 / 3');
         expect(robot.poolPiece(0), findsOneWidget);
@@ -211,7 +360,7 @@ void main() {
 
         // Then
         expect(robot.resultOverlay, findsNothing);
-        expect(robot.textOf(robot.hudLevel), '1');
+        expect(robot.textOf(robot.hudLevel), 'Level 1');
         expect(robot.textOf(robot.hudTime), '00:00 / 00:30');
         expect(robot.textOf(robot.hudMoves), '0 / 3');
         expect(robot.poolPiece(0), findsOneWidget);
@@ -232,14 +381,22 @@ void main() {
         );
         await robot.tapAndSettle(robot.retryButton);
 
-        // When — 2 extra rotations and over par time
+        // When — 2 extra rotations (select then 2 taps) and over par time
+        await robot.tapPoolPiece(1);
         await robot.tapPoolPiece(1);
         await robot.tapPoolPiece(1);
         clock.advance(const Duration(minutes: 1));
         await robot.solveFixtureLevel();
 
-        // Then
+        // Then — Victory overlay shows actual time and moves without `/ par`, highlighted in error color when over par
+        final error = Theme.of(
+          tester.element(robot.resultTime),
+        ).colorScheme.error;
         expect(robot.resultFilledStars, findsOneWidget);
+        expect(robot.textOf(robot.resultTime), '01:00');
+        expect(robot.textOf(robot.resultMoves), '4');
+        expect(robot.colorOf(robot.resultTime), error);
+        expect(robot.colorOf(robot.resultMoves), error);
         expect(robot.resultNewRecordBadge, findsNothing);
         expect(progress.snapshot['hexa_fit']!.levelRecords['fit_1']!.stars, 3);
       },
@@ -263,10 +420,30 @@ void main() {
 
         // Then
         expect(robot.nextLevelButton, findsNothing);
+        expect(
+          find.descendant(
+            of: robot.resultOverlay,
+            matching: find.text('TIEMPO'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: robot.resultOverlay,
+            matching: find.text('MOVIMIENTOS'),
+          ),
+          findsOneWidget,
+        );
         expect(robot.resultAllLevelsCompleted, findsOneWidget);
         expect(find.text('¡Completaste todos los niveles!'), findsOneWidget);
         expect(robot.retryButton, findsOneWidget);
         expect(robot.levelsButton, findsOneWidget);
+        expect(tester.widget(robot.retryButton), isA<FilledButton>());
+        expect(tester.widget(robot.levelsButton), isA<OutlinedButton>());
+        expect(
+          tester.getRect(robot.retryButton).bottom,
+          lessThan(tester.getRect(robot.levelsButton).top),
+        );
       },
     );
 
@@ -312,4 +489,86 @@ void main() {
       },
     );
   });
+}
+
+final class _NoParStubVariant implements IGameVariant {
+  const _NoParStubVariant();
+
+  @override
+  String get gameId => 'no_par_stub';
+
+  @override
+  GameMode get mode => GameMode.endless;
+}
+
+final class _NoParStubSessionController implements IGameSessionController {
+  @override
+  GameViewState<Object?> get state => GameViewState<Object?>(
+    gameId: 'no_par_stub',
+    moveCount: 2,
+    elapsed: const Duration(seconds: 12),
+    level: const GameLevelView(levelId: 'no_par_1', order: 1),
+    boardView: const Object(),
+  );
+
+  @override
+  void addListener(GameSessionStateListener listener) {}
+
+  @override
+  void removeListener(GameSessionStateListener listener) {}
+
+  @override
+  Future<void> start({bool resume = false, IGameConfig? config}) async {}
+
+  @override
+  Future<void> playAgain() async {}
+
+  @override
+  Future<void> undo() async {}
+
+  @override
+  Future<void> redo() async {}
+
+  @override
+  Future<bool> startNextLevel() async => false;
+
+  @override
+  void refreshElapsed() {}
+
+  @override
+  void pause() {}
+
+  @override
+  void resume() {}
+
+  @override
+  void completeResolution() {}
+
+  @override
+  void dispose() {}
+}
+
+final class _NoParStubUiAdapter extends IVariantUiAdapter {
+  const _NoParStubUiAdapter();
+
+  @override
+  String get gameId => 'no_par_stub';
+
+  @override
+  String localizedTitle(AppLocalizations l10n) => 'No Par Stub';
+
+  @override
+  String localizedDescription(AppLocalizations l10n) => 'Stub without par.';
+
+  @override
+  IGameSessionController createController(WidgetRef ref) =>
+      _NoParStubSessionController();
+
+  @override
+  Widget buildPlayArea(
+    BuildContext context,
+    IGameSessionController controller,
+    GameViewState<Object?> state, {
+    Widget? actionBar,
+  }) => actionBar ?? const SizedBox.shrink();
 }

@@ -74,9 +74,16 @@ void main() {
         expect(robot.gameScreen, findsOneWidget);
         await robot.tapBackToHome();
 
-        // Then — No saved session, no resume badge, tapping opens GameScreen directly
+        // Then — No saved session, no resume badge, Play CTA shown, tapping opens GameScreen directly
         expect(await savedSessionRepo.hasSavedSession('hexa_lines'), isFalse);
         expect(robot.home.variantResumeBadge('hexa_lines'), findsNothing);
+        expect(
+          find.descendant(
+            of: robot.home.variantActionButton('hexa_lines'),
+            matching: find.text('Play'),
+          ),
+          findsOneWidget,
+        );
 
         await robot.home.tapVariant('hexa_lines');
         expect(robot.home.resumeDialog, findsNothing);
@@ -109,12 +116,25 @@ void main() {
         await tester.pumpAndSettle();
         await robot.tapBackToHome();
 
-        // Then — Resume badge is visible on the variant card
-        expect(robot.home.variantResumeBadge('hexa_lines'), findsOneWidget);
-        expect(find.text('In progress'), findsOneWidget);
+        // Then — "In progress" badge is removed; highlighted Resume CTA is shown with standard card border
+        expect(robot.home.variantResumeBadge('hexa_lines'), findsNothing);
+        expect(find.text('In progress'), findsNothing);
+        final actionBtn = robot.home.variantActionButton('hexa_lines');
+        expect(
+          find.descendant(of: actionBtn, matching: find.text('Resume')),
+          findsOneWidget,
+        );
+        final card = tester.widget<Card>(robot.home.variantCard('hexa_lines'));
+        final cardShape = card.shape! as RoundedRectangleBorder;
+        final colors = Theme.of(
+          tester.element(robot.home.variantCard('hexa_lines')),
+        ).colorScheme;
+        expect(cardShape.side.color, colors.outlineVariant);
+        expect(cardShape.side.width, 1.0);
 
-        // When — Tap variant card on Home
-        await robot.home.tapVariant('hexa_lines');
+        // When — Tap Resume CTA button on Home
+        await tester.tap(actionBtn);
+        await tester.pumpAndSettle();
 
         // Then — Localized English Continue / New Game dialog appears
         expect(robot.home.resumeDialog, findsOneWidget);
@@ -156,8 +176,15 @@ void main() {
         await tester.pumpAndSettle();
         await robot.tapBackToHome();
 
-        expect(robot.home.variantResumeBadge('hexa_lines'), findsOneWidget);
-        expect(find.text('En curso'), findsOneWidget);
+        expect(robot.home.variantResumeBadge('hexa_lines'), findsNothing);
+        expect(find.text('En curso'), findsNothing);
+        expect(
+          find.descendant(
+            of: robot.home.variantActionButton('hexa_lines'),
+            matching: find.text('Reanudar'),
+          ),
+          findsOneWidget,
+        );
 
         await robot.home.tapVariant('hexa_lines');
 
@@ -239,7 +266,13 @@ void main() {
         await robot.placePieceByTap(0, const Coord(0, 0));
         await tester.pumpAndSettle();
         await robot.tapBackToHome();
-        expect(robot.home.variantResumeBadge('hexa_lines'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: robot.home.variantActionButton('hexa_lines'),
+            matching: find.text('Resume'),
+          ),
+          findsOneWidget,
+        );
 
         // When — Tap card and choose New Game
         await robot.home.tapVariant('hexa_lines');
@@ -261,8 +294,15 @@ void main() {
         // When — Back out untouched (moveCount == 0)
         await robot.tapBackToHome();
 
-        // Then — Resume badge is gone
+        // Then — Resume CTA reverts to Play
         expect(robot.home.variantResumeBadge('hexa_lines'), findsNothing);
+        expect(
+          find.descendant(
+            of: robot.home.variantActionButton('hexa_lines'),
+            matching: find.text('Play'),
+          ),
+          findsOneWidget,
+        );
       },
     );
 
@@ -302,8 +342,15 @@ void main() {
         // When — Return to Home via overlay Home button
         await robot.tapOverlayHome();
 
-        // Then — Resume badge is absent and refreshed best score is displayed
+        // Then — Resume CTA reverts to Play and refreshed best score is displayed
         expect(robot.home.variantResumeBadge('hexa_lines'), findsNothing);
+        expect(
+          find.descendant(
+            of: robot.home.variantActionButton('hexa_lines'),
+            matching: find.text('Play'),
+          ),
+          findsOneWidget,
+        );
         expect(find.text('Best score: 8'), findsOneWidget);
       },
     );

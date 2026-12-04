@@ -65,8 +65,9 @@ void main() {
         await game.placePieceByTap(0, const Coord(0, 0));
 
         expect(game.settingsButton, findsOneWidget);
-        expect(find.text('Score'), findsOneWidget);
-        expect(find.text('Best'), findsOneWidget);
+        expect(find.text('SCORE'), findsOneWidget);
+        expect(find.text('BEST'), findsOneWidget);
+        expect(find.text('STREAK'), findsOneWidget);
         expect(find.text('Pieces'), findsOneWidget);
         expect(
           find.descendant(of: game.scoreValue, matching: find.text('1')),
@@ -95,8 +96,9 @@ void main() {
           settings.currentLocale(game.gameScreen),
           equals(const Locale('es')),
         );
-        expect(find.text('Puntuación'), findsOneWidget);
-        expect(find.text('Mejor'), findsOneWidget);
+        expect(find.text('PUNTUACIÓN'), findsOneWidget);
+        expect(find.text('MEJOR'), findsOneWidget);
+        expect(find.text('RACHA'), findsOneWidget);
         expect(find.text('Piezas'), findsOneWidget);
         expect(
           find.descendant(of: game.scoreValue, matching: find.text('1')),
@@ -135,7 +137,7 @@ void main() {
           settings.currentLocale(game.gameScreen),
           equals(const Locale('en')),
         );
-        expect(find.text('Score'), findsOneWidget);
+        expect(find.text('SCORE'), findsOneWidget);
         expect(
           find.descendant(of: game.scoreValue, matching: find.text('2')),
           findsOneWidget,
@@ -253,7 +255,20 @@ void main() {
         );
         await game.home.tapVariant('hexa_merge');
         await game.home.tapContinue();
-        expect(find.text('Target: 2048'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: game.targetTileBadge,
+            matching: find.text('TARGET'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: game.targetTileBadge,
+            matching: find.text('2048'),
+          ),
+          findsOneWidget,
+        );
         expect(find.text('Slide'), findsOneWidget);
 
         await game.tapDirection(HexDirection.e);
@@ -275,9 +290,22 @@ void main() {
           settings.currentBrightness(game.gameScreen),
           equals(Brightness.dark),
         );
-        expect(find.text('Objetivo: 2048'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: game.targetTileBadge,
+            matching: find.text('OBJETIVO'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: game.targetTileBadge,
+            matching: find.text('2048'),
+          ),
+          findsOneWidget,
+        );
         expect(find.text('Deslizar'), findsOneWidget);
-        expect(find.text('Puntuación'), findsOneWidget);
+        expect(find.text('PUNTUACIÓN'), findsOneWidget);
         expect(
           find.descendant(of: game.scoreValue, matching: find.text('4')),
           findsOneWidget,
@@ -420,7 +448,8 @@ void main() {
         );
         await fit.openLevel('fit_1');
         clock.advance(const Duration(seconds: 5));
-        await fit.tapPoolPiece(0);
+        await fit.tapPoolPiece(0); // select
+        await fit.tapPoolPiece(0); // rotate 60° CW
         expect(fit.textOf(fit.hudTime), startsWith('00:05'));
         expect(fit.textOf(fit.hudMoves), startsWith('1'));
 
@@ -443,7 +472,7 @@ void main() {
           settings.currentLocale(game.gameScreen),
           equals(const Locale('es')),
         );
-        expect(find.text('Nivel'), findsOneWidget);
+        expect(find.text('Nivel 1'), findsOneWidget);
         expect(fit.textOf(fit.hudTime), startsWith('00:07'));
         expect(fit.textOf(fit.hudMoves), startsWith('1'));
         expect(
@@ -642,13 +671,15 @@ final class _TimedSpyUiAdapter extends IVariantUiAdapter {
   Widget buildPlayArea(
     BuildContext context,
     IGameSessionController controller,
-    GameViewState<Object?> state,
-  ) {
+    GameViewState<Object?> state, {
+    Widget? actionBar,
+  }) {
     final spy = controller as _TimedSpySessionController;
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          ?actionBar,
           FilledButton(
             key: const Key('timed_spy_place_0'),
             onPressed: () => spy.placeAt(const Coord(0, 0), 'A'),
@@ -759,6 +790,7 @@ final class _SpyTerminalUiAdapter extends IVariantUiAdapter {
   Widget buildPlayArea(
     BuildContext context,
     IGameSessionController controller,
-    GameViewState<Object?> state,
-  ) => const SizedBox.expand();
+    GameViewState<Object?> state, {
+    Widget? actionBar,
+  }) => actionBar ?? const SizedBox.expand();
 }
