@@ -7,6 +7,7 @@ import 'package:hexa/domain/domain.dart';
 import 'package:hexa/domain/variants/hexa_merge/hexa_merge.dart';
 import 'package:hexa/infrastructure/di/providers.dart';
 import 'package:hexa/infrastructure/ui/theme/app_theme.dart';
+import 'package:hexa/infrastructure/ui/widgets/hud_metric_column.dart';
 import 'package:hexa/infrastructure/ui/widgets/variant_hex_emblem.dart';
 import 'package:hexa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
@@ -208,8 +209,7 @@ final class HexaMergeUiAdapter extends IVariantUiAdapter {
     if (boardView is! HexaMergeBoardView) {
       return null;
     }
-    final l10n = AppLocalizations.of(context)!;
-    return _TargetTileBadge(label: l10n.targetTileLabel(boardView.targetValue));
+    return _TargetHudMetric(targetValue: boardView.targetValue);
   }
 
   @override
@@ -393,41 +393,23 @@ final class _HexaMergePlayArea extends ConsumerWidget {
   }
 }
 
-final class _TargetTileBadge extends StatelessWidget {
-  final String label;
+final class _TargetHudMetric extends StatelessWidget {
+  final int targetValue;
 
-  const _TargetTileBadge({required this.label});
+  const _TargetHudMetric({required this.targetValue});
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    final uiTokens = HexaUiTokens.of(context);
 
-    return Container(
+    return HudMetricColumn(
       key: const Key('hexa_merge_target_badge'),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-      decoration: BoxDecoration(
-        color: colors.secondaryContainer,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.flag_rounded,
-            size: 16,
-            color: colors.onSecondaryContainer,
-          ),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: colors.onSecondaryContainer,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
+      label: l10n.hudTargetLabel,
+      value: '$targetValue',
+      valueColor: uiTokens.targetHighlight,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      semanticsLabel: l10n.targetTileLabel(targetValue),
     );
   }
 }

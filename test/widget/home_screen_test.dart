@@ -215,11 +215,13 @@ void main() {
           locale: const Locale('en'),
         );
 
-        // Then — All variants render with distinct cold accents, unique emblems, and fallback for unknown stub
+        // Then — All variants render with distinct cold accents, unique emblems, no mode tags, and fallback for unknown stub
         expect(robot.variantCard('hexa_lines'), findsOneWidget);
         expect(robot.variantCard('dynamic_variant'), findsOneWidget);
-        expect(find.text('Endless'), findsOneWidget);
-        expect(find.text('Levels'), findsOneWidget);
+        expect(find.text('Endless'), findsNothing);
+        expect(find.text('Levels'), findsNothing);
+        expect(robot.variantModePill('hexa_lines'), findsNothing);
+        expect(robot.variantModePill('dynamic_variant'), findsNothing);
         final linesIconBg =
             (tester.widget<Container>(robot.variantIconContainer('hexa_lines')).decoration!
                     as BoxDecoration)
@@ -288,7 +290,7 @@ void main() {
         );
         expect(
           find.descendant(of: linesCard, matching: find.text('Infinito')),
-          findsOneWidget,
+          findsNothing,
         );
         expect(
           find.descendant(of: linesCard, matching: find.text('Jugar')),
@@ -360,7 +362,7 @@ void main() {
           tester.element(robot.variantCard('hexa_lines')),
         );
 
-        // Then — Distinct cold accent colors on icon containers and mode pills
+        // Then — Distinct cold accent colors on icon containers and no mode pills
         Color? bgOf(Finder finder) =>
             (tester.widget<Container>(finder).decoration! as BoxDecoration).color;
 
@@ -368,26 +370,17 @@ void main() {
           bgOf(robot.variantIconContainer('hexa_lines')),
           tokens.accentFor(VariantAccentRole.green).container,
         );
-        expect(
-          bgOf(robot.variantModePill('hexa_lines')),
-          tokens.accentFor(VariantAccentRole.green).container,
-        );
+        expect(robot.variantModePill('hexa_lines'), findsNothing);
         expect(
           bgOf(robot.variantIconContainer('hexa_merge')),
           tokens.accentFor(VariantAccentRole.blue).container,
         );
-        expect(
-          bgOf(robot.variantModePill('hexa_merge')),
-          tokens.accentFor(VariantAccentRole.blue).container,
-        );
+        expect(robot.variantModePill('hexa_merge'), findsNothing);
         expect(
           bgOf(robot.variantIconContainer('hexa_fit')),
           tokens.accentFor(VariantAccentRole.purple).container,
         );
-        expect(
-          bgOf(robot.variantModePill('hexa_fit')),
-          tokens.accentFor(VariantAccentRole.purple).container,
-        );
+        expect(robot.variantModePill('hexa_fit'), findsNothing);
 
         // Distinct hexagonal emblems per variant
         expect(

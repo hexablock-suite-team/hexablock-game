@@ -80,6 +80,22 @@ void main() {
           darkTokens.fitShapeEmptyFill.computeLuminance(),
           greaterThan(darkTheme.colorScheme.surface.computeLuminance()),
         );
+
+        // Active streak is warm yellow-orange (r > b) and distinct from inactive streak
+        expect(lightTokens.streakActive.r, greaterThan(lightTokens.streakActive.b));
+        expect(darkTokens.streakActive.r, greaterThan(darkTokens.streakActive.b));
+        expect(lightTokens.streakActive, isNot(lightTokens.streakInactive));
+        expect(darkTokens.streakActive, isNot(darkTokens.streakInactive));
+
+        // Target highlight pops with strong contrast against each surface
+        expect(
+          lightTokens.targetHighlight.computeLuminance(),
+          lessThan(lightTheme.colorScheme.surface.computeLuminance()),
+        );
+        expect(
+          darkTokens.targetHighlight.computeLuminance(),
+          greaterThan(darkTheme.colorScheme.surface.computeLuminance()),
+        );
       },
     );
   });

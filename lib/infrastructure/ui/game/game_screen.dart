@@ -8,6 +8,7 @@ import 'package:hexa/infrastructure/di/providers.dart';
 import 'package:hexa/infrastructure/ui/l10n/variant_l10n.dart';
 import 'package:hexa/infrastructure/ui/settings/settings_screen.dart';
 import 'package:hexa/infrastructure/ui/theme/app_theme.dart';
+import 'package:hexa/infrastructure/ui/widgets/hud_metric_column.dart';
 import 'package:hexa/infrastructure/ui/widgets/rounded_chrome_button.dart';
 import 'package:hexa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
@@ -243,20 +244,8 @@ final class _GameScreenState extends ConsumerState<GameScreen>
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                         child: state.level == null
                             ? _GameHudBar(
-                                metrics: [
-                                  _HudMetricTile(
-                                    key: const Key('game_hud_score'),
-                                    label: l10n.scoreLabel,
-                                    value: '${state.score}',
-                                    icon: Icons.stars_rounded,
-                                  ),
-                                  _HudMetricTile(
-                                    key: const Key('game_hud_best_score'),
-                                    label: l10n.bestLabel,
-                                    value: '${state.bestScore}',
-                                    icon: Icons.emoji_events_outlined,
-                                  ),
-                                ],
+                                score: state.score,
+                                bestScore: state.bestScore,
                                 accessory: adapter.buildHudAccessory(
                                   context,
                                   controller,
@@ -773,25 +762,82 @@ final class _ParHudValue extends StatelessWidget {
   }
 }
 
+/// Compact borderless HUD for endless play: `SCORE` on the left, muted `BEST`
+/// in the middle, and the variant's optional accessory (`STREAK`, `TARGET`,
+/// etc.) aligned inline on the right, gently inset and centered.
 final class _GameHudBar extends StatelessWidget {
-  final List<Widget> metrics;
+  static const double _maxBarWidth = 520.0;
+  static const double _horizontalInset = 16.0;
+
+  final int score;
+  final int bestScore;
   final Widget? accessory;
 
-  const _GameHudBar({required this.metrics, this.accessory});
+  const _GameHudBar({
+    required this.score,
+    required this.bestScore,
+    this.accessory,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      key: const Key('game_hud_bar'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _MetricRow(metrics: metrics),
-        if (accessory != null) ...[
-          const SizedBox(height: 8),
-          Align(alignment: Alignment.centerRight, child: accessory!),
-        ],
-      ],
+    final l10n = AppLocalizations.of(context)!;
+    final colors = Theme.of(context).colorScheme;
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: _maxBarWidth),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: _horizontalInset),
+          child: Row(
+            key: const Key('game_hud_bar'),
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: HudMetricColumn(
+                    key: const Key('game_hud_score'),
+                    label: l10n.scoreLabel,
+                    value: '$score',
+                    valueColor: colors.onSurface,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: accessory == null
+                      ? Alignment.centerRight
+                      : Alignment.center,
+                  child: HudMetricColumn(
+                    key: const Key('game_hud_best_score'),
+                    label: l10n.bestLabel,
+                    value: '$bestScore',
+                    valueColor: colors.onSurfaceVariant,
+                    crossAxisAlignment: accessory == null
+                        ? CrossAxisAlignment.end
+                        : CrossAxisAlignment.start,
+                  ),
+                ),
+              ),
+              if (accessory != null) ...[
+                const SizedBox(width: 12),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: accessory!,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

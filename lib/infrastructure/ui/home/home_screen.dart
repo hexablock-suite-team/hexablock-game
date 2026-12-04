@@ -430,7 +430,6 @@ final class _VariantCard extends StatelessWidget {
           glyph: VariantHexEmblemGlyph.outline,
         );
     final copy = localizedVariantCopy(l10n, variant.gameId, uiRegistry);
-    final modeLabel = localizedGameMode(l10n, variant.mode);
     final levelProgress = variant.levelProgress;
     final recordLabel = levelProgress != null
         ? l10n.levelProgressLabel(
@@ -444,9 +443,6 @@ final class _VariantCard extends StatelessWidget {
         : l10n.noRecord;
 
     final hasSavedSession = variant.hasSavedSession;
-    final borderSide = hasSavedSession
-        ? BorderSide(color: colors.primary.withValues(alpha: 0.72), width: 1.75)
-        : BorderSide(color: colors.outlineVariant, width: 1.0);
 
     return Card(
       key: Key('variant_card_${variant.gameId}'),
@@ -454,7 +450,7 @@ final class _VariantCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: borderSide,
+        side: BorderSide(color: colors.outlineVariant, width: 1.0),
       ),
       child: InkWell(
         onTap: onTap,
@@ -487,26 +483,6 @@ final class _VariantCard extends StatelessWidget {
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    key: Key('variant_mode_pill_${variant.gameId}'),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: accent.container,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: accent.border),
-                    ),
-                    child: Text(
-                      modeLabel,
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: accent.foreground,
-                        fontWeight: FontWeight.w600,
-                      ),
                     ),
                   ),
                 ],

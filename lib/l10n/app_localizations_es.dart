@@ -111,9 +111,20 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get hudStreakLabel => 'Racha';
+
+  @override
+  String hudStreakMultiplier(int count) {
+    return '×$count';
+  }
+
+  @override
   String targetTileLabel(int value) {
     return 'Objetivo: $value';
   }
+
+  @override
+  String get hudTargetLabel => 'Objetivo';
 
   @override
   String get rejectionInvalidMove => 'Ese movimiento no es válido.';

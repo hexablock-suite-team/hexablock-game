@@ -116,7 +116,7 @@ void main() {
         await tester.pumpAndSettle();
         await robot.tapBackToHome();
 
-        // Then — "In progress" badge is removed; highlighted Resume CTA and card border are shown
+        // Then — "In progress" badge is removed; highlighted Resume CTA is shown with standard card border
         expect(robot.home.variantResumeBadge('hexa_lines'), findsNothing);
         expect(find.text('In progress'), findsNothing);
         final actionBtn = robot.home.variantActionButton('hexa_lines');
@@ -126,7 +126,11 @@ void main() {
         );
         final card = tester.widget<Card>(robot.home.variantCard('hexa_lines'));
         final cardShape = card.shape! as RoundedRectangleBorder;
-        expect(cardShape.side.width, greaterThan(1.0));
+        final colors = Theme.of(
+          tester.element(robot.home.variantCard('hexa_lines')),
+        ).colorScheme;
+        expect(cardShape.side.color, colors.outlineVariant);
+        expect(cardShape.side.width, 1.0);
 
         // When — Tap Resume CTA button on Home
         await tester.tap(actionBtn);

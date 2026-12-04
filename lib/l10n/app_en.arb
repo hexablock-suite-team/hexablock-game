@@ -124,7 +124,21 @@
   },
   "streakLabel": "Streak x{count}",
   "@streakLabel": {
-    "description": "Badge displaying the active consecutive line-clear streak when greater than 1.",
+    "description": "Accessibility label displaying the consecutive line-clear streak multiplier.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "hudStreakLabel": "Streak",
+  "@hudStreakLabel": {
+    "description": "Short caption above the Hexa Lines streak multiplier in the game HUD."
+  },
+  "hudStreakMultiplier": "×{count}",
+  "@hudStreakMultiplier": {
+    "description": "Formatted multiplier value displayed in the Hexa Lines streak HUD column.",
     "placeholders": {
       "count": {
         "type": "int",
@@ -134,13 +148,17 @@
   },
   "targetTileLabel": "Target: {value}",
   "@targetTileLabel": {
-    "description": "Compact HUD badge displaying the Hexa Merge target tile value.",
+    "description": "Accessibility label displaying the Hexa Merge target tile value.",
     "placeholders": {
       "value": {
         "type": "int",
         "example": "2048"
       }
     }
+  },
+  "hudTargetLabel": "Target",
+  "@hudTargetLabel": {
+    "description": "Short caption above the Hexa Merge target tile value in the game HUD."
   },
   "rejectionInvalidMove": "That move is not valid.",
   "@rejectionInvalidMove": {

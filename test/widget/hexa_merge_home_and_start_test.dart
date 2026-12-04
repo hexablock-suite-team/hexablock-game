@@ -44,10 +44,6 @@ void main() {
           findsOneWidget,
         );
         expect(
-          find.descendant(of: mergeCard, matching: find.text('Endless')),
-          findsOneWidget,
-        );
-        expect(
           find.descendant(
             of: mergeCard,
             matching: find.text('Best score: 512'),
@@ -95,10 +91,6 @@ void main() {
           findsOneWidget,
         );
         expect(
-          find.descendant(of: mergeCard, matching: find.text('Infinito')),
-          findsOneWidget,
-        );
-        expect(
           find.descendant(of: mergeCard, matching: find.text('Sin récord')),
           findsOneWidget,
         );
@@ -112,7 +104,14 @@ void main() {
         expect(
           find.descendant(
             of: robot.targetTileBadge,
-            matching: find.text('Objetivo: 2048'),
+            matching: find.text('OBJETIVO'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: robot.targetTileBadge,
+            matching: find.text('2048'),
           ),
           findsOneWidget,
         );
@@ -160,7 +159,7 @@ void main() {
           expect(board.cellLabelColors[entry.key], expectedStyle.foreground);
         }
 
-        // Then — HUD shows score 0, Best 256, and localized Target: 2048 badge
+        // Then — HUD shows SCORE 0, BEST 256, and highlighted TARGET 2048 inline
         expect(
           find.descendant(of: robot.scoreValue, matching: find.text('0')),
           findsOneWidget,
@@ -173,10 +172,25 @@ void main() {
         expect(
           find.descendant(
             of: robot.targetTileBadge,
-            matching: find.text('Target: 2048'),
+            matching: find.text('TARGET'),
           ),
           findsOneWidget,
         );
+        final lightTargetValue = tester.widget<Text>(
+          find.descendant(
+            of: robot.targetTileBadge,
+            matching: find.text('2048'),
+          ),
+        );
+        expect(
+          lightTargetValue.style?.color,
+          HexaUiTokens.light.targetHighlight,
+        );
+        final scoreTop = tester.getTopLeft(robot.scoreValue).dy;
+        final bestTop = tester.getTopLeft(robot.bestScoreValue).dy;
+        final targetTop = tester.getTopLeft(robot.targetTileBadge).dy;
+        expect((scoreTop - bestTop).abs(), lessThanOrEqualTo(2.0));
+        expect((scoreTop - targetTop).abs(), lessThanOrEqualTo(2.0));
 
         // Then — AppBar Undo button is visible and disabled at moveCount == 0 (UC-005 A1)
         expect(robot.undoButton, findsOneWidget);
@@ -225,6 +239,13 @@ void main() {
           expect(board.cellColors[entry.key], expectedStyle.background);
           expect(board.cellLabelColors[entry.key], expectedStyle.foreground);
         }
+        final darkTargetValue = tester.widget<Text>(
+          find.descendant(
+            of: robot.targetTileBadge,
+            matching: find.text('2048'),
+          ),
+        );
+        expect(darkTargetValue.style?.color, HexaUiTokens.dark.targetHighlight);
       },
     );
 

@@ -318,7 +318,7 @@ final class VariantAccentColors {
 }
 
 /// Dedicated semantic UI tokens for connectivity badges, menu variant accents,
-/// Hexa Fit board silhouette contrast, and live HUD stars.
+/// Hexa Fit board silhouette contrast, live HUD stars, and endless HUD highlights.
 @immutable
 final class HexaUiTokens extends ThemeExtension<HexaUiTokens> {
   final StatusBadgeColors offlineBadge;
@@ -328,6 +328,9 @@ final class HexaUiTokens extends ThemeExtension<HexaUiTokens> {
   final Color mutedHexOutline;
   final Color starActive;
   final Color starInactive;
+  final Color streakActive;
+  final Color streakInactive;
+  final Color targetHighlight;
 
   const HexaUiTokens({
     required this.offlineBadge,
@@ -337,6 +340,9 @@ final class HexaUiTokens extends ThemeExtension<HexaUiTokens> {
     required this.mutedHexOutline,
     required this.starActive,
     required this.starInactive,
+    required this.streakActive,
+    required this.streakInactive,
+    required this.targetHighlight,
   });
 
   static const HexaUiTokens light = HexaUiTokens(
@@ -376,6 +382,9 @@ final class HexaUiTokens extends ThemeExtension<HexaUiTokens> {
     mutedHexOutline: Color(0xFFD2DDD7),
     starActive: Color(0xFFD97706),
     starInactive: Color(0xFF9AB0A5),
+    streakActive: Color(0xFFD97706),
+    streakInactive: Color(0xFF435B50),
+    targetHighlight: Color(0xFF0F7659),
   );
 
   static const HexaUiTokens dark = HexaUiTokens(
@@ -415,6 +424,9 @@ final class HexaUiTokens extends ThemeExtension<HexaUiTokens> {
     mutedHexOutline: Color(0xFF1A2D23),
     starActive: Color(0xFFFBBF24),
     starInactive: Color(0xFF4B6659),
+    streakActive: Color(0xFFF5A25D),
+    streakInactive: Color(0xFF9BB4A7),
+    targetHighlight: Color(0xFF86EFAC),
   );
 
   static HexaUiTokens of(BuildContext context) {
@@ -435,6 +447,9 @@ final class HexaUiTokens extends ThemeExtension<HexaUiTokens> {
     Color? mutedHexOutline,
     Color? starActive,
     Color? starInactive,
+    Color? streakActive,
+    Color? streakInactive,
+    Color? targetHighlight,
   }) => HexaUiTokens(
     offlineBadge: offlineBadge ?? this.offlineBadge,
     onlineBadge: onlineBadge ?? this.onlineBadge,
@@ -443,6 +458,9 @@ final class HexaUiTokens extends ThemeExtension<HexaUiTokens> {
     mutedHexOutline: mutedHexOutline ?? this.mutedHexOutline,
     starActive: starActive ?? this.starActive,
     starInactive: starInactive ?? this.starInactive,
+    streakActive: streakActive ?? this.streakActive,
+    streakInactive: streakInactive ?? this.streakInactive,
+    targetHighlight: targetHighlight ?? this.targetHighlight,
   );
 
   @override
@@ -464,6 +482,13 @@ final class HexaUiTokens extends ThemeExtension<HexaUiTokens> {
       starActive: Color.lerp(starActive, other.starActive, t) ?? starActive,
       starInactive:
           Color.lerp(starInactive, other.starInactive, t) ?? starInactive,
+      streakActive:
+          Color.lerp(streakActive, other.streakActive, t) ?? streakActive,
+      streakInactive:
+          Color.lerp(streakInactive, other.streakInactive, t) ?? streakInactive,
+      targetHighlight:
+          Color.lerp(targetHighlight, other.targetHighlight, t) ??
+          targetHighlight,
     );
   }
 }

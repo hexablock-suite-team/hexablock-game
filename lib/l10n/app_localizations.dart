@@ -273,17 +273,35 @@ abstract class AppLocalizations {
   /// **'This game variant is not available yet.'**
   String get variantUnavailableMessage;
 
-  /// Badge displaying the active consecutive line-clear streak when greater than 1.
+  /// Accessibility label displaying the consecutive line-clear streak multiplier.
   ///
   /// In en, this message translates to:
   /// **'Streak x{count}'**
   String streakLabel(int count);
 
-  /// Compact HUD badge displaying the Hexa Merge target tile value.
+  /// Short caption above the Hexa Lines streak multiplier in the game HUD.
+  ///
+  /// In en, this message translates to:
+  /// **'Streak'**
+  String get hudStreakLabel;
+
+  /// Formatted multiplier value displayed in the Hexa Lines streak HUD column.
+  ///
+  /// In en, this message translates to:
+  /// **'×{count}'**
+  String hudStreakMultiplier(int count);
+
+  /// Accessibility label displaying the Hexa Merge target tile value.
   ///
   /// In en, this message translates to:
   /// **'Target: {value}'**
   String targetTileLabel(int value);
+
+  /// Short caption above the Hexa Merge target tile value in the game HUD.
+  ///
+  /// In en, this message translates to:
+  /// **'Target'**
+  String get hudTargetLabel;
 
   /// Variant-neutral localized fallback message shown when a move is rejected by game rules.
   ///
