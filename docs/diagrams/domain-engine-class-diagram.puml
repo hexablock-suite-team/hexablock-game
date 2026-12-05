@@ -1,22 +1,25 @@
 @startuml domain-engine-class-diagram
-title HexaBlock Suite - Capa de Dominio (Motor Generico)\nClean Architecture: Capa 1 (Entities) - sin dependencias externas
+title HexaBlock Suite — Domain Layer (Generic Pure-Dart Engine)\nClean Architecture: Layer 1 (Entities) — Zero External Dependencies
 
 skinparam classAttributeIconSize 0
 skinparam shadowing false
 skinparam nodesep 25
 skinparam ranksep 45
 skinparam class {
-  BackgroundColor<<Entity>> #DAE3F3
+  BorderColor #D4A017
+  BorderThickness 2
+  BackgroundColor<<Entity>> #FFF8DC
   BackgroundColor<<Port>> #E2EFDA
   BackgroundColor<<Variant>> #FFF2CC
   BackgroundColor<<Pattern>> #FBE5D6
+  BackgroundColor<<ValueObject>> #FFFDF0
 }
 hide empty members
 
 ' =====================================================
-package "Tablero y topologia (se escribe UNA vez)" {
+package "Board & Topology (lib/domain/topology)" {
 
-  class Coord <<Entity>> <<value>> {
+  class Coord <<Entity>> <<ValueObject>> {
     +q : int
     +r : int
     +s : int
@@ -30,14 +33,14 @@ package "Tablero y topologia (se escribe UNA vez)" {
     r
     s
   }
-  class Line <<Entity>> <<value>> {
+  class Line <<Entity>> <<ValueObject>> {
     +axis : LineAxis
     +index : int
     +coords : List<Coord>
   }
 
   interface IBoardTopology <<Port>> {
-    ' forma de la casilla = punto de variacion #0
+    ' cell shape = extension point #0 (Strategy + Iterator)
     +directionCount : int
     +rotationSteps : int
     +neighbor(c : Coord, dir : int) : Coord
@@ -46,19 +49,19 @@ package "Tablero y topologia (se escribe UNA vez)" {
     +rotate(c : Coord, steps : int) : Coord
   }
   class HexTopology <<Entity>> {
-    ' 6 direcciones pointy-top (+r abajo), ejes q/r/s, rotacion 60 grados CW
+    ' 6 pointy-top axial directions (+r down), q/r/s axes, 60 deg CW rotation
   }
   enum HexDirection <<Entity>> {
-    E
-    SE
-    SW
-    W
-    NW
-    NE
+    e
+    se
+    sw
+    w
+    nw
+    ne
   }
   note bottom of IBoardTopology
-    Extension futura: SquareTopology (4/8 vecinos, 90 grados)
-    reutiliza Coord(q,r) sin tocar Board ni el motor.
+    Future extension: SquareTopology (4/8 neighbors, 90 deg)
+    reuses Coord(q, r) without modifying Board or the engine.
   end note
 
   interface IBoardShape <<Port>> {
@@ -66,10 +69,10 @@ package "Tablero y topologia (se escribe UNA vez)" {
     +cells() : Iterable<Coord>
   }
   class HexagonShape <<Entity>> {
-    -radius : int
+    +radius : int
   }
   class CustomShape <<Entity>> {
-    -coords : Set<Coord>
+    +coords : Set<Coord>
   }
 
   interface "IPrototype<T>" as IPrototype <<Pattern>> {
@@ -77,45 +80,52 @@ package "Tablero y topologia (se escribe UNA vez)" {
   }
 
   class "Board<TCell>" as Board <<Entity>> {
-    -topology : IBoardTopology   ' compartida, inmutable
-    -shape : IBoardShape
-    -cells : Map<Coord, TCell>   ' ausente + contains(c) = vacia
-    +get(c) : TCell?
-    +withCell(c, v : TCell) : Board<TCell>
-    +without(c) : Board<TCell>
-    +isEmpty(c) : bool
+    +topology : IBoardTopology
+    +shape : IBoardShape
+    +cells : Map<Coord, TCell>
+    +get(c : Coord) : TCell?
+    +withCell(c : Coord, v : TCell) : Board<TCell>
+    +without(c : Coord) : Board<TCell>
+    +isEmpty(c : Coord) : bool
     +canPlace(p : Piece<TCell>, origin : Coord) : bool
     +place(p : Piece<TCell>, origin : Coord) : Board<TCell>
-    +neighbors(c : Coord) : Iterator<Coord>
-    +lines() : Iterator<Line>
+    +neighbors(c : Coord) : Iterable<Coord>
+    +lines() : Iterable<Line>
   }
   class "HexBoard<TCell>" as HexBoard <<Entity>> {
-    ' Board con HexTopology fija (nombre del enunciado)
+    ' Board bound to HexTopology
   }
 
   class "Piece<TCell>" as Piece <<Entity>> <<Composite>> {
-    -cells : Map<Coord, TCell>   ' offsets relativos
+    +cells : Map<Coord, TCell>
     +rotate(steps : int, t : IBoardTopology) : Piece<TCell>
     +translate(origin : Coord) : Iterable<(Coord, TCell)>
   }
 }
 
 ' =====================================================
-package "Nucleo del motor (agnostico de variante)" {
+package "Engine Core (lib/domain/engine/core — Variant-Agnostic)" {
 
   interface IMove <<Port>> <<marker>>
   interface IDomainEvent <<Port>> <<marker>>
   interface "IGameState<TCell>" as IGameState <<Port>> {
-    +board() : Board<TCell>
+    +board : Board<TCell>
+  }
+  interface "IMergeable<T>" as IMergeable <<Port>> {
+    +canMerge(other : T) : bool
+    +merge(other : T) : T
   }
 
   enum GameStatus <<Entity>> {
-  Playing
-  Won
-  Lost
-}
-  class Score <<Entity>> <<value>> {
+    playing
+    won
+    lost
+  }
+  class Score <<Entity>> <<ValueObject>> {
     +value : int
+  }
+  class Rejection <<Entity>> <<ValueObject>> {
+    +code : String
   }
 
   class "GameSession<TState>" as GameSession <<Entity>> {
@@ -127,7 +137,7 @@ package "Nucleo del motor (agnostico de variante)" {
   class "GameSnapshot<TState>" as GameSnapshot <<Pattern>> {
     ' Memento
     +session : GameSession<TState>
-    +rng : RandomSnapshot
+    +rng : RandomSnapshot?
   }
   class "TurnResult<TState>" as TurnResult <<Entity>> {
     +session : GameSession<TState>
@@ -143,70 +153,72 @@ package "Nucleo del motor (agnostico de variante)" {
     +reason : Rejection?
   }
 
-  interface "IGameEngine<TCell,TMove,TState>" as IGameEngine <<Port>> {
+  interface "IGameEngine<TCell, TMove extends IMove, TState extends IGameState<TCell>>" as IGameEngine <<Port>> {
     +start(initial : TState) : GameSession<TState>
-    +submit(m : TMove) : TurnResult<TState>
+    +submit(move : TMove) : TurnResult<TState>
     +session : GameSession<TState>
     +phase : IGamePhase
     +pause()
     +resume()
     +restore(session : GameSession<TState>)
-    +subscribe(o : IGameObserver)
-    +unsubscribe(o : IGameObserver)
+    +subscribe(observer : IGameObserver)
+    +unsubscribe(observer : IGameObserver)
   }
 
   class "GameEngine<TCell, TMove extends IMove,\nTState extends IGameState<TCell>>" as GameEngine <<Entity>> <<Pattern>> {
-    ' Template Method (esqueleto del turno) via composicion
-    -rules : IGameRules
-    -scoring : IScoringPolicy<TState>
+    ' Template Method (turn pipeline) via composition
+    +rules : IGameRules<TCell, TMove, TState>
+    +scoring : IScoringPolicy<TState>
     -phase : IGamePhase
     -publisher : IEventPublisher
-    +submit(m : TMove) : TurnResult<TState>
-    -runTurn(m)  ' validar>aplicar>resolver*>puntuar>evaluar>notificar
-    -MAX_RESOLUTION_STEPS : int
+    +submit(move : TMove) : TurnResult<TState>
+    +runTurn(move : TMove) : TurnResult<TState>
+    +maxResolutionSteps : int = 100
   }
 }
 
 ' =====================================================
-package "Contratos de reglas - punto de variacion #1 (ISP + LSP)" {
+package "Rules & Scoring Contracts — Extension Point #1 (ISP + Strategy + Decorator)" {
 
-  interface "IMoveValidator<TCell,TMove,TState>" as IMoveValidator <<Port>> {
-    +validate(s : TState, m : TMove) : ValidationResult
+  interface "IMoveValidator<TCell, TMove, TState>" as IMoveValidator <<Port>> {
+    +validate(state : TState, move : TMove) : ValidationResult
   }
-  interface "IMoveApplier<TCell,TMove,TState>" as IMoveApplier <<Port>> {
-    +apply(s : TState, m : TMove) : Transition<TState>
+  interface "IMoveApplier<TCell, TMove, TState>" as IMoveApplier <<Port>> {
+    +apply(state : TState, move : TMove) : Transition<TState>
   }
-  interface "IResolver<TCell,TState>" as IResolver <<Port>> {
-    +resolveStep(s : TState) : Transition<TState>?   ' null = estable
+  interface "IResolver<TCell, TState>" as IResolver <<Port>> {
+    +resolveStep(state : TState) : Transition<TState>?
   }
-  interface "IOutcomeEvaluator<TCell,TState>" as IOutcomeEvaluator <<Port>> {
-    +evaluate(s : TState) : GameStatus
+  interface "IOutcomeEvaluator<TCell, TState>" as IOutcomeEvaluator <<Port>> {
+    +evaluate(state : TState) : GameStatus
   }
-  interface "IGameRules<TCell,TMove,TState>" as IGameRules <<Port>> {
-    ' = Validator + Applier + Resolver + Evaluator
+  interface "IGameRules<TCell, TMove, TState>" as IGameRules <<Port>> {
+    ' Combines Validator + Applier + Resolver + Evaluator
   }
-  class "RulesDecorator<TCell,TMove,TState>" as RulesDecorator <<Pattern>> {
-    #inner : IGameRules
+  abstract class "RulesDecorator<TCell, TMove, TState>" as RulesDecorator <<Pattern>> {
+    #inner : IGameRules<TCell, TMove, TState>
   }
-  class "TimedRulesDecorator<...>" as TimedRulesDecorator <<Pattern>>
+  class "TimedRulesDecorator<TCell, TMove, TState>" as TimedRulesDecorator <<Pattern>>
 
   interface "IScoringPolicy<TState>" as IScoringPolicy <<Port>> {
     +score(after : TState, events : List<IDomainEvent>) : Score
   }
   class "BonusMultiplierDecorator<TState>" as BonusMultiplierDecorator <<Pattern>> {
     -inner : IScoringPolicy<TState>
+    -multiplier : num
   }
 }
 
 ' =====================================================
-package "Aleatoriedad y fuentes de piezas - punto de variacion #2" {
+package "Randomness & Piece Sources — Extension Point #2" {
+  abstract class RandomSnapshot <<ValueObject>>
   interface IRandomSource <<Port>> {
     +nextInt(bound : int) : int
     +snapshot() : RandomSnapshot
-    +restore(s : RandomSnapshot)
+    +restore(snapshot : RandomSnapshot)
   }
   class SeededRandom <<Entity>> {
-    -seed : long
+    +seed : int
     +snapshot() : SeededRandomSnapshot
   }
   class SeededRandomSnapshot <<ValueObject>> {
@@ -220,32 +232,34 @@ package "Aleatoriedad y fuentes de piezas - punto de variacion #2" {
     -rng : IRandomSource
   }
   class "FixedPieceSource<TPiece>" as FixedPieceSource <<Entity>> {
-    -queue : List<TPiece>   ' definida por nivel
+    -queue : List<TPiece>
   }
 }
 
 ' =====================================================
-package "Eventos y ciclo de vida" {
+package "Events & Lifecycle Phases (Observer + State)" {
   interface IGameObserver <<Port>> {
-    +onEvent(e : IDomainEvent)
+    +onEvent(event : IDomainEvent)
   }
   interface IEventPublisher <<Port>> {
     +publish(events : List<IDomainEvent>)
-    +subscribe(o : IGameObserver)
-    +unsubscribe(o : IGameObserver)
+    +subscribe(observer : IGameObserver)
+    +unsubscribe(observer : IGameObserver)
   }
   class EventPublisher <<Entity>>
-  class MovePlayed <<Entity>>
+  class "MovePlayed<TMove extends IMove>" as MovePlayed <<Entity>>
   class MoveUndone <<Entity>>
   class MoveRedone <<Entity>>
   class GameOver <<Entity>>
   class Victory <<Entity>>
 
   interface IGamePhase <<Pattern>> {
-    ' State
-    +submit(e : GameEngine, m : IMove) : TurnResult
-    +pause(e)
-    +resume(e)
+    ' State pattern
+    +isActivePlay : bool
+    +isPaused : bool
+    +submit(engine : GameEngine, move : IMove) : TurnResult
+    +pause(engine : GameEngine)
+    +resume(engine : GameEngine)
   }
   class PlayingPhase <<Pattern>>
   class ResolvingPhase <<Pattern>>
@@ -253,36 +267,36 @@ package "Eventos y ciclo de vida" {
   class VictoryPhase <<Pattern>>
   class GameOverPhase <<Pattern>>
   note bottom of IGamePhase
-    MenuState vive en Presentacion (no es dominio).
+    Menu state lives in Presentation (outer layer), not in Domain.
   end note
 }
 
 ' =====================================================
-package "Capacidades opcionales (ISP) - punto de variacion #3" {
+package "Optional Capabilities (ISP + Decorator + Command/Memento) — Extension Point #3" {
   interface IUndoable <<Port>> {
     +undo() : bool
     +redo() : bool
-    +canUndo() : bool
-    +canRedo() : bool
+    +canUndo : bool
+    +canRedo : bool
   }
   interface ITimed <<Port>> {
     +elapsed() : Duration
   }
   interface IRandomSeeded <<Port>> {
-    +seed() : long
+    +seed : int
   }
-
   interface IClock <<Port>> {
     +now() : Duration
   }
-  class "TimedEngine<TCell,TMove,TState>" as TimedEngine <<Pattern>> {
-    ' Decorator de IGameEngine (pause-aware elapsed time via IClock)
-    -inner : IGameEngine
+
+  class "TimedEngine<TCell, TMove, TState>" as TimedEngine <<Pattern>> {
+    ' Decorator over IGameEngine (pause-aware elapsed time via IClock)
+    -inner : IGameEngine<TCell, TMove, TState>
     -clock : IClock
   }
 
   interface "IUndoHistory<TState>" as IUndoHistory <<Port>> {
-    +push(cmd : MoveCommand<TState>)
+    +push(command : MoveCommand<TState>)
     +popUndo() : MoveCommand<TState>?
     +popRedo() : MoveCommand<TState>?
     +canUndo : bool
@@ -290,12 +304,12 @@ package "Capacidades opcionales (ISP) - punto de variacion #3" {
     +clear()
   }
   class "BoundedUndoHistory<TState>" as BoundedUndoHistory <<Entity>> {
-    -limit : int?   ' null = ilimitado (Fit) | 1 (Merge)
-    -allowRedo : bool
+    +limit : int?
+    +allowRedo : bool
   }
-  class "UndoableEngine<TCell,TMove,TState>" as UndoableEngine <<Pattern>> {
-    ' Decorator de IGameEngine + Command/Memento
-    -inner : IGameEngine
+  class "UndoableEngine<TCell, TMove, TState>" as UndoableEngine <<Pattern>> {
+    ' Decorator over IGameEngine + Command/Memento
+    -inner : IGameEngine<TCell, TMove, TState>
     -history : IUndoHistory<TState>
     -rng : IRandomSource?
     -publisher : IEventPublisher
@@ -308,32 +322,32 @@ package "Capacidades opcionales (ISP) - punto de variacion #3" {
 }
 
 ' =====================================================
-package "Progreso - punto de variacion #4" {
-  class GameResult <<Entity>> {
+package "Progress Models — Extension Point #4" {
+  class GameResult <<Entity>> <<ValueObject>> {
     +score : Score
     +status : GameStatus
     +moveCount : int
     +elapsed : Duration
-    +levelId : string?
+    +levelId : String?
   }
-  class LevelRecord <<Entity>> <<value>> {
+  class LevelRecord <<Entity>> <<ValueObject>> {
     +stars : int
     +bestScore : int
     +bestMoves : int
     +bestElapsed : Duration
     +merge(other : LevelRecord) : LevelRecord
   }
-  class Progress <<Entity>> <<value>> {
-    +gameId : string
+  class Progress <<Entity>> <<ValueObject>> {
+    +gameId : String
     +bestScore : int
-    +levelRecords : Map<string, LevelRecord>
+    +levelRecords : Map<String, LevelRecord>
     +merge(other : Progress) : Progress
   }
   interface IStarRule <<Port>> {
-    +calculateStars(r : GameResult) : int
+    +calculateStars(result : GameResult) : int
   }
   interface IProgressModel <<Port>> {
-    +update(current : Progress, r : GameResult) : Progress
+    +update(current : Progress, result : GameResult) : Progress
   }
   class HighScoreProgress <<Entity>>
   class LevelStarsProgress <<Entity>> {
@@ -342,68 +356,63 @@ package "Progreso - punto de variacion #4" {
 }
 
 ' =====================================================
-package "Abstract Factory: una por variante (unico punto donde se 'elige' variante)" {
+package "Abstract Factory, Builder & Registry (lib/domain/engine/factory)" {
   interface IGameConfig <<Port>>
   interface ILevelGoals <<Port>> <<marker>>
-  interface "IParGoals
-+parMoves : int
-+parTime : Duration" as IParGoals <<Port>>
-  ILevelGoals <|-- IParGoals
+  interface IParGoals <<Port>> {
+    +parMoves : int
+    +parTime : Duration
+  }
   class EndlessConfig <<Entity>> {
     +seed : int
   }
-  class LevelConfig <<Entity>> {
-    +levelId : string
+  class "LevelConfig<TCell>" as LevelConfig <<Entity>> {
+    +levelId : String
     +shape : IBoardShape
     +pieces : List<Piece<TCell>>
     +goals : ILevelGoals?
   }
-  IGameConfig <|.. EndlessConfig
-  IGameConfig <|.. LevelConfig
 
-  interface IGameVariant <<Port>> {
-    ' no generica: lo usa el registro y la UI de seleccion
-    +gameId : string
-    +mode : Endless | Levels
+  enum GameMode <<Entity>> {
+    endless
+    levels
   }
-  interface "IGameVariantFactory<TCell,TMove,TState>" as IGameVariantFactory <<Port>> {
+  interface IGameVariant <<Port>> {
+    +gameId : String
+    +mode : GameMode
+  }
+  abstract class "IGameVariantFactory<TCell, TMove extends IMove, TState extends IGameState<TCell>>" as IGameVariantFactory <<Port>> {
     +isTimed : bool
-    +createRules(rng, pieceSource?) : IGameRules<TCell,TMove,TState>
+    +createRules(rng, {pieceSource}) : IGameRules<TCell, TMove, TState>
     +createScoring() : IScoringPolicy<TState>
     +createPieceSource(cfg, rng) : IPieceSource<Piece<TCell>>?
-    +createInitialState(cfg : IGameConfig, rng?, pieceSource?) : TState
+    +createInitialState(cfg, {rng, pieceSource}) : TState
     +createProgressModel() : IProgressModel
-    +createHistory() : IUndoHistory<TState>?   ' null = sin deshacer
+    +createHistory() : IUndoHistory<TState>?
   }
-  IGameVariantFactory --|> IGameVariant
 
-  class "AssembledGame<TCell,TMove,TState>" as AssembledGame <<Entity>> {
-    +engine : IGameEngine
+  class "AssembledGame<TCell, TMove, TState>" as AssembledGame <<Entity>> {
+    +engine : IGameEngine<TCell, TMove, TState>
     +undoable : IUndoable?
     +timed : ITimed?
     +seeded : IRandomSeeded?
   }
   class GameEngineAssembler <<Pattern>> {
-    ' Builder: arma GameEngine (+UndoableEngine, +TimedEngine) y auto-inicia
-    +assemble(f : IGameVariantFactory, cfg : IGameConfig, rng?, clock?) : AssembledGame
+    ' Builder: composes GameEngine (+UndoableEngine, +TimedEngine) and auto-starts
+    +assemble(factory : IGameVariantFactory, cfg : IGameConfig, {rng, clock}) : AssembledGame
   }
   class GameVariantRegistry <<Entity>> {
-    -variants : Map<string, IGameVariant>
-    +register(v : IGameVariant)
-    +get(gameId : string) : IGameVariant
-    +tryGet(gameId : string) : IGameVariant?
-    +contains(gameId : string) : bool
+    -variants : Map<String, IGameVariant>
+    +register(variant : IGameVariant)
+    +get(gameId : String) : IGameVariant
+    +tryGet(gameId : String) : IGameVariant?
+    +contains(gameId : String) : bool
     +all : List<IGameVariant>
   }
 }
 
 ' =====================================================
-package "Variantes = INSTANCIACIONES (aqui solo hay clases nuevas, el motor no se toca)" {
-
-  interface "IMergeable<T>" as IMergeable <<Port>> {
-    +canMerge(o : T) : bool
-    +merge(o : T) : T
-  }
+package "Concrete Variants (lib/domain/variants — OCP Extensions, Zero Engine Edits)" {
 
   ' ---- Hexa Lines ----
   enum HexColor <<Variant>> {
@@ -415,9 +424,9 @@ package "Variantes = INSTANCIACIONES (aqui solo hay clases nuevas, el motor no s
     blue
     purple
   }
-  class "HexaLinesRules" as HexaLinesRules <<Variant>>
-  class "HexaLinesScoringPolicy" as HexaLinesScoringPolicy <<Variant>>
-  class "HexaLinesFactory" as HexaLinesFactory <<Variant>>
+  class HexaLinesRules <<Variant>>
+  class HexaLinesScoringPolicy <<Variant>>
+  class HexaLinesFactory <<Variant>>
   class "LinesState\n(board : HexBoard<HexColor>,\ntray : List<Piece<HexColor>?>,\nstreak : int)" as LinesState <<Variant>>
   class "PlacePiece\n(slotIndex : int, origin : Coord)" as PlacePiece <<Variant>>
   class PiecePlaced <<Variant>>
@@ -425,8 +434,8 @@ package "Variantes = INSTANCIACIONES (aqui solo hay clases nuevas, el motor no s
   class TrayRefilled <<Variant>>
 
   ' ---- Hexa Fit ----
-  class "HexaFitRules" as HexaFitRules <<Variant>>
-  class "HexaFitScoringPolicy" as HexaFitScoringPolicy <<Variant>>
+  class HexaFitRules <<Variant>>
+  class HexaFitScoringPolicy <<Variant>>
   class "HexaFitFactory\n(catalog : IFitLevelCatalog)" as HexaFitFactory <<Variant>>
   class "PieceId\n(value : int)" as PieceId <<Variant>>
   class "FitState\n(board : HexBoard<PieceId>,\npool : Map<PieceId, Piece<PieceId>>,\nplaced : Map<PieceId, PlacedPiece>)" as FitState <<Variant>>
@@ -438,66 +447,12 @@ package "Variantes = INSTANCIACIONES (aqui solo hay clases nuevas, el motor no s
   class "FitLevelGoals\n(parMoves : int, parTime : Duration)" as FitLevelGoals <<Variant>>
   interface "IFitLevelCatalog\n+goalsFor(levelId) : FitLevelGoals?" as IFitLevelCatalog <<Port>>
   class FitParStarRule <<Variant>>
-  class "CatalogFitLevelCatalog
-(adapters/levels: Par from levels.json
-via CatalogLevelRepository, ADR-0011)" as CatalogFitLevelCatalog <<Adapter>>
-  interface "ILevelCatalogRepository
-(application port, keyed by gameId)
-+listLevels(gameId) : List<LevelSummary>
-+findLevel(gameId, levelId) : IGameConfig?" as ILevelCatalogRepository <<Port>>
-  class "CatalogLevelRepository
-(adapters/levels: one document,
-section per gameId, skips invalid levels)" as CatalogLevelRepository <<Adapter>>
-  interface "ILevelMapper
-+gameId
-+map(json) : LevelConfig" as ILevelMapper <<Port>>
-  class HexaFitLevelMapper <<Adapter>>
-  interface "ILevelDocumentSource
-+read() : String" as ILevelDocumentSource <<Port>>
-  class "LoadLevelListUseCase
-(application, keyed by gameId:
-derives Level Status from Progress
-and order, never stored, ADR-0011)" as LoadLevelListUseCase <<UseCase>>
-  class "LevelList
-+levels : List<LevelListItem>
-+summary : LevelProgressSummary" as LevelList <<value>>
-  enum "LevelStatus" as LevelStatus {
-    Locked
-    Available
-    Completed
-  }
-  class "LevelListViewModel
-(adapters/presentation, Flutter-free:
-+load(), +selectLevel(levelId) :
-PlayableLevel | LockedLevel | UnavailableLevel)" as LevelListViewModel <<Adapter>>
-  class "HexaFitPresenter
-(adapters/presentation,
-IVariantPresenter<FitState, FitBoardView>)" as HexaFitPresenter <<Adapter>>
-  class "FitBoardView
-+shapeCoords, placedPieces, poolPieces
-(stable PieceId order, colorIndex)
-+previewPlacement(pieceId, origin)
-+pieceAt(coord)" as FitBoardView <<value>>
-  class "StopwatchClock
-(infrastructure, monotonic)" as StopwatchClock <<Adapter>>
-
-  ' ---- Hexa Sort ----
-  class "HexaSortRules" as HexaSortRules <<Variant>>
-  class "HexaSortFactory" as HexaSortFactory <<Variant>>
-  class "SortState\n(board, tray, goalsLeft)" as SortState <<Variant>>
-  class "PlaceStack\n(trayIdx, target)" as PlaceStack <<Variant>>
-  class "ColorStack" as ColorStack <<Variant>> {
-    +top() : Color
-    +transferTop(to : ColorStack)
-  }
-  class StackMerged <<Variant>>
 
   ' ---- Hexa Merge ----
   class "HexaMergeRules<TCell extends IMergeable<TCell>>" as HexaMergeRules <<Variant>>
-  class "HexaMergeScoringPolicy" as HexaMergeScoringPolicy <<Variant>>
-  class "HexaMergeFactory
-(createHistory: limit 1, redo allowed)" as HexaMergeFactory <<Variant>>
-  class "MergeState<TCell>\n(board : HexBoard<TCell>,\ntarget : TCell)" as MergeState <<Variant>>
+  class HexaMergeScoringPolicy <<Variant>>
+  class "HexaMergeFactory\n(createHistory: limit 1, redo allowed)" as HexaMergeFactory <<Variant>>
+  class "MergeState<TCell extends IMergeable<TCell>>\n(board : HexBoard<TCell>,\ntarget : TCell)" as MergeState <<Variant>>
   class "Slide\n(direction : HexDirection)" as Slide <<Variant>>
   class "Tile\n(value : int)" as Tile <<Variant>>
   class "TileMovement<TCell>" as TileMovement <<Variant>>
@@ -506,17 +461,14 @@ IVariantPresenter<FitState, FitBoardView>)" as HexaFitPresenter <<Adapter>>
   class "TileSpawned<TCell>" as TileSpawned <<Variant>>
 }
 
-' --- bindings genericos (LSP: todas sustituyen a IGameRules) ---
-
-
-
-
-' ===== RELACIONES (al final para no crear clases fuera de su paquete) =====
+' ===== RELATIONSHIPS =====
 IBoardShape <|.. HexagonShape
 IBoardShape <|.. CustomShape
 IBoardTopology <|.. HexTopology
 HexTopology ..> HexDirection
 IBoardTopology ..> Coord
+IBoardTopology ..> Line
+Line --> LineAxis
 Board o-- IBoardShape
 Board o-- IBoardTopology
 Board ..> Piece
@@ -524,18 +476,23 @@ Board ..|> IPrototype
 Piece ..|> IPrototype
 Piece ..> IBoardTopology
 HexBoard --|> Board
-HexBoard ..> HexTopology : <<usa>>
+HexBoard ..> HexTopology : <<uses>>
+
 GameEngine ..|> IGameEngine
 GameEngine o-- IGameRules
 GameEngine o-- IScoringPolicy
 GameEngine o-- IGamePhase
 GameEngine o-- IEventPublisher
-GameEngine --> GameSession
+GameEngine *-- GameSession
 GameEngine ..> TurnResult
 GameSession *-- Score
 GameSession o-- IGameState : state (TState)
 GameSession --> GameStatus
-GameSnapshot o-- GameSession
+GameSnapshot *-- GameSession
+GameSnapshot o-- RandomSnapshot
+TurnResult ..> Rejection
+ValidationResult ..> Rejection
+
 IGameRules --|> IMoveValidator
 IGameRules --|> IMoveApplier
 IGameRules --|> IResolver
@@ -547,22 +504,28 @@ BonusMultiplierDecorator ..|> IScoringPolicy
 BonusMultiplierDecorator o-- IScoringPolicy
 IMoveApplier ..> Transition
 IResolver ..> Transition
+
 IRandomSource <|.. SeededRandom
+IRandomSeeded <|.. SeededRandom
+RandomSnapshot <|-- SeededRandomSnapshot
+SeededRandom ..> SeededRandomSnapshot
 IPieceSource <|.. RandomPieceSource
 IPieceSource <|.. FixedPieceSource
 RandomPieceSource o-- IRandomSource
+
 IDomainEvent <|.. MovePlayed
 IDomainEvent <|.. MoveUndone
 IDomainEvent <|.. MoveRedone
 IDomainEvent <|.. GameOver
 IDomainEvent <|.. Victory
 IEventPublisher <|.. EventPublisher
+IEventPublisher o-- IGameObserver
 IGamePhase <|.. PlayingPhase
 IGamePhase <|.. ResolvingPhase
 IGamePhase <|.. PausedPhase
 IGamePhase <|.. VictoryPhase
 IGamePhase <|.. GameOverPhase
-IEventPublisher o-- IGameObserver
+
 IUndoHistory <|.. BoundedUndoHistory
 UndoableEngine ..|> IGameEngine
 UndoableEngine ..|> IUndoable
@@ -574,17 +537,24 @@ TimedEngine ..|> ITimed
 TimedEngine o-- IGameEngine
 TimedEngine o-- IClock
 IUndoHistory ..> MoveCommand
-MoveCommand o-- GameSnapshot
+MoveCommand *-- GameSnapshot
+
 Progress *-- LevelRecord
 IProgressModel <|.. HighScoreProgress
 IProgressModel <|.. LevelStarsProgress
 LevelStarsProgress o-- IStarRule
 IProgressModel ..> GameResult
 IProgressModel ..> Progress
+
+ILevelGoals <|-- IParGoals
+IGameConfig <|.. EndlessConfig
+IGameConfig <|.. LevelConfig
+IGameVariant --> GameMode
+IGameVariant <|.. IGameVariantFactory
 GameEngineAssembler ..> IGameVariantFactory
 GameEngineAssembler ..> GameEngine : <<create>>
-GameEngineAssembler ..> UndoableEngine : <<create si hay historial>>
-GameEngineAssembler ..> TimedEngine : <<create si isTimed>>
+GameEngineAssembler ..> UndoableEngine : <<wrap if history>>
+GameEngineAssembler ..> TimedEngine : <<wrap if timed>>
 GameEngineAssembler ..> AssembledGame : <<return>>
 GameVariantRegistry o-- IGameVariant
 IGameVariantFactory ..> IGameRules
@@ -592,69 +562,38 @@ IGameVariantFactory ..> IScoringPolicy
 IGameVariantFactory ..> IPieceSource
 IGameVariantFactory ..> IProgressModel
 IGameVariantFactory ..> IUndoHistory
+
+' Concrete Variant Generic Bindings (OCP)
 IGameRules <|.. HexaLinesRules : <<bind>>\n<HexColor, PlacePiece, LinesState>
-IGameRules <|.. HexaFitRules   : <<bind>>\n<PieceId, FitMove, FitState>
-IGameRules <|.. HexaSortRules  : <<bind>>\n<ColorStack, PlaceStack, SortState>
+IGameRules <|.. HexaFitRules : <<bind>>\n<PieceId, FitMove, FitState>
 IGameRules <|.. HexaMergeRules : <<bind>>\n<TCell, Slide, MergeState<TCell>>
-IGameVariantFactory <|.. HexaLinesFactory : <<bind>> <HexColor,PlacePiece,LinesState>
-IGameVariantFactory <|.. HexaFitFactory   : <<bind>> <PieceId,FitMove,FitState>
-IGameVariantFactory <|.. HexaSortFactory  : <<bind>> <ColorStack,PlaceStack,SortState>
-IGameVariantFactory <|.. HexaMergeFactory : <<bind>> <Tile,Slide,MergeState<Tile>>
+IGameVariantFactory <|-- HexaLinesFactory : <<bind>> <HexColor, PlacePiece, LinesState>
+IGameVariantFactory <|-- HexaFitFactory : <<bind>> <PieceId, FitMove, FitState>
+IGameVariantFactory <|-- HexaMergeFactory : <<bind>> <Tile, Slide, MergeState<Tile>>
 IScoringPolicy <|.. HexaLinesScoringPolicy : <<bind>> <LinesState>
-IScoringPolicy <|.. HexaMergeScoringPolicy : <<bind>> <MergeState<Tile>>
 IScoringPolicy <|.. HexaFitScoringPolicy : <<bind>> <FitState>
+IScoringPolicy <|.. HexaMergeScoringPolicy : <<bind>> <MergeState<Tile>>
+
 HexaLinesFactory ..> HexaLinesRules : <<create>>
 HexaLinesFactory ..> HexaLinesScoringPolicy : <<create>>
-HexaFitFactory   ..> HexaFitRules   : <<create>>
-HexaFitFactory   ..> HexaFitScoringPolicy : <<create>>
-HexaFitFactory   ..> FitParStarRule : <<create>>
-HexaFitFactory   o-- IFitLevelCatalog
+HexaFitFactory ..> HexaFitRules : <<create>>
+HexaFitFactory ..> HexaFitScoringPolicy : <<create>>
+HexaFitFactory ..> FitParStarRule : <<create>>
+HexaFitFactory o-- IFitLevelCatalog
 IFitLevelCatalog ..> FitLevelGoals
 FitParStarRule ..> IFitLevelCatalog
-IFitLevelCatalog <|.. CatalogFitLevelCatalog
-ILevelCatalogRepository <|.. CatalogLevelRepository
-LoadLevelListUseCase o-- ILevelCatalogRepository
-LoadLevelListUseCase ..> Progress
-LoadLevelListUseCase ..> LevelList : <<create>>
-LevelList ..> LevelStatus
-LevelListViewModel o-- LoadLevelListUseCase
-class "FindLevelUseCase
-+call(gameId, levelId) : IGameConfig?" as FindLevelUseCase <<UseCase>>
-FindLevelUseCase o-- ILevelCatalogRepository
-LevelListViewModel o-- FindLevelUseCase
-class "LocateLevelUseCase
-+call(gameId, levelId) : LevelPosition?
-(order + next level, UC-011)" as LocateLevelUseCase <<UseCase>>
-LocateLevelUseCase o-- ILevelCatalogRepository
-class "UndoMoveUseCase / RedoMoveUseCase
-(application, generic over IUndoable;
-re-sync SavedSession checkpoint, UC-005/UC-006)" as HistoryUseCases <<UseCase>>
-HistoryUseCases ..> IUndoable
-CatalogLevelRepository o-- ILevelMapper
-CatalogLevelRepository o-- ILevelDocumentSource
-ILevelMapper <|.. HexaFitLevelMapper
-HexaFitLevelMapper ..> LevelConfig : <<create>>
-HexaFitLevelMapper ..> FitLevelGoals : <<create>>
-HexaFitPresenter ..> FitState
-HexaFitPresenter ..> FitBoardView : <<create>>
-LevelListViewModel ..> LevelConfig : PlayableLevel.config
-starts GameScreen
-IClock <|.. StopwatchClock
-CatalogFitLevelCatalog o-- CatalogLevelRepository
 IStarRule <|.. FitParStarRule
 IParGoals <|.. FitLevelGoals
-FitState o-- PlacedPiece
+FitState *-- PlacedPiece
 FitState ..> PieceId
-HexaSortFactory  ..> HexaSortRules  : <<create>>
 HexaMergeFactory ..> HexaMergeRules : <<create>>
 HexaMergeFactory ..> HexaMergeScoringPolicy : <<create>>
+
 IGameState <|.. LinesState
 IGameState <|.. FitState
-IGameState <|.. SortState
 IGameState <|.. MergeState
 IMove <|.. PlacePiece
 IMove <|.. FitMove
-IMove <|.. PlaceStack
 IMove <|.. Slide
 Slide ..> HexDirection
 IMergeable <|.. Tile
@@ -665,17 +604,17 @@ IDomainEvent <|.. TrayRefilled
 IDomainEvent <|.. FitPiecePlaced
 IDomainEvent <|.. FitPieceRemoved
 IDomainEvent <|.. FitPieceRotated
-IDomainEvent <|.. StackMerged
 IDomainEvent <|.. TilesSlid
 IDomainEvent <|.. TileMerged
 IDomainEvent <|.. TileSpawned
 TilesSlid o-- TileMovement
 
 legend right
-  |= Color |= Significado |
-  | <#DAE3F3> | Entidad de dominio |
-  | <#E2EFDA> | Puerto / abstraccion (punto de extension) |
-  | <#FFF2CC> | Especifico de variante |
-  | <#FBE5D6> | Patron GoF |
+  |= Style |= Meaning |
+  | <color:#D4A017>Yellow Border</color> | Clean Architecture Layer 1 — Domain (lib/domain/) |
+  | <#FFF8DC> | Domain Entity |
+  | <#E2EFDA> | Port / Extension Point |
+  | <#FFF2CC> | Variant Instantiation |
+  | <#FBE5D6> | GoF Design Pattern |
 endlegend
 @enduml
