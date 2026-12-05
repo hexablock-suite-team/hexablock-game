@@ -13,6 +13,14 @@ Adding a new game variant (such as `hexa_fit` or a future fourth variant, alongs
 
 ---
 
+## Extensibility Architecture Diagram
+
+![HexaBlock Suite Extensibility Architecture](diagrams/extensibility-diagram.svg)
+
+> Editable source: [`docs/diagrams/extensibility-diagram.drawio`](diagrams/extensibility-diagram.drawio) · Full class reference: [`docs/diagrams/class-diagram.drawio`](diagrams/class-diagram.drawio).
+
+---
+
 ## Step-by-Step Checklist
 
 ### 1. Domain Layer (`lib/domain/variants/<variant>/`) — Pure Dart only
@@ -22,12 +30,12 @@ Create a self-contained folder under `lib/domain/variants/<variant>/` with zero 
 1. **Cell & Move types:** Define your immutable cell payload `TCell` (implementing `IMergeable<TCell>` only if the variant needs merge semantics) and `TMove extends IMove`.
 2. **State & Events:** Define an immutable `TState implements IGameState<TCell>` and variant-specific `IDomainEvent`s (for example `LineCleared`, `TrayRefilled` in `hexa_lines`).
 3. **Strategies (`IGameRules`, `IScoringPolicy`, optional `IPieceSource`):**
-   - Implement `IGameRules<TCell, TMove, TState>` (`validate`, `apply`, `resolveStep`, `evaluateOutcome`).
-   - Implement `IScoringPolicy<TState>` (`computeTurnDelta`).
+   - Implement `IGameRules<TCell, TMove, TState>` (`validate`, `apply`, `resolveStep`, `evaluate`).
+   - Implement `IScoringPolicy<TState>` (`score`).
    - Reuse `SeededRandom` (`IRandomSource`) and `IPieceSource` injected by the assembler (`ADR-0007`); never call `Random()` or `DateTime.now()`.
 4. **Abstract Factory (`IGameVariantFactory<TCell, TMove, TState>`):**
    - Expose canonical `gameId` and `GameMode` (`endless` or `levels`).
-   - Implement `createRules`, `createScoring`, `createInitialState`, `createProgressModel`, optional `createPieceSource`, and optional capability factories (`undoLimit`, `allowRedo`, `timeLimit`) (`ADR-0006`, `ADR-0007`).
+   - Implement `createRules`, `createScoring`, `createInitialState`, `createProgressModel`, optional `createPieceSource`, and optional capability hooks (`isTimed`, `createHistory()` returning `IUndoHistory<TState>?`) (`ADR-0006`, `ADR-0007`).
    - Add a barrel export file `lib/domain/variants/<variant>/<variant>.dart`.
    - If the variant uses levels (e.g., Hexa Fit), never hardcode level definitions in the engine: levels live in the shared catalog document (see step 2.4 and `ADR-0011`).
 
