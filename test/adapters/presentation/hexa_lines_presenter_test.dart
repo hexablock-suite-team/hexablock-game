@@ -3,8 +3,7 @@ import 'package:hexa/domain/domain.dart';
 import 'package:hexa/domain/variants/hexa_lines/hexa_lines.dart';
 import 'package:test/test.dart';
 
-import '../../_support/builders/board_builder.dart';
-import '../../_support/builders/piece_builder.dart';
+import '../../_support/mothers/hexa_lines_mother.dart';
 
 void main() {
   group('HexaLinesPresenter placement preview', () {
@@ -14,14 +13,13 @@ void main() {
       'should_return_valid_placement_preview_when_piece_fits_on_empty_cells',
       () {
         // Given
-        final board = BoardBuilder.hex<HexColor>(radius: 2).buildHex();
-        final piece = PieceBuilder<HexColor>()
-            .cell(0, 0, HexColor.cyan)
-            .cell(1, 0, HexColor.cyan)
-            .build();
-        final state = LinesState(
-          board: board,
-          tray: <Piece<HexColor>?>[piece, null, null],
+        final state = HexaLinesMother.state(
+          boardRadius: 2,
+          tray: <Piece<HexColor>?>[
+            HexaLinesMother.horizontalBar2(HexColor.cyan),
+            null,
+            null,
+          ],
         );
 
         // When
@@ -51,16 +49,14 @@ void main() {
       'should_return_invalid_placement_preview_when_target_overlaps_occupied_cell',
       () {
         // Given
-        final board = BoardBuilder.hex<HexColor>(
-          radius: 2,
-        ).withCell(const Coord(1, 0), HexColor.red).buildHex();
-        final piece = PieceBuilder<HexColor>()
-            .cell(0, 0, HexColor.green)
-            .cell(1, 0, HexColor.green)
-            .build();
-        final state = LinesState(
-          board: board,
-          tray: <Piece<HexColor>?>[piece, null, null],
+        final state = HexaLinesMother.state(
+          boardRadius: 2,
+          cells: <Coord, HexColor>{const Coord(1, 0): HexColor.red},
+          tray: <Piece<HexColor>?>[
+            HexaLinesMother.horizontalBar2(HexColor.green),
+            null,
+            null,
+          ],
         );
 
         // When
@@ -83,14 +79,13 @@ void main() {
       'should_return_invalid_placement_preview_when_piece_overflows_board_bounds',
       () {
         // Given — Radius-2 board where (2, 0) is on the right edge and (3, 0) is out of bounds
-        final board = BoardBuilder.hex<HexColor>(radius: 2).buildHex();
-        final piece = PieceBuilder<HexColor>()
-            .cell(0, 0, HexColor.blue)
-            .cell(1, 0, HexColor.blue)
-            .build();
-        final state = LinesState(
-          board: board,
-          tray: <Piece<HexColor>?>[piece, null, null],
+        final state = HexaLinesMother.state(
+          boardRadius: 2,
+          tray: <Piece<HexColor>?>[
+            HexaLinesMother.horizontalBar2(HexColor.blue),
+            null,
+            null,
+          ],
         );
 
         // When
@@ -112,13 +107,13 @@ void main() {
       'should_return_empty_invalid_preview_when_slot_is_empty_or_out_of_range',
       () {
         // Given
-        final board = BoardBuilder.hex<HexColor>(radius: 2).buildHex();
-        final piece = PieceBuilder<HexColor>()
-            .cell(0, 0, HexColor.yellow)
-            .build();
-        final state = LinesState(
-          board: board,
-          tray: <Piece<HexColor>?>[piece, null, null],
+        final state = HexaLinesMother.state(
+          boardRadius: 2,
+          tray: <Piece<HexColor>?>[
+            HexaLinesMother.monomino(HexColor.yellow),
+            null,
+            null,
+          ],
         );
         final boardView = presenter.present(state);
 
@@ -164,9 +159,8 @@ void main() {
       'should_populate_last_cleared_coords_from_line_cleared_events_when_presenting_state',
       () {
         // Given
-        final board = BoardBuilder.hex<HexColor>(radius: 2).buildHex();
-        final state = LinesState(
-          board: board,
+        final state = HexaLinesMother.state(
+          boardRadius: 2,
           tray: const <Piece<HexColor>?>[null, null, null],
           streak: 1,
         );
@@ -205,6 +199,77 @@ void main() {
         );
         expect(withoutCleared.lastClearedCoords, isEmpty);
         expect(withCleared == withoutCleared, isFalse);
+      },
+    );
+
+    test(
+      'should_report_resolution_feedback_only_when_events_include_line_cleared',
+      () {
+        // Given
+        final line = Line(
+          axis: LineAxis.q,
+          index: 0,
+          coords: const <Coord>[Coord(0, -1), Coord(0, 0), Coord(0, 1)],
+        );
+
+        // When / Then
+        expect(
+          presenter.hasResolutionFeedback(const <IDomainEvent>[
+            PiecePlaced(slotIndex: 0, origin: Coord(0, 0), cellCount: 1),
+          ]),
+          isFalse,
+        );
+        expect(
+          presenter.hasResolutionFeedback(<IDomainEvent>[
+            const PiecePlaced(slotIndex: 0, origin: Coord(0, 0), cellCount: 1),
+            LineCleared(line),
+          ]),
+          isTrue,
+        );
+      },
+    );
+
+    test(
+      'should_validate_piece_placement_using_domain_board_rules_when_checking_can_place',
+      () {
+        // Given
+        final linesState = HexaLinesMother.state(
+          boardRadius: 4,
+          cells: <Coord, HexColor>{const Coord(0, 0): HexColor.blue},
+          tray: <Piece<HexColor>?>[
+            HexaLinesMother.monomino(HexColor.cyan),
+            null,
+            HexaLinesMother.horizontalBar2(HexColor.red),
+          ],
+          streak: 2,
+        );
+
+        // When
+        final view = presenter.present(linesState);
+
+        // Then
+        expect(view.boardRadius, 4);
+        expect(view.streak, 2);
+        expect(view.occupiedCells, <Coord, HexColor>{
+          const Coord(0, 0): HexColor.blue,
+        });
+        // Valid empty cell
+        expect(presenter.canPlace(linesState, 0, const Coord(1, 0)), isTrue);
+        expect(view.canPlace(0, const Coord(1, 0)), isTrue);
+        // Overlapping occupied cell
+        expect(presenter.canPlace(linesState, 0, const Coord(0, 0)), isFalse);
+        expect(view.canPlace(0, const Coord(0, 0)), isFalse);
+        // Empty tray slot & out-of-range slot index
+        expect(presenter.canPlace(linesState, 1, const Coord(1, 0)), isFalse);
+        expect(view.canPlace(1, const Coord(1, 0)), isFalse);
+        expect(view.canPlace(-1, const Coord(1, 0)), isFalse);
+        expect(view.canPlace(3, const Coord(1, 0)), isFalse);
+        // Overflowing right edge of radius-4 board (q=4, r=0 plus offset (1,0) -> (5,0) out of bounds)
+        expect(presenter.canPlace(linesState, 2, const Coord(4, 0)), isFalse);
+        expect(view.canPlace(2, const Coord(4, 0)), isFalse);
+        // Exact edge fit (q=3, r=0 plus offset (1,0) -> (4,0) inside bounds)
+        expect(presenter.canPlace(linesState, 2, const Coord(3, 0)), isTrue);
+        expect(view.canPlace(2, const Coord(3, 0)), isTrue);
       },
     );
   });
