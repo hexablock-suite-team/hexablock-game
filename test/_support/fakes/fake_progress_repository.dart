@@ -17,6 +17,11 @@ final class FakeProgressRepository implements IProgressRepository {
 
   Map<String, Progress> get snapshot => Map<String, Progress>.unmodifiable(_store);
 
+  /// Seeds an initial [progress] record without incrementing [saveCount].
+  void seed(Progress progress) {
+    _store[progress.gameId] = progress;
+  }
+
   @override
   Future<Progress?> get(String gameId) async {
     if (readError != null) {

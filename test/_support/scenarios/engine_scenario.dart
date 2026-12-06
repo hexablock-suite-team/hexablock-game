@@ -7,7 +7,9 @@ import 'package:hexa/domain/engine/core/domain_event.dart';
 import 'package:hexa/domain/engine/core/game_engine_port.dart';
 import 'package:hexa/domain/engine/core/game_session.dart';
 import 'package:hexa/domain/engine/core/game_state.dart';
+import 'package:hexa/domain/engine/core/game_status.dart';
 import 'package:hexa/domain/engine/core/move.dart';
+import 'package:hexa/domain/engine/core/score.dart';
 import 'package:hexa/domain/engine/core/turn_result.dart';
 import 'package:hexa/domain/engine/factory/assembled_game.dart';
 import 'package:hexa/domain/engine/factory/game_config.dart';
@@ -50,6 +52,51 @@ class EngineScenario<
       clock: clock,
     );
     return EngineScenario._(assembled);
+  }
+
+  /// Assembles [factory] with a deterministic config and stages a mid-game
+  /// [state] so domain variant tests do not call raw `engine.restore(...)`.
+  factory EngineScenario.staged({
+    required IGameVariantFactory<TCell, TMove, TState> factory,
+    required TState state,
+    IGameConfig? config,
+    Score score = Score.zero,
+    int moveCount = 0,
+    GameStatus status = GameStatus.playing,
+    int seed = 1,
+    IRandomSource? rng,
+    IClock? clock,
+  }) {
+    final scenario = EngineScenario.assemble(
+      factory: factory,
+      config: config ?? EndlessConfig(seed: seed),
+      rng: rng,
+      clock: clock,
+    );
+    scenario.stage(
+      state: state,
+      score: score,
+      moveCount: moveCount,
+      status: status,
+    );
+    return scenario;
+  }
+
+  /// Stages an active mid-game [state] on this scenario's engine.
+  void stage({
+    required TState state,
+    Score score = Score.zero,
+    int moveCount = 0,
+    GameStatus status = GameStatus.playing,
+  }) {
+    engine.restore(
+      GameSession<TState>(
+        state: state,
+        score: score,
+        status: status,
+        moveCount: moveCount,
+      ),
+    );
   }
 
   IGameEngine<TCell, TMove, TState> get engine => assembled.engine;
