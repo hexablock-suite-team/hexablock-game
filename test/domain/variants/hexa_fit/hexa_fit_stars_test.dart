@@ -3,10 +3,12 @@ import 'package:hexa/domain/variants/hexa_fit/hexa_fit.dart';
 import 'package:test/test.dart';
 
 import '../../../_support/fakes/fake_fit_level_catalog.dart';
+import '../../../_support/mothers/hexa_fit_mother.dart';
+import '../../../_support/mothers/progress_mother.dart';
 
 void main() {
-  const levelId = 'fit_1';
-  final goals = FitLevelGoals(
+  const levelId = HexaFitMother.defaultLevelId;
+  final goals = HexaFitMother.parGoals(
     parMoves: 5,
     parTime: const Duration(seconds: 60),
   );
@@ -30,7 +32,7 @@ void main() {
 
   int starsAfter(GameResult result, {IProgressModel? model}) =>
       (model ?? progressModel())
-          .update(Progress.empty('hexa_fit'), result)
+          .update(ProgressMother.empty(gameId: 'hexa_fit'), result)
           .levelRecords[result.levelId]!
           .stars;
 
@@ -96,7 +98,7 @@ void main() {
       // Given
       final model = progressModel();
       final best = model.update(
-        Progress.empty('hexa_fit'),
+        ProgressMother.empty(gameId: 'hexa_fit'),
         win(moves: 5, elapsed: const Duration(seconds: 30)),
       );
 
