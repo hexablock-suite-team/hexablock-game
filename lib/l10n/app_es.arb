@@ -103,5 +103,10 @@
   "allLevelsCompletedMessage": "¡Completaste todos los niveles!",
   "nextLevelUnavailableMessage": "No se pudo cargar el siguiente nivel.",
   "levelStarsLabel": "{stars} de {maxStars} estrellas",
-  "hudRemainingStarsLabel": "{stars} de {maxStars} estrellas restantes"
+  "hudRemainingStarsLabel": "{stars} de {maxStars} estrellas restantes",
+  "titleEyebrow": "La colección de puzles hexagonales",
+  "titleHeadline": "HEXA",
+  "titleSubheadline": "SUITE",
+  "titlePlayAction": "Jugar",
+  "titleFooterTagline": "Tu próximo puzle empieza aquí"
 }

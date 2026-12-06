@@ -722,6 +722,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{stars} of {maxStars} stars remaining'**
   String hudRemainingStarsLabel(int stars, int maxStars);
+
+  /// Small uppercase eyebrow tagline shown at the top of the app title screen.
+  ///
+  /// In en, this message translates to:
+  /// **'The hexagonal puzzle collection'**
+  String get titleEyebrow;
+
+  /// Primary large wordmark line shown on the app title screen.
+  ///
+  /// In en, this message translates to:
+  /// **'HEXA'**
+  String get titleHeadline;
+
+  /// Secondary tracked-out wordmark line shown below the title headline on the app title screen.
+  ///
+  /// In en, this message translates to:
+  /// **'SUITE'**
+  String get titleSubheadline;
+
+  /// Primary call-to-action button label on the app title screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Play game'**
+  String get titlePlayAction;
+
+  /// Subtle caption shown below the Play button on the app title screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Your next puzzle starts here'**
+  String get titleFooterTagline;
 }
 
 class _AppLocalizationsDelegate
