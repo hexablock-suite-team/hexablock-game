@@ -2,34 +2,12 @@ import 'package:hexa/application/application.dart';
 import 'package:hexa/domain/domain.dart';
 import 'package:test/test.dart';
 
-import '../_support/builders/board_builder.dart';
 import '../_support/fakes/fake_cell.dart';
 import '../_support/fakes/fake_move.dart';
 import '../_support/fakes/fake_progress_repository.dart';
 import '../_support/fakes/fake_saved_session_repository.dart';
-import '../_support/fakes/fake_seed_generator.dart';
 import '../_support/fakes/fake_state.dart';
-import '../_support/fakes/stub_rules.dart';
-import '../_support/scenarios/engine_scenario.dart';
-
-Future<RunningGame<FakeCell, FakeMove, FakeState>> _startFakeGame({
-  int pointsPerTurn = 15,
-}) async {
-  final factory = StubVariantFactory<FakeCell, FakeMove, FakeState>(
-    gameId: 'fake_variant',
-    mode: GameMode.endless,
-    rulesBuilder: (rng) => StubRules(rng: rng),
-    scoring: FixedScoringPolicy(pointsPerTurn),
-    initialStateBuilder: (_) =>
-        FakeState(board: BoardBuilder.hex<FakeCell>(radius: 1).build()),
-  );
-  final startUseCase = StartGameUseCase<FakeCell, FakeMove, FakeState>(
-    progressRepository: FakeProgressRepository(),
-    seedGenerator: FakeSeedGenerator(const [42]),
-  );
-  final started = await startUseCase(StartGameInput(factory: factory));
-  return started.runningGame;
-}
+import '../_support/harnesses/application_game_harness.dart';
 
 void main() {
   group('SubmitMoveUseCase', () {
@@ -37,12 +15,16 @@ void main() {
       'should_return_accepted_turn_result_and_updated_session_when_valid_move_submitted',
       () async {
         // Given
-        final runningGame = await _startFakeGame(pointsPerTurn: 25);
-        const IUseCase<
+        final harness = ApplicationGameHarness.fake(
+          pointsPerTurn: 25,
+          enableProgressRecording: false,
+        );
+        final runningGame = await harness.startIsolatedGame();
+        final IUseCase<
           SubmitMoveInput<FakeCell, FakeMove, FakeState>,
           SubmitMoveOutput<FakeCell, FakeState>
         >
-        useCase = SubmitMoveUseCase<FakeCell, FakeMove, FakeState>();
+        useCase = harness.submitMoveUseCase;
 
         // When
         final output = await useCase(
@@ -63,9 +45,7 @@ void main() {
         );
         expect(
           output.turnResult.events,
-          containsAll(<Object>[
-            const FakeStepEvent('placed:A'),
-          ]),
+          containsAll(<Object>[const FakeStepEvent('placed:A')]),
         );
       },
     );
@@ -74,16 +54,17 @@ void main() {
       'should_return_rejected_turn_result_without_mutating_session_when_invalid_move_submitted',
       () async {
         // Given
-        final runningGame = await _startFakeGame(pointsPerTurn: 25);
+        final harness = ApplicationGameHarness.fake(
+          pointsPerTurn: 25,
+          enableProgressRecording: false,
+        );
+        final runningGame = await harness.startIsolatedGame();
         final beforeSession = runningGame.session;
-        const useCase = SubmitMoveUseCase<FakeCell, FakeMove, FakeState>();
 
         // When
-        final output = await useCase(
-          SubmitMoveInput<FakeCell, FakeMove, FakeState>(
-            runningGame: runningGame,
-            move: const FakeMove.invalid(),
-          ),
+        final output = await harness.submitMoveTo(
+          runningGame,
+          const FakeMove.invalid(),
         );
 
         // Then
@@ -101,24 +82,20 @@ void main() {
       'should_rethrow_unexpected_exception_and_preserve_engine_session_when_turn_execution_fails',
       () async {
         // Given
-        final runningGame = await _startFakeGame(pointsPerTurn: 10);
-        const useCase = SubmitMoveUseCase<FakeCell, FakeMove, FakeState>();
-        await useCase(
-          SubmitMoveInput<FakeCell, FakeMove, FakeState>(
-            runningGame: runningGame,
-            move: const FakeMove.place(Coord(0, 0), 'A'),
-          ),
+        final harness = ApplicationGameHarness.fake(
+          pointsPerTurn: 10,
+          enableProgressRecording: false,
+        );
+        final runningGame = await harness.startIsolatedGame();
+        await harness.submitMoveTo(
+          runningGame,
+          const FakeMove.place(Coord(0, 0), 'A'),
         );
         final sessionBeforeFailure = runningGame.session;
 
         // When / Then
         await expectLater(
-          () => useCase(
-            SubmitMoveInput<FakeCell, FakeMove, FakeState>(
-              runningGame: runningGame,
-              move: const FakeMove.throwInApply(),
-            ),
-          ),
+          () => harness.submitMoveTo(runningGame, const FakeMove.throwInApply()),
           throwsA(isA<StateError>()),
         );
         expect(runningGame.session, sessionBeforeFailure);
@@ -130,20 +107,13 @@ void main() {
       'should_not_record_game_result_when_accepted_move_is_non_terminal',
       () async {
         // Given
-        final runningGame = await _startFakeGame(pointsPerTurn: 30);
-        final progressRepo = FakeProgressRepository();
-        final useCase = SubmitMoveUseCase<FakeCell, FakeMove, FakeState>(
-          recordGameResultUseCase: RecordGameResultUseCase(
-            progressRepository: progressRepo,
-          ),
-        );
+        final harness = ApplicationGameHarness.fake(pointsPerTurn: 30);
+        final runningGame = await harness.startIsolatedGame();
 
         // When
-        final output = await useCase(
-          SubmitMoveInput<FakeCell, FakeMove, FakeState>(
-            runningGame: runningGame,
-            move: const FakeMove.place(Coord(0, 0), 'A'),
-          ),
+        final output = await harness.submitMoveTo(
+          runningGame,
+          const FakeMove.place(Coord(0, 0), 'A'),
         );
 
         // Then
@@ -152,7 +122,7 @@ void main() {
         expect(output.updatedBestScore, isNull);
         expect(output.isNewBest, isFalse);
         expect(output.progressSaveFailed, isFalse);
-        expect(progressRepo.saveCount, 0);
+        expect(harness.progressRepo.saveCount, 0);
       },
     );
 
@@ -160,24 +130,14 @@ void main() {
       'should_delegate_to_record_game_result_and_return_updated_best_when_move_ends_in_loss_or_victory',
       () async {
         // Given — Losing terminal move beats prior best (10 -> 40)
-        final losingGame = await _startFakeGame(pointsPerTurn: 40);
-        final lossRepo = FakeProgressRepository(
-          initial: <String, Progress>{
-            'fake_variant': Progress.highScore('fake_variant', 10),
-          },
-        );
-        final lossUseCase = SubmitMoveUseCase<FakeCell, FakeMove, FakeState>(
-          recordGameResultUseCase: RecordGameResultUseCase(
-            progressRepository: lossRepo,
-          ),
-        );
+        final lossHarness = ApplicationGameHarness.fake(pointsPerTurn: 40)
+          ..givenHighScore(10);
+        final losingGame = await lossHarness.startIsolatedGame();
 
         // When
-        final lossOutput = await lossUseCase(
-          SubmitMoveInput<FakeCell, FakeMove, FakeState>(
-            runningGame: losingGame,
-            move: const FakeMove.lose(),
-          ),
+        final lossOutput = await lossHarness.submitMoveTo(
+          losingGame,
+          const FakeMove.lose(),
         );
 
         // Then
@@ -186,28 +146,18 @@ void main() {
         expect(lossOutput.updatedBestScore, 40);
         expect(lossOutput.isNewBest, isTrue);
         expect(lossOutput.progressSaveFailed, isFalse);
-        expect(lossRepo.saveCount, 1);
-        expect(lossRepo.snapshot['fake_variant']!.bestScore, 40);
+        expect(lossHarness.progressRepo.saveCount, 1);
+        expect(lossHarness.progressRepo.snapshot['fake_variant']!.bestScore, 40);
 
         // Given — Winning terminal move scores below prior best (100 stays 100)
-        final winningGame = await _startFakeGame(pointsPerTurn: 25);
-        final winRepo = FakeProgressRepository(
-          initial: <String, Progress>{
-            'fake_variant': Progress.highScore('fake_variant', 100),
-          },
-        );
-        final winUseCase = SubmitMoveUseCase<FakeCell, FakeMove, FakeState>(
-          recordGameResultUseCase: RecordGameResultUseCase(
-            progressRepository: winRepo,
-          ),
-        );
+        final winHarness = ApplicationGameHarness.fake(pointsPerTurn: 25)
+          ..givenHighScore(100);
+        final winningGame = await winHarness.startIsolatedGame();
 
         // When
-        final winOutput = await winUseCase(
-          SubmitMoveInput<FakeCell, FakeMove, FakeState>(
-            runningGame: winningGame,
-            move: const FakeMove.win(),
-          ),
+        final winOutput = await winHarness.submitMoveTo(
+          winningGame,
+          const FakeMove.win(),
         );
 
         // Then
@@ -216,8 +166,8 @@ void main() {
         expect(winOutput.updatedBestScore, 100);
         expect(winOutput.isNewBest, isFalse);
         expect(winOutput.progressSaveFailed, isFalse);
-        expect(winRepo.saveCount, 1);
-        expect(winRepo.snapshot['fake_variant']!.bestScore, 100);
+        expect(winHarness.progressRepo.saveCount, 1);
+        expect(winHarness.progressRepo.snapshot['fake_variant']!.bestScore, 100);
       },
     );
 
@@ -225,25 +175,18 @@ void main() {
       'should_preserve_accepted_terminal_turn_and_flag_progress_save_failed_when_record_result_throws',
       () async {
         // Given
-        final runningGame = await _startFakeGame(pointsPerTurn: 60);
-        final progressRepo = FakeProgressRepository(
-          initial: <String, Progress>{
-            'fake_variant': Progress.highScore('fake_variant', 20),
-          },
-          writeError: StateError('storage unavailable'),
-        );
-        final useCase = SubmitMoveUseCase<FakeCell, FakeMove, FakeState>(
-          recordGameResultUseCase: RecordGameResultUseCase(
-            progressRepository: progressRepo,
+        final harness = ApplicationGameHarness.fake(
+          pointsPerTurn: 60,
+          progressRepo: FakeProgressRepository(
+            writeError: StateError('storage unavailable'),
           ),
-        );
+        )..givenHighScore(20);
+        final runningGame = await harness.startIsolatedGame();
 
         // When
-        final output = await useCase(
-          SubmitMoveInput<FakeCell, FakeMove, FakeState>(
-            runningGame: runningGame,
-            move: const FakeMove.lose(),
-          ),
+        final output = await harness.submitMoveTo(
+          runningGame,
+          const FakeMove.lose(),
         );
 
         // Then — Accepted terminal turn is preserved and synchronized with engine
@@ -254,7 +197,7 @@ void main() {
         expect(output.progressSaveFailed, isTrue);
         expect(output.updatedBestScore, isNull);
         expect(output.isNewBest, isFalse);
-        expect(progressRepo.snapshot['fake_variant']!.bestScore, 20);
+        expect(harness.progressRepo.snapshot['fake_variant']!.bestScore, 20);
       },
     );
 
@@ -262,20 +205,18 @@ void main() {
       'should_delegate_checkpoint_to_persist_session_use_case_when_move_accepted_and_skip_when_rejected',
       () async {
         // Given
-        final runningGame = await _startFakeGame(pointsPerTurn: 20);
-        final savedSessionRepo = FakeSavedSessionRepository();
-        final useCase = SubmitMoveUseCase<FakeCell, FakeMove, FakeState>(
-          persistSessionUseCase: PersistSessionUseCase(
-            savedSessionRepository: savedSessionRepo,
-          ),
+        final harness = ApplicationGameHarness.fake(
+          pointsPerTurn: 20,
+          enableSavedSession: true,
+          enableProgressRecording: false,
         );
+        final runningGame = await harness.startIsolatedGame();
+        final savedSessionRepo = harness.savedSessionRepo!;
 
         // When — Rejected move
-        final rejected = await useCase(
-          SubmitMoveInput<FakeCell, FakeMove, FakeState>(
-            runningGame: runningGame,
-            move: const FakeMove.invalid(),
-          ),
+        final rejected = await harness.submitMoveTo(
+          runningGame,
+          const FakeMove.invalid(),
         );
 
         // Then — Rejected move does not checkpoint
@@ -285,11 +226,9 @@ void main() {
         expect(await savedSessionRepo.hasSavedSession('fake_variant'), isFalse);
 
         // When — Accepted non-terminal move
-        final accepted = await useCase(
-          SubmitMoveInput<FakeCell, FakeMove, FakeState>(
-            runningGame: runningGame,
-            move: const FakeMove.place(Coord(0, 0), 'A'),
-          ),
+        final accepted = await harness.submitMoveTo(
+          runningGame,
+          const FakeMove.place(Coord(0, 0), 'A'),
         );
 
         // Then — SavedSession checkpointed with moveCount 1
@@ -307,33 +246,24 @@ void main() {
       'should_delete_saved_session_and_record_progress_when_terminal_move_accepted',
       () async {
         // Given
-        final runningGame = await _startFakeGame(pointsPerTurn: 50);
-        final progressRepo = FakeProgressRepository();
-        final savedSessionRepo = FakeSavedSessionRepository();
-        final useCase = SubmitMoveUseCase<FakeCell, FakeMove, FakeState>(
-          recordGameResultUseCase: RecordGameResultUseCase(
-            progressRepository: progressRepo,
-          ),
-          persistSessionUseCase: PersistSessionUseCase(
-            savedSessionRepository: savedSessionRepo,
-          ),
+        final harness = ApplicationGameHarness.fake(
+          pointsPerTurn: 50,
+          enableSavedSession: true,
         );
+        final runningGame = await harness.startIsolatedGame();
+        final savedSessionRepo = harness.savedSessionRepo!;
 
         // Non-terminal move creates saved session
-        await useCase(
-          SubmitMoveInput<FakeCell, FakeMove, FakeState>(
-            runningGame: runningGame,
-            move: const FakeMove.place(Coord(0, 0), 'A'),
-          ),
+        await harness.submitMoveTo(
+          runningGame,
+          const FakeMove.place(Coord(0, 0), 'A'),
         );
         expect(await savedSessionRepo.hasSavedSession('fake_variant'), isTrue);
 
         // When — Terminal defeat move
-        final terminal = await useCase(
-          SubmitMoveInput<FakeCell, FakeMove, FakeState>(
-            runningGame: runningGame,
-            move: const FakeMove.lose(),
-          ),
+        final terminal = await harness.submitMoveTo(
+          runningGame,
+          const FakeMove.lose(),
         );
 
         // Then — Saved session deleted AND progress recorded
@@ -352,22 +282,19 @@ void main() {
       'should_preserve_accepted_turn_and_flag_session_save_failed_when_checkpoint_throws',
       () async {
         // Given
-        final runningGame = await _startFakeGame(pointsPerTurn: 35);
-        final savedSessionRepo = FakeSavedSessionRepository(
-          writeError: StateError('session storage full'),
-        );
-        final useCase = SubmitMoveUseCase<FakeCell, FakeMove, FakeState>(
-          persistSessionUseCase: PersistSessionUseCase(
-            savedSessionRepository: savedSessionRepo,
+        final harness = ApplicationGameHarness.fake(
+          pointsPerTurn: 35,
+          savedSessionRepo: FakeSavedSessionRepository(
+            writeError: StateError('session storage full'),
           ),
+          enableProgressRecording: false,
         );
+        final runningGame = await harness.startIsolatedGame();
 
         // When
-        final output = await useCase(
-          SubmitMoveInput<FakeCell, FakeMove, FakeState>(
-            runningGame: runningGame,
-            move: const FakeMove.place(Coord(0, 0), 'Z'),
-          ),
+        final output = await harness.submitMoveTo(
+          runningGame,
+          const FakeMove.place(Coord(0, 0), 'Z'),
         );
 
         // Then — Accepted turn preserved and synced with engine, warning flagged
@@ -383,27 +310,19 @@ void main() {
     test(
       'should_not_flag_session_save_failed_when_terminal_saved_session_delete_throws',
       () async {
-        // Given — Losing and winning sessions where deleting saved session fails
-        final losingGame = await _startFakeGame(pointsPerTurn: 45);
-        final progressRepo = FakeProgressRepository();
-        final savedSessionRepo = FakeSavedSessionRepository(
-          deleteError: StateError('delete failed'),
-        );
-        final useCase = SubmitMoveUseCase<FakeCell, FakeMove, FakeState>(
-          recordGameResultUseCase: RecordGameResultUseCase(
-            progressRepository: progressRepo,
-          ),
-          persistSessionUseCase: PersistSessionUseCase(
-            savedSessionRepository: savedSessionRepo,
+        // Given — Losing session where deleting saved session fails
+        final lossHarness = ApplicationGameHarness.fake(
+          pointsPerTurn: 45,
+          savedSessionRepo: FakeSavedSessionRepository(
+            deleteError: StateError('delete failed'),
           ),
         );
+        final losingGame = await lossHarness.startIsolatedGame();
 
         // When — Terminal defeat move triggers SavedSession.delete failure
-        final lossOutput = await useCase(
-          SubmitMoveInput<FakeCell, FakeMove, FakeState>(
-            runningGame: losingGame,
-            move: const FakeMove.lose(),
-          ),
+        final lossOutput = await lossHarness.submitMoveTo(
+          losingGame,
+          const FakeMove.lose(),
         );
 
         // Then — Terminal turn & progress recording succeed without sessionSaveFailed warning
@@ -415,14 +334,18 @@ void main() {
         expect(lossOutput.isNewBest, isTrue);
 
         // Given — Winning session with same deleteError
-        final winningGame = await _startFakeGame(pointsPerTurn: 80);
+        final winHarness = ApplicationGameHarness.fake(
+          pointsPerTurn: 80,
+          savedSessionRepo: FakeSavedSessionRepository(
+            deleteError: StateError('delete failed'),
+          ),
+        );
+        final winningGame = await winHarness.startIsolatedGame();
 
         // When
-        final winOutput = await useCase(
-          SubmitMoveInput<FakeCell, FakeMove, FakeState>(
-            runningGame: winningGame,
-            move: const FakeMove.win(),
-          ),
+        final winOutput = await winHarness.submitMoveTo(
+          winningGame,
+          const FakeMove.win(),
         );
 
         // Then
