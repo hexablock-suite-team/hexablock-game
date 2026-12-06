@@ -2,7 +2,7 @@
 
 **Repository:** hexablock-game — HexaBlock Suite Game (Flutter client)
 **Course:** Desarrollo de Software NRC 15671
-**Last updated:** 2026-12-05
+**Last updated:** 2026-12-06
 
 ---
 
@@ -36,6 +36,7 @@
 | Antigravity             | Gemini 4 Neon (High) | Implement Issue #47 infrastructure-only UI/UX redesign (forest-green/mint theme & tokens, redesigned Home menu with per-variant cold accents & hex emblems, clean Game AppBar + shared action bar, borderless Hexa Fit Par HUD & live stars, board contrast, tap-to-select + rotate bar, and carousel piece pool) with TDD and two-axis code review. |
 | Antigravity             | Gemini 4 Neon (High) | Plan and implement infrastructure-only UI polish for endless score bars (`HudMetricColumn`, always-visible Hexa Lines streak & borderless tray, highlighted Hexa Merge target), Victory/Game Over/Pause modals (`GameModalCard`, centered metric cards, rounded-rectangle buttons, side-by-side Fit Retry/Levels), and consistent Home-aligned `HexaAppBar` margins across Settings, Level List, and Game screens. |
 | Antigravity             | Gemini 4 Neon (High) | Run `/grill-me` design interview and implement launch `TitleScreen` and `HomeEntryScreen` entry gate (animated radius-3 hex hero, light/dark theme and EN/ES persistence loading gate, dynamic variant strip, in-memory session dismissal, and widget tests). |
+| Antigravity             | Gemini 4 Neon (High) | Implement Issue #53 test-only refactor of pure-Dart suites (`ApplicationGameHarness`, `GameTestHarness` presets, aggregate/variant Object Mothers, `EngineScenario.staged`, ViewModel suite decomposition, containment event assertions, and two-axis code review fixes). |
 
 ---
 
@@ -551,3 +552,31 @@
 **Team modifications:** During `/grill-me`, confirmed adding EN/ES keys to `lib/l10n/`, adapting fully to `AppTheme.light()`, populating the variant strip dynamically from `GameVariantRegistry`, and animating each hex cell with a brief bottom-left to top-right pop-in.
 
 **Lessons learned:** Gating `TitleScreen` behind `settingsControllerProvider.select((s) => s.isLoading)` only when `!dismissed` avoids first-frame theme/locale flicker on cold boot while preserving immediate `HomeScreen` mounting for existing widget tests that pump with `settle: false`.
+
+### Entry 027 — Refactor pure-Dart test suite with shared Game Test Harness, Object Mothers, and resilient staging (Issue #53)
+
+**Task:** Perform a test-only refactor of the pure-Dart test suites (`domain/`, `application/`, `adapters/`, `integration/`) aligned with `ADR-0004` to eliminate duplicated multi-port wiring, centralize complex aggregate construction, decouple generic `GameViewModel` and pause tests from concrete game variants, standardize mid-game staging, and relax brittle full event-list equality assertions without touching production code or Flutter widget tests.
+
+**Session Prompts (paraphrase):** Run `/implement #53` to implement Issue #53 end-to-end with verification, two-axis code review, `AI_USAGE.md` update, and commit on the current branch.
+
+**Result obtained:**
+- **Shared Pure-Dart Harnesses (`test/_support/harnesses/`, `test/_support/fakes/fake_presentation_doubles.dart`):**
+  - Created `ApplicationGameHarness` (pure `domain/` + `application/` imports) owning default in-memory fake ports and real generic use cases (`StartGameUseCase`, `SubmitMoveUseCase`, `UndoMoveUseCase`, `RedoMoveUseCase`, `PersistSessionUseCase`, `RecordGameResultUseCase`) plus `startRunningGame` / `startIsolatedGame` / `submitMoveTo` / `undoOn` / `redoOn` / `checkpoint` / `discardSavedSession` drivers.
+  - Created `GameTestHarness` composing `ApplicationGameHarness` with optional level-catalog use cases (`LocateLevelUseCase`, `FindLevelUseCase`) and `GameViewModel`, exposing named presets (`fake`, `fakeProjected`, `hexaLines`, `hexaMerge`, `hexaFit`) and intent-revealing setup/driver helpers (`givenProgress`, `givenHighScore`, `givenSavedSession`, `start`, `startLevel`, `submitMove`, `submitMoves`, `undo`, `redo`, `pause`, `resume`, `playAgain`, `advanceClock`, `completeResolution`).
+  - Added non-counting `seed(...)` helpers to `FakeProgressRepository` and `FakeSavedSessionRepository` so initial state seeding preserves exact fake `saveCount` assertions.
+- **Object Mothers (`test/_support/mothers/`):**
+  - Created pure-domain mothers (`ProgressMother`, `HexaLinesMother`, `HexaMergeMother`, `HexaFitMother`) delegating board/piece/level construction to existing fluent builders while leaving simple value objects (`Coord`, `Tile`, `Score`, moves) directly constructed.
+  - Created `SessionMother` (`session`, `snapshot`, `savedSession`, `hexaLines`, `hexaMerge`) to isolate `application/`-layer `SavedSession` fixtures from pure-domain mothers, and delegated `saved_merge_session_builder.dart` to `SessionMother.hexaMerge` so widget tests remain untouched.
+- **Standardized Mid-Game Staging & Resilient Event Assertions (`test/_support/scenarios/engine_scenario.dart`, `test/domain/`):**
+  - Extended `EngineScenario` with `EngineScenario.staged(...)` and `scenario.stage(...)` and migrated `hexa_lines_gameplay_test.dart` and `hexa_merge_gameplay_test.dart` off scattered raw `engine.restore(...)` calls.
+  - Relaxed the exact full-list event equality assertion in `hexa_lines_gameplay_test.dart` to `containsAll(...)` while preserving ordered event-list assertions in `game_engine_test.dart`.
+- **Suite Decomposition & Migration (`test/application/`, `test/adapters/`, `test/integration/`):**
+  - Split the monolithic `game_view_model_test.dart` into a pure fake-variant generic `GameViewModel` suite (`game_view_model_test.dart`), a dedicated sociable `hexa_lines` ViewModel suite (`hexa_lines_view_model_test.dart`), and relocated its two presenter tests into `hexa_lines_presenter_test.dart`.
+  - Migrated `game_pause_view_model_test.dart`, `hexa_merge_view_model_test.dart`, `hexa_fit_view_model_test.dart`, `level_play_view_model_test.dart`, `home_view_model_test.dart`, `level_list_view_model_test.dart`, `hexa_merge_presenter_test.dart`, persistence mapper/codec tests, application use-case tests, and `local_persistence_round_trip_test.dart` onto the shared harnesses and mothers, eliminating all duplicated file-local ViewModel/use-case harnesses.
+- **Two-Axis Code Review & Verification:**
+  - Ran parallel Standards and Spec code reviews and resolved every architectural finding: split `ApplicationGameHarness` from `GameTestHarness` so `test/application/` never imports `adapters/`, moved `SavedSession` helpers from domain variant mothers to `SessionMother` so `test/domain/` never imports `application/`, guarded `givenProgress` against `progressRepositoryOverride`, cleaned up `findLevel` catalog lookup, and removed duplicated `_solve` helpers.
+  - Verified zero changes to `lib/**` or `test/widget/**`, `python3 tool/check_architecture.py` (0 violations), `flutter analyze --fatal-infos` (`No issues found!`), `dart test` pure-Dart suites (475/475 passing, exact parity), and `flutter test test/widget` (205/205 passing).
+
+**Team modifications:** None.
+
+**Lessons learned:** Separating `ApplicationGameHarness` from `GameTestHarness` and keeping `SavedSession` helpers on `SessionMother` rather than domain variant mothers prevents test support helpers from accidentally introducing outward Clean Architecture dependencies across `test/domain/` and `test/application/`. Additionally, providing `startIsolatedGame()` avoids `StartGameUseCase`'s initial discard call from skewing `deleteCount` assertions in downstream use-case isolation tests.
