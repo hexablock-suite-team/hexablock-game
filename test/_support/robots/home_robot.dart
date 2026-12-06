@@ -32,10 +32,15 @@ final class HomeRobot {
     Locale? locale,
     ThemeMode? themeMode,
     bool settle = true,
+    bool skipTitleScreen = true,
   }) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          if (skipTitleScreen)
+            titleScreenDismissedProvider.overrideWith(
+              () => TitleScreenDismissedNotifier(initialValue: true),
+            ),
           progressRepositoryProvider.overrideWithValue(progressRepository),
           savedSessionRepositoryProvider.overrideWithValue(
             savedSessionRepository ?? FakeSavedSessionRepository(),

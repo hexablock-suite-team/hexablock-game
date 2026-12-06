@@ -357,4 +357,19 @@ class AppLocalizationsEs extends AppLocalizations {
   String hudRemainingStarsLabel(int stars, int maxStars) {
     return '$stars de $maxStars estrellas restantes';
   }
+
+  @override
+  String get titleEyebrow => 'La colección de puzles hexagonales';
+
+  @override
+  String get titleHeadline => 'HEXA';
+
+  @override
+  String get titleSubheadline => 'SUITE';
+
+  @override
+  String get titlePlayAction => 'Jugar';
+
+  @override
+  String get titleFooterTagline => 'Tu próximo puzle empieza aquí';
 }
