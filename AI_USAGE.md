@@ -2,7 +2,7 @@
 
 **Repository:** hexablock-game — HexaBlock Suite Game (Flutter client)
 **Course:** Desarrollo de Software NRC 15671
-**Last updated:** 2026-12-03
+**Last updated:** 2026-12-05
 
 ---
 
@@ -35,6 +35,7 @@
 | Antigravity             | Gemini 4 Neon (High) | Diagnose and fix progressive gameplay lag across all three variants on Android/Web (`AudioplayersAudioService` `FramePositionUpdater` callback leak & `SoundPoolPlayer` LRU reuse, SQLite WAL mode, and hex board/label paint optimizations) with regression tests. |
 | Antigravity             | Gemini 4 Neon (High) | Implement Issue #47 infrastructure-only UI/UX redesign (forest-green/mint theme & tokens, redesigned Home menu with per-variant cold accents & hex emblems, clean Game AppBar + shared action bar, borderless Hexa Fit Par HUD & live stars, board contrast, tap-to-select + rotate bar, and carousel piece pool) with TDD and two-axis code review. |
 | Antigravity             | Gemini 4 Neon (High) | Plan and implement infrastructure-only UI polish for endless score bars (`HudMetricColumn`, always-visible Hexa Lines streak & borderless tray, highlighted Hexa Merge target), Victory/Game Over/Pause modals (`GameModalCard`, centered metric cards, rounded-rectangle buttons, side-by-side Fit Retry/Levels), and consistent Home-aligned `HexaAppBar` margins across Settings, Level List, and Game screens. |
+| Antigravity             | Gemini 4 Neon (High) | Run `/grill-me` design interview and implement launch `TitleScreen` and `HomeEntryScreen` entry gate (animated radius-3 hex hero, light/dark theme and EN/ES persistence loading gate, dynamic variant strip, in-memory session dismissal, and widget tests). |
 
 ---
 
@@ -532,3 +533,21 @@
 **Team modifications:** During plan reviews and iterations, the team removed the Home card mode tag and in-progress highlight (`db4b02f`), confirmed `×1`/`×2` streak notation with the flame icon appearing from `×2` onwards, requested centering the endless score bar further inward from screen borders, chose bare unchanged trophy/flag/pause icons (Option A), requested red over-par highlights on the Level Victory modal, and opted to omit modal subtitles.
 
 **Lessons learned:** Keeping `_GameTerminalOverlay` and `_GamePauseMenu` inside `GameScreen`'s play-area `Stack` preserves AppBar Settings access and non-blocking warning banner visibility (`game_settings_test.dart`, `game_over_overlay_test.dart`) while maintaining full board concealment on pause (`UC-007`). Sharing `HexaAppBar` across Settings, Level List, and Game screens keeps `find.byType(AppBar)` contracts intact while aligning the Settings gear and Back button to the exact `(20px, 24px)` inset of `HomeScreen`.
+
+### Entry 026 — Launch title screen and in-memory entry gate
+
+**Task:** Present a launch title screen matching the provided mockup as the app's entry point before `HomeScreen`, keeping EN/ES localization and light/dark theme loaded from local persistence, dismissing the title screen for the rest of the app's in-memory lifetime once the player presses Play, and keeping code changes scoped to `lib/infrastructure/` (plus `lib/l10n/` ARB keys and widget tests).
+
+**Session Prompts (paraphrase):** Run `/grill-me` with the reference mockup image to clarify localization scope, light/dark theming, dynamic variant strip, programmatic hex hero with a bottom-left to top-right cell pop-in entrance, startup preferences loading gate, button styling, and existing widget test compatibility; then implement the agreed plan.
+
+**Result obtained:**
+- **Localization (`lib/l10n/app_en.arb`, `lib/l10n/app_es.arb`, regenerated `app_localizations*.dart`):** Added `titleEyebrow`, `titleHeadline`, `titleSubheadline`, `titlePlayAction`, and `titleFooterTagline` in English and Spanish.
+- **Launch UI & Entry Gate (`lib/infrastructure/ui/home/title_screen.dart`, `lib/infrastructure/ui/home/home_entry_screen.dart`, `lib/infrastructure/di/providers.dart`, `lib/infrastructure/app.dart`):**
+  - Added app-lifetime in-memory `titleScreenDismissedProvider` (`TitleScreenDismissedNotifier`) so once dismissed, the title screen never reappears until the app process restarts.
+  - Built `TitleScreen` with a programmatic radius-3 pointy-top hex centerpiece (`CustomPaint` reusing `HexGeometry` and `HexaPalette`) animating cells from bottom-left to top-right (`~850ms` one-shot wave with `easeOutBack` pop-in, reduced-motion support, and immediately tappable Play CTA), dynamic variant strip from `GameVariantRegistry` + `VariantUiRegistry` (`LINES · MERGE · FIT`), `SoundCue.uiTap` feedback, responsive layout, and Light/Dark theme adaptation.
+  - Built `HomeEntryScreen` wired into `MainApp.home` to hold rendering until `settingsControllerProvider` finishes loading persisted preferences (preventing theme/locale flicker) and fade smoothly into `HomeScreen` on Play.
+- **Tests & Verification:** Updated `HomeRobot` (`skipTitleScreen: true` default) and `GameRobot` to preserve focus in existing Home/Game/Settings tests, and added `test/widget/title_screen_test.dart` (10 widget tests covering cold boot, persisted ES/EN + Light/Dark gating, audio cue, non-returnable transition across Settings changes, fresh process reset, mid-animation tap, reduced motion, custom variant registry, and compact/wide viewports). Verified `python3 tool/check_architecture.py`, `flutter analyze` (`No issues found!`), and `flutter test` (all 679 tests passing).
+
+**Team modifications:** During `/grill-me`, confirmed adding EN/ES keys to `lib/l10n/`, adapting fully to `AppTheme.light()`, populating the variant strip dynamically from `GameVariantRegistry`, and animating each hex cell with a brief bottom-left to top-right pop-in.
+
+**Lessons learned:** Gating `TitleScreen` behind `settingsControllerProvider.select((s) => s.isLoading)` only when `!dismissed` avoids first-frame theme/locale flicker on cold boot while preserving immediate `HomeScreen` mounting for existing widget tests that pump with `settle: false`.

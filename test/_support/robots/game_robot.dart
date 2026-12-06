@@ -47,6 +47,9 @@ final class GameRobot {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          titleScreenDismissedProvider.overrideWith(
+            () => TitleScreenDismissedNotifier(initialValue: true),
+          ),
           progressRepositoryProvider.overrideWithValue(progressRepository),
           savedSessionRepositoryProvider.overrideWithValue(
             savedSessionRepository ?? FakeSavedSessionRepository(),

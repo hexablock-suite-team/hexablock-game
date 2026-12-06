@@ -479,5 +479,25 @@
         "type": "int"
       }
     }
+  },
+  "titleEyebrow": "The hexagonal puzzle collection",
+  "@titleEyebrow": {
+    "description": "Small uppercase eyebrow tagline shown at the top of the app title screen."
+  },
+  "titleHeadline": "HEXA",
+  "@titleHeadline": {
+    "description": "Primary large wordmark line shown on the app title screen."
+  },
+  "titleSubheadline": "SUITE",
+  "@titleSubheadline": {
+    "description": "Secondary tracked-out wordmark line shown below the title headline on the app title screen."
+  },
+  "titlePlayAction": "Play game",
+  "@titlePlayAction": {
+    "description": "Primary call-to-action button label on the app title screen."
+  },
+  "titleFooterTagline": "Your next puzzle starts here",
+  "@titleFooterTagline": {
+    "description": "Subtle caption shown below the Play button on the app title screen."
   }
 }

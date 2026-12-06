@@ -259,6 +259,29 @@ final audioServiceProvider = Provider<IAudioService>((ref) {
 final settingsControllerProvider =
     NotifierProvider<SettingsNotifier, SettingsViewState>(SettingsNotifier.new);
 
+/// In-memory app-lifetime flag tracking whether the launch title screen has
+/// been dismissed. Stays `true` until the app process restarts; override in
+/// widget tests that start directly on [HomeScreen].
+final titleScreenDismissedProvider =
+    NotifierProvider<TitleScreenDismissedNotifier, bool>(
+      TitleScreenDismissedNotifier.new,
+    );
+
+final class TitleScreenDismissedNotifier extends Notifier<bool> {
+  final bool initialValue;
+
+  TitleScreenDismissedNotifier({this.initialValue = false});
+
+  @override
+  bool build() => initialValue;
+
+  /// Marks the launch title screen as dismissed for the remainder of the app
+  /// process lifetime.
+  void dismiss() {
+    state = true;
+  }
+}
+
 final class SettingsNotifier extends Notifier<SettingsViewState> {
   late SettingsViewModel _viewModel;
 
