@@ -55,6 +55,9 @@ final class SettingsRobot {
 
   Finder get signInButton => find.byKey(const Key('settings_sign_in_button'));
 
+  Finder get createAccountButton =>
+      find.byKey(const Key('settings_create_account_button'));
+
   Finder get accountUsername =>
       find.byKey(const Key('settings_account_username'));
 
@@ -89,6 +92,12 @@ final class SettingsRobot {
   Future<void> tapSignIn() async {
     await _scrollIntoViewIfNeeded(signInButton);
     await tester.tap(signInButton);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapCreateAccount() async {
+    await _scrollIntoViewIfNeeded(createAccountButton);
+    await tester.tap(createAccountButton);
     await tester.pumpAndSettle();
   }
 

@@ -890,6 +890,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Account settings'**
   String get homeIdentityAccountTooltip;
+
+  /// Screen title for the Create Account registration screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Create account'**
+  String get createAccountTitle;
+
+  /// Introductory subtitle shown above the Create Account registration form.
+  ///
+  /// In en, this message translates to:
+  /// **'Create an account to back up your progress and play across devices.'**
+  String get createAccountSubtitle;
+
+  /// Input field label for the player's public username on Create Account.
+  ///
+  /// In en, this message translates to:
+  /// **'Username'**
+  String get usernameLabel;
+
+  /// Placeholder hint for the username field on Create Account.
+  ///
+  /// In en, this message translates to:
+  /// **'PlayerOne'**
+  String get usernameHint;
+
+  /// Input field label for the player's email address on Create Account.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get emailLabel;
+
+  /// Placeholder hint for the email field on Create Account.
+  ///
+  /// In en, this message translates to:
+  /// **'you@example.com'**
+  String get emailHint;
+
+  /// Helper hint explaining the minimum password length on Create Account.
+  ///
+  /// In en, this message translates to:
+  /// **'At least 8 characters'**
+  String get passwordRegisterHelper;
+
+  /// Prompt shown next to the Sign In link on the Create Account screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Already have an account?'**
+  String get alreadyHaveAccountPrompt;
+
+  /// Validation error shown when the username field is empty on Create Account.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a username.'**
+  String get validationUsernameRequired;
+
+  /// Validation error shown when the email field is empty on Create Account.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your email address.'**
+  String get validationEmailRequired;
+
+  /// Validation error shown when the email field does not match a valid email format.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid email address.'**
+  String get validationEmailInvalid;
+
+  /// Validation error shown when the registration password is shorter than 8 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Password must be at least 8 characters.'**
+  String get validationPasswordTooShort;
+
+  /// Localized conflict message shown on HTTP 409 when the email is already registered.
+  ///
+  /// In en, this message translates to:
+  /// **'That email address is already registered. Try another email or sign in.'**
+  String get authDuplicateEmailError;
+
+  /// Localized conflict message shown on HTTP 409 when the username is already taken.
+  ///
+  /// In en, this message translates to:
+  /// **'That username is already taken. Choose a different username.'**
+  String get authDuplicateUsernameError;
+
+  /// Localized conflict message shown on HTTP 409 when the server does not specify which field conflicted.
+  ///
+  /// In en, this message translates to:
+  /// **'An account with that email or username already exists.'**
+  String get authDuplicateAccountError;
+
+  /// Localized validation notice shown when the server rejects registration input with HTTP 400.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your username, email, and password and try again.'**
+  String get authRegisterValidationError;
+
+  /// Generic fallback error message for unexpected account registration failures.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not create your account right now. Please try again.'**
+  String get authRegisterUnexpectedError;
+
+  /// Confirmation message shown after successfully creating a new account.
+  ///
+  /// In en, this message translates to:
+  /// **'Account created! Welcome, {username}.'**
+  String registerSuccessMessage(String username);
 }
 
 class _AppLocalizationsDelegate

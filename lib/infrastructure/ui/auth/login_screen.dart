@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hexa/adapters/adapters.dart';
 import 'package:hexa/application/application.dart';
 import 'package:hexa/infrastructure/di/providers.dart';
+import 'package:hexa/infrastructure/ui/auth/auth_notice_banner.dart';
+import 'package:hexa/infrastructure/ui/auth/register_screen.dart';
 import 'package:hexa/infrastructure/ui/widgets/hexa_app_bar.dart';
 import 'package:hexa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
@@ -62,18 +64,16 @@ final class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
-  void _handleCreateAccount(AppLocalizations l10n) {
+  void _handleCreateAccount() {
     unawaited(ref.read(audioServiceProvider).playSafely(SoundCue.uiTap));
     final callback = widget.onCreateAccount;
     if (callback != null) {
       callback();
       return;
     }
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(l10n.createAccountUnavailableMessage)),
-      );
+    Navigator.of(context).pushReplacement<void, void>(
+      MaterialPageRoute<void>(builder: (_) => const RegisterScreen()),
+    );
   }
 
   @override
@@ -146,7 +146,7 @@ final class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                       const SizedBox(height: 20),
                       if (failureBannerText != null) ...[
-                        _AuthNoticeBanner(
+                        AuthNoticeBanner(
                           key: const Key('login_error_banner'),
                           message: failureBannerText,
                           isConnectivityNotice: isConnectivityNotice,
@@ -267,7 +267,7 @@ final class _LoginScreenState extends ConsumerState<LoginScreen> {
                             key: const Key('login_create_account_button'),
                             onPressed: state.isSubmitting
                                 ? null
-                                : () => _handleCreateAccount(l10n),
+                                : _handleCreateAccount,
                             child: Text(l10n.createAccountAction),
                           ),
                         ],
@@ -278,54 +278,6 @@ final class _LoginScreenState extends ConsumerState<LoginScreen> {
               ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-final class _AuthNoticeBanner extends StatelessWidget {
-  final String message;
-  final bool isConnectivityNotice;
-
-  const _AuthNoticeBanner({
-    super.key,
-    required this.message,
-    required this.isConnectivityNotice,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final background = isConnectivityNotice
-        ? colors.secondaryContainer
-        : colors.errorContainer;
-    final foreground = isConnectivityNotice
-        ? colors.onSecondaryContainer
-        : colors.onErrorContainer;
-    final icon = isConnectivityNotice
-        ? Icons.cloud_off_rounded
-        : Icons.error_outline_rounded;
-
-    return Material(
-      color: background,
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, color: foreground, size: 20),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                message,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodyMedium?.copyWith(color: foreground),
-              ),
-            ),
-          ],
         ),
       ),
     );

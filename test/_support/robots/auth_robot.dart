@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hexa/application/application.dart';
 import 'package:hexa/infrastructure/ui/auth/login_screen.dart';
+import 'package:hexa/infrastructure/ui/auth/register_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'home_robot.dart';
@@ -60,8 +61,108 @@ final class AuthRobot {
   Finder get createAccountButton =>
       find.byKey(const Key('login_create_account_button'));
 
+  Finder get registerScreen => find.byType(RegisterScreen);
+
+  Finder get registerBackButton =>
+      find.byKey(const Key('register_back_button'));
+
+  Finder get registerUsernameField =>
+      find.byKey(const Key('register_username_field'));
+
+  Finder get registerEmailField =>
+      find.byKey(const Key('register_email_field'));
+
+  Finder get registerPasswordField =>
+      find.byKey(const Key('register_password_field'));
+
+  Finder get registerPasswordVisibilityToggle =>
+      find.byKey(const Key('register_password_visibility_toggle'));
+
+  Finder get registerErrorBanner =>
+      find.byKey(const Key('register_error_banner'));
+
+  Finder get registerSubmitButton =>
+      find.byKey(const Key('register_submit_button'));
+
+  Finder get registerContinueAsGuestButton =>
+      find.byKey(const Key('register_continue_as_guest_button'));
+
+  Finder get registerSignInButton =>
+      find.byKey(const Key('register_sign_in_button'));
+
   Future<void> openLoginFromHome() async {
     await home.tapPlayerIdentity();
+  }
+
+  Future<void> tapCreateAccountFromLogin() async {
+    await Scrollable.ensureVisible(
+      tester.element(createAccountButton),
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+    );
+    await tester.pump();
+    await tester.tap(createAccountButton);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapSignInFromRegister() async {
+    await Scrollable.ensureVisible(
+      tester.element(registerSignInButton),
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+    );
+    await tester.pump();
+    await tester.tap(registerSignInButton);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> enterRegisterUsername(String text) async {
+    await tester.enterText(registerUsernameField, text);
+    await tester.pump();
+  }
+
+  Future<void> enterRegisterEmail(String text) async {
+    await tester.enterText(registerEmailField, text);
+    await tester.pump();
+  }
+
+  Future<void> enterRegisterPassword(String text) async {
+    await tester.enterText(registerPasswordField, text);
+    await tester.pump();
+  }
+
+  Future<void> tapRegisterSubmit({bool settle = true}) async {
+    await Scrollable.ensureVisible(
+      tester.element(registerSubmitButton),
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+    );
+    await tester.pump();
+    await tester.tap(registerSubmitButton);
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump();
+    }
+  }
+
+  Future<void> tapRegisterContinueAsGuest() async {
+    await Scrollable.ensureVisible(
+      tester.element(registerContinueAsGuestButton),
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+    );
+    await tester.pump();
+    await tester.tap(registerContinueAsGuestButton);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> register({
+    required String username,
+    required String email,
+    required String password,
+    bool settle = true,
+  }) async {
+    await enterRegisterUsername(username);
+    await enterRegisterEmail(email);
+    await enterRegisterPassword(password);
+    await tapRegisterSubmit(settle: settle);
   }
 
   Future<void> enterIdentifier(String text) async {
