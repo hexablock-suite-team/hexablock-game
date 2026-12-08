@@ -29,6 +29,8 @@ final class HomeRobot {
     IProgressSyncApiClient? progressSyncApiClient,
     IConnectivityMonitor? connectivityMonitor,
     ISavedSessionRepository? savedSessionRepository,
+    Map<String, Map<String, SavedSession<Object?>>>?
+    initialSavedSessionsByProfile,
     IPreferencesRepository? preferencesRepository,
     IAudioService? audioService,
     GameVariantRegistry? registry,
@@ -78,6 +80,7 @@ final class HomeRobot {
           else
             savedSessionRepositoryProvider.overrideWith(
               (ref) => InMemorySavedSessionRepository(
+                initialByProfile: initialSavedSessionsByProfile,
                 activeProfileId: () =>
                     ref.read(authControllerProvider).activeProfileId,
               ),

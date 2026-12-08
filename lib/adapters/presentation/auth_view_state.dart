@@ -28,6 +28,7 @@ final class AuthViewState {
   final bool isSyncReachable;
   final int pendingSyncCount;
   final int progressSyncRevision;
+  final bool isSigningOut;
 
   const AuthViewState({
     this.session,
@@ -38,6 +39,7 @@ final class AuthViewState {
     this.isSyncReachable = false,
     this.pendingSyncCount = 0,
     this.progressSyncRevision = 0,
+    this.isSigningOut = false,
   });
 
   factory AuthViewState.initial() => const AuthViewState(isRestoring: true);
@@ -77,6 +79,7 @@ final class AuthViewState {
     bool? isSyncReachable,
     int? pendingSyncCount,
     int? progressSyncRevision,
+    bool? isSigningOut,
   }) {
     return AuthViewState(
       session: clearSession ? null : (session ?? this.session),
@@ -87,6 +90,7 @@ final class AuthViewState {
       isSyncReachable: isSyncReachable ?? this.isSyncReachable,
       pendingSyncCount: pendingSyncCount ?? this.pendingSyncCount,
       progressSyncRevision: progressSyncRevision ?? this.progressSyncRevision,
+      isSigningOut: isSigningOut ?? this.isSigningOut,
     );
   }
 
@@ -101,7 +105,8 @@ final class AuthViewState {
           other.syncStatus == syncStatus &&
           other.isSyncReachable == isSyncReachable &&
           other.pendingSyncCount == pendingSyncCount &&
-          other.progressSyncRevision == progressSyncRevision;
+          other.progressSyncRevision == progressSyncRevision &&
+          other.isSigningOut == isSigningOut;
 
   @override
   int get hashCode => Object.hash(
@@ -113,6 +118,7 @@ final class AuthViewState {
     isSyncReachable,
     pendingSyncCount,
     progressSyncRevision,
+    isSigningOut,
   );
 
   @override
@@ -121,5 +127,6 @@ final class AuthViewState {
       'isRestoring: $isRestoring, restoreFailed: $restoreFailed, '
       'sessionExpired: $sessionExpired, syncStatus: $syncStatus, '
       'isOnline: $isOnline, pendingSyncCount: $pendingSyncCount, '
-      'progressSyncRevision: $progressSyncRevision)';
+      'progressSyncRevision: $progressSyncRevision, '
+      'isSigningOut: $isSigningOut)';
 }

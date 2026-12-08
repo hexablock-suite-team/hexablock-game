@@ -159,5 +159,10 @@
   "syncStatusPending": "Progreso pendiente de sincronizar",
   "syncStatusOfflinePending": "Sin conexión — progreso pendiente de sincronizar",
   "syncStatusOffline": "Sin conexión — no se pudo conectar con el servidor",
-  "syncStatusNotSynced": "Listo para sincronizar"
+  "syncStatusNotSynced": "Listo para sincronizar",
+  "signOutAction": "Cerrar sesión",
+  "signOutUnsyncedTitle": "Progreso sin sincronizar",
+  "signOutUnsyncedMessage": "Tienes progreso sin sincronizar que no se pudo subir sin conexión. ¿Cerrar sesión de todas formas? El progreso local de tu cuenta permanecerá en este dispositivo hasta que vuelvas a iniciar sesión.",
+  "cancelAction": "Cancelar",
+  "signOutAnywayAction": "Cerrar sesión igualmente"
 }

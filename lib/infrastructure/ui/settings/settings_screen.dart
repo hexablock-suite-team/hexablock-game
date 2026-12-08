@@ -270,7 +270,14 @@ final class _AccountSettingsCard extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 12),
-              _SignedInAccountSyncControls(authState: authState),
+              _SignedInAccountSyncControls(
+                authState: authState,
+                onSignedOut: () {
+                  if (context.mounted) {
+                    Navigator.of(context).popUntil((route) => route.isFirst);
+                  }
+                },
+              ),
             ],
           ],
         ),
@@ -281,8 +288,12 @@ final class _AccountSettingsCard extends ConsumerWidget {
 
 final class _SignedInAccountSyncControls extends ConsumerStatefulWidget {
   final AuthViewState authState;
+  final VoidCallback onSignedOut;
 
-  const _SignedInAccountSyncControls({required this.authState});
+  const _SignedInAccountSyncControls({
+    required this.authState,
+    required this.onSignedOut,
+  });
 
   @override
   ConsumerState<_SignedInAccountSyncControls> createState() =>
@@ -375,7 +386,7 @@ final class _SignedInAccountSyncControlsState
           children: [
             FilledButton.tonalIcon(
               key: const Key('settings_sync_now_button'),
-              onPressed: authState.isSyncing
+              onPressed: authState.isSyncing || authState.isSigningOut
                   ? null
                   : () {
                       unawaited(
@@ -392,9 +403,86 @@ final class _SignedInAccountSyncControlsState
               icon: const Icon(Icons.sync_rounded, size: 18),
               label: Text(l10n.syncNowAction),
             ),
+            OutlinedButton.icon(
+              key: const Key('settings_sign_out_button'),
+              onPressed: authState.isSyncing || authState.isSigningOut
+                  ? null
+                  : () => _handleSignOut(context),
+              icon: authState.isSigningOut
+                  ? SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: colors.primary,
+                      ),
+                    )
+                  : const Icon(Icons.logout_rounded, size: 18),
+              label: Text(l10n.signOutAction),
+            ),
           ],
         ),
       ],
+    );
+  }
+
+  Future<void> _handleSignOut(BuildContext context) async {
+    unawaited(ref.read(audioServiceProvider).playSafely(SoundCue.uiTap));
+    final notifier = ref.read(authControllerProvider.notifier);
+    final onSignedOut = widget.onSignedOut;
+    final outcome = await notifier.logout();
+    if (outcome == null) {
+      return;
+    }
+
+    if (outcome.isSignedOut) {
+      onSignedOut();
+      return;
+    }
+
+    if (outcome.requiresConfirmation && mounted && context.mounted) {
+      final confirmed = await _showUnsyncedSignOutDialog(context);
+      if (confirmed != true || !mounted) {
+        return;
+      }
+      final forced = await notifier.logout(force: true);
+      if (forced != null && forced.isSignedOut) {
+        onSignedOut();
+      }
+    }
+  }
+
+  Future<bool?> _showUnsyncedSignOutDialog(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        key: const Key('sign_out_unsynced_dialog'),
+        title: Text(l10n.signOutUnsyncedTitle),
+        content: Text(l10n.signOutUnsyncedMessage),
+        actions: [
+          OutlinedButton(
+            key: const Key('sign_out_cancel_button'),
+            onPressed: () {
+              unawaited(
+                ref.read(audioServiceProvider).playSafely(SoundCue.uiTap),
+              );
+              Navigator.of(dialogContext).pop(false);
+            },
+            child: Text(l10n.cancelAction),
+          ),
+          FilledButton(
+            key: const Key('sign_out_confirm_button'),
+            onPressed: () {
+              unawaited(
+                ref.read(audioServiceProvider).playSafely(SoundCue.uiTap),
+              );
+              Navigator.of(dialogContext).pop(true);
+            },
+            child: Text(l10n.signOutAnywayAction),
+          ),
+        ],
+      ),
     );
   }
 }

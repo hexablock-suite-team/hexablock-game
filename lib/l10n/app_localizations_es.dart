@@ -543,4 +543,20 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get syncStatusNotSynced => 'Listo para sincronizar';
+
+  @override
+  String get signOutAction => 'Cerrar sesión';
+
+  @override
+  String get signOutUnsyncedTitle => 'Progreso sin sincronizar';
+
+  @override
+  String get signOutUnsyncedMessage =>
+      'Tienes progreso sin sincronizar que no se pudo subir sin conexión. ¿Cerrar sesión de todas formas? El progreso local de tu cuenta permanecerá en este dispositivo hasta que vuelvas a iniciar sesión.';
+
+  @override
+  String get cancelAction => 'Cancelar';
+
+  @override
+  String get signOutAnywayAction => 'Cerrar sesión igualmente';
 }

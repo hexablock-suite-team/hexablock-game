@@ -11,12 +11,20 @@ final class InMemorySavedSessionRepository implements ISavedSessionRepository {
 
   InMemorySavedSessionRepository({
     Map<String, SavedSession<Object?>>? initial,
+    Map<String, Map<String, SavedSession<Object?>>>? initialByProfile,
     String Function()? activeProfileId,
   }) : _activeProfileId = activeProfileId ?? _defaultProfileId {
     if (initial != null && initial.isNotEmpty) {
       _byProfile[ProfileIds.guest] = Map<String, SavedSession<Object?>>.of(
         initial,
       );
+    }
+    if (initialByProfile != null) {
+      for (final entry in initialByProfile.entries) {
+        _byProfile[entry.key] = Map<String, SavedSession<Object?>>.of(
+          entry.value,
+        );
+      }
     }
   }
 

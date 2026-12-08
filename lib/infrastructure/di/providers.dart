@@ -227,6 +227,16 @@ final registerUseCaseProvider = Provider<RegisterUseCase>((ref) {
   );
 });
 
+/// Generic use case signing out the active **Account** with pre-logout cloud
+/// sync and offline unsynced confirmation (`UC-014`, `BR-G5`, `ADR-0012`).
+final logoutUseCaseProvider = Provider<LogoutUseCase>((ref) {
+  return LogoutUseCase(
+    authSessionRepository: ref.watch(authSessionRepositoryProvider),
+    profileProgressStore: ref.watch(profileProgressStoreProvider),
+    syncProgressUseCase: ref.watch(syncProgressUseCaseProvider),
+  );
+});
+
 /// Screen-scoped Riverpod 3.x adapter bridging the Flutter-free
 /// [LoginViewModel] (`UC-013`, `ADR-0003`, `ADR-0012`).
 final loginControllerProvider =
@@ -477,6 +487,9 @@ final class AuthNotifier extends Notifier<AuthViewState> {
   AuthViewState build() {
     _viewModel = AuthViewModel(
       restoreAuthSessionUseCase: ref.watch(restoreAuthSessionUseCaseProvider),
+      logoutUseCase: _LazyUseCase<LogoutInput, LogoutOutput>(
+        () => ref.read(logoutUseCaseProvider),
+      ),
       profileProgressStore: _LazyProfileProgressStore(
         () => ref.read(profileProgressStoreProvider),
       ),
@@ -540,6 +553,21 @@ final class AuthNotifier extends Notifier<AuthViewState> {
 
   /// Runs manual or reactive cloud **Progress** synchronization (`UC-016`).
   Future<SyncProgressOutput?> syncProgress() => _viewModel.syncProgress();
+
+  /// Signs out the active **Account**, syncing pending **Progress** first when
+  /// [force] is `false` (`UC-014`, `AC-014-1`, `UC-014 A1`).
+  Future<LogoutOutput?> logout({bool force = false}) =>
+      _viewModel.logout(force: force);
+}
+
+final class _LazyUseCase<TInput, TOutput>
+    implements IUseCase<TInput, TOutput> {
+  final IUseCase<TInput, TOutput> Function() _resolve;
+
+  const _LazyUseCase(this._resolve);
+
+  @override
+  Future<TOutput> call(TInput input) => _resolve()(input);
 }
 
 final class _LazyProfileProgressStore implements IProfileProgressStore {
