@@ -1058,6 +1058,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ready to sync'**
   String get syncStatusNotSynced;
+
+  /// Button label signing out the active account from the Settings Account card.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get signOutAction;
+
+  /// Dialog title warning that unsynced progress could not be uploaded before signing out offline.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsynced progress'**
+  String get signOutUnsyncedTitle;
+
+  /// Dialog message asking the player to confirm offline sign-out when unsynced progress remains.
+  ///
+  /// In en, this message translates to:
+  /// **'You have unsynced progress that could not be uploaded while offline. Sign out anyway? Your account\'s local progress will stay on this device until you sign back in.'**
+  String get signOutUnsyncedMessage;
+
+  /// Secondary dialog button label canceling an action.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cancelAction;
+
+  /// Primary dialog button label confirming offline sign-out despite unsynced progress.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out anyway'**
+  String get signOutAnywayAction;
 }
 
 class _AppLocalizationsDelegate

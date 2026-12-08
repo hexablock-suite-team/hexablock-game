@@ -541,4 +541,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncStatusNotSynced => 'Ready to sync';
+
+  @override
+  String get signOutAction => 'Sign out';
+
+  @override
+  String get signOutUnsyncedTitle => 'Unsynced progress';
+
+  @override
+  String get signOutUnsyncedMessage =>
+      'You have unsynced progress that could not be uploaded while offline. Sign out anyway? Your account\'s local progress will stay on this device until you sign back in.';
+
+  @override
+  String get cancelAction => 'Cancel';
+
+  @override
+  String get signOutAnywayAction => 'Sign out anyway';
 }
