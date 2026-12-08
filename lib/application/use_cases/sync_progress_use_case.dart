@@ -148,45 +148,70 @@ final class SyncProgressUseCase
             progress: merged,
           );
           final canonical = merged.merge(serverMerged);
+          final latestLocal =
+              (await _profileProgressStore.getAllForProfile(profileId))[gameId];
+          final safeToPersist = latestLocal == null
+              ? canonical
+              : latestLocal.merge(canonical);
+          final hasNewerLocalWrite = safeToPersist != canonical;
           await _profileProgressStore.saveForProfile(
             profileId,
-            canonical,
-            pendingSync: false,
+            safeToPersist,
+            pendingSync: hasNewerLocalWrite,
           );
-          await _profileProgressStore.markSynced(profileId, gameId);
+          if (!hasNewerLocalWrite) {
+            await _profileProgressStore.markSynced(profileId, gameId);
+          }
           syncedGameCount += 1;
-          if (local != canonical) {
+          if (local != safeToPersist) {
             updatedLocalCount += 1;
           }
         } on SessionExpiredException {
           rethrow;
         } on NetworkUnavailableException {
+          final latestLocal =
+              (await _profileProgressStore.getAllForProfile(profileId))[gameId];
+          final safeToPersist = latestLocal == null
+              ? merged
+              : latestLocal.merge(merged);
           await _profileProgressStore.saveForProfile(
             profileId,
-            merged,
+            safeToPersist,
             pendingSync: true,
           );
-          if (local != merged) {
+          if (local != safeToPersist) {
             updatedLocalCount += 1;
           }
           encounteredOffline = true;
         } on ApiValidationException {
+          final latestLocal =
+              (await _profileProgressStore.getAllForProfile(profileId))[gameId];
+          final safeToPersist = latestLocal == null
+              ? merged
+              : latestLocal.merge(merged);
           await _profileProgressStore.saveForProfile(
             profileId,
-            merged,
+            safeToPersist,
             pendingSync: true,
           );
-          if (local != merged) {
+          if (local != safeToPersist) {
             updatedLocalCount += 1;
           }
           encounteredValidationFailure = true;
         }
       } else if (local != merged) {
-        // Remote holds strictly higher progress (`UC-016 A1`): persist locally.
+        // Remote holds strictly higher progress (`UC-016 A1`): persist locally
+        // while preserving any newer local write made during fetch (`BR-G3`).
+        final latestLocal =
+            (await _profileProgressStore.getAllForProfile(profileId))[gameId];
+        final safeToPersist = latestLocal == null
+            ? merged
+            : latestLocal.merge(merged);
+        final hasNewerLocalWrite = safeToPersist != merged;
         await _profileProgressStore.saveForProfile(
           profileId,
-          merged,
-          pendingSync: false,
+          safeToPersist,
+          pendingSync: hasNewerLocalWrite,
         );
         syncedGameCount += 1;
         updatedLocalCount += 1;
