@@ -41,6 +41,8 @@ export 'presentation/home_view_state.dart';
 export 'presentation/level_list_view_model.dart';
 export 'presentation/login_view_model.dart';
 export 'presentation/login_view_state.dart';
+export 'presentation/register_view_model.dart';
+export 'presentation/register_view_state.dart';
 export 'presentation/settings_view_model.dart';
 export 'presentation/settings_view_state.dart';
 export 'presentation/variant_presenter.dart';
