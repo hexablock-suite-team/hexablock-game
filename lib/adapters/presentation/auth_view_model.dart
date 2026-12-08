@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:hexa/application/application.dart';
 
 import 'auth_view_state.dart';
@@ -5,15 +7,23 @@ import 'auth_view_state.dart';
 /// Listener callback invoked whenever [AuthViewModel.state] changes.
 typedef AuthStateListener = void Function(AuthViewState state);
 
-/// Flutter-free ViewModel holding the active [AuthSession] and startup
-/// restoration lifecycle (`ADR-0003`, `ADR-0012`, `UC-015`).
+/// Flutter-free ViewModel holding the active [AuthSession], startup
+/// restoration lifecycle, and cloud **Progress** sync status (`ADR-0003`,
+/// `ADR-0012`, `UC-014 A2`, `UC-015`, `UC-016`).
 final class AuthViewModel {
   final IUseCase<NoParams, RestoreAuthSessionOutput> _restoreAuthSessionUseCase;
+  final IUseCase<NoParams, SyncProgressOutput>? _syncProgressUseCase;
+  final IProfileProgressStore? _profileProgressStore;
   final List<AuthStateListener> _listeners = <AuthStateListener>[];
   AuthViewState _state = AuthViewState.initial();
   int _mutationEpoch = 0;
 
-  AuthViewModel({required this._restoreAuthSessionUseCase});
+  AuthViewModel({
+    required this._restoreAuthSessionUseCase,
+    IUseCase<NoParams, SyncProgressOutput>? syncProgressUseCase,
+    IProfileProgressStore? profileProgressStore,
+  }) : _syncProgressUseCase = syncProgressUseCase,
+       _profileProgressStore = profileProgressStore;
 
   AuthViewState get state => _state;
 
@@ -39,19 +49,41 @@ final class AuthViewModel {
       _setState(_state.copyWith(isRestoring: false));
       return _state;
     }
+
+    var pendingCount = 0;
+    final restoredSession = output.session;
+    if (restoredSession != null && _profileProgressStore != null) {
+      try {
+        final pending = await _profileProgressStore.getPendingSync(
+          restoredSession.account.id,
+        );
+        pendingCount = pending.length;
+      } on Object {
+        pendingCount = 0;
+      }
+    }
+    if (_mutationEpoch != epochAtStart) {
+      _setState(_state.copyWith(isRestoring: false));
+      return _state;
+    }
+
     _setState(
       AuthViewState(
-        session: output.session,
+        session: restoredSession,
         isRestoring: false,
         restoreFailed: output.loadFailed,
         sessionExpired: output.sessionExpired,
+        syncStatus: AuthSyncStatus.idle,
+        isSyncReachable: false,
+        pendingSyncCount: pendingCount,
+        progressSyncRevision: _state.progressSyncRevision,
       ),
     );
     return _state;
   }
 
   /// Sets [session] as the active authenticated session, switching the active
-  /// **Profile** to `session.account.id`.
+  /// **Profile** to `session.account.id` and refreshing pending sync count.
   void setAuthenticatedSession(AuthSession session) {
     _mutationEpoch += 1;
     _setState(
@@ -60,8 +92,13 @@ final class AuthViewModel {
         isRestoring: false,
         restoreFailed: false,
         sessionExpired: false,
+        syncStatus: AuthSyncStatus.idle,
+        isSyncReachable: false,
+        pendingSyncCount: 0,
+        progressSyncRevision: _state.progressSyncRevision,
       ),
     );
+    unawaited(refreshPendingSyncCount());
   }
 
   /// Clears the active [AuthSession], returning the active **Profile** to
@@ -74,6 +111,10 @@ final class AuthViewModel {
         isRestoring: false,
         restoreFailed: false,
         sessionExpired: sessionExpired,
+        syncStatus: AuthSyncStatus.idle,
+        isSyncReachable: false,
+        pendingSyncCount: 0,
+        progressSyncRevision: _state.progressSyncRevision,
       ),
     );
   }
@@ -84,6 +125,85 @@ final class AuthViewModel {
       return;
     }
     _setState(_state.copyWith(sessionExpired: false));
+  }
+
+  /// Reads the current number of `pending_sync` games for the signed-in
+  /// **Account** so Settings accurately reflects unsynced local changes.
+  Future<void> refreshPendingSyncCount() async {
+    final store = _profileProgressStore;
+    final session = _state.session;
+    if (store == null || session == null) {
+      return;
+    }
+    final epochAtStart = _mutationEpoch;
+    try {
+      final pending = await store.getPendingSync(session.account.id);
+      if (_mutationEpoch != epochAtStart || !_state.isAuthenticated) {
+        return;
+      }
+      _setState(_state.copyWith(pendingSyncCount: pending.length));
+    } on Object {
+      // Non-blocking best-effort indicator refresh.
+    }
+  }
+
+  /// Runs cloud **Progress** synchronization for the active authenticated
+  /// **Account** (`UC-016`), updating sync status, reachability, pending count,
+  /// and `progressSyncRevision` when local records change.
+  ///
+  /// Returns `null` when playing as Guest, when already syncing, when no sync
+  /// use case is configured, or when the session expires (`UC-014 A2`).
+  Future<SyncProgressOutput?> syncProgress() async {
+    final useCase = _syncProgressUseCase;
+    if (useCase == null || !_state.isAuthenticated || _state.isSyncing) {
+      return null;
+    }
+
+    final epochAtStart = _mutationEpoch;
+    _setState(_state.copyWith(syncStatus: AuthSyncStatus.syncing));
+
+    try {
+      final output = await useCase(const NoParams());
+      if (_mutationEpoch != epochAtStart) {
+        return output;
+      }
+      recordSyncResult(output);
+      return output;
+    } on SessionExpiredException {
+      if (_state.isAuthenticated || !_state.sessionExpired) {
+        clearSession(sessionExpired: true);
+      }
+      return null;
+    } on Object {
+      if (_mutationEpoch == epochAtStart && _state.isAuthenticated) {
+        _setState(
+          _state.copyWith(
+            syncStatus: AuthSyncStatus.offline,
+            isSyncReachable: false,
+          ),
+        );
+      }
+      return null;
+    }
+  }
+
+  /// Applies a completed [SyncProgressOutput] to [state], bumping
+  /// [AuthViewState.progressSyncRevision] whenever local **Progress** changed.
+  void recordSyncResult(SyncProgressOutput output) {
+    if (!_state.isAuthenticated) {
+      return;
+    }
+    final isSynced = output.status == SyncProgressStatus.synced;
+    _setState(
+      _state.copyWith(
+        syncStatus: isSynced ? AuthSyncStatus.synced : AuthSyncStatus.offline,
+        isSyncReachable: isSynced,
+        pendingSyncCount: output.pendingGameCount,
+        progressSyncRevision: output.didUpdateLocalProgress
+            ? _state.progressSyncRevision + 1
+            : _state.progressSyncRevision,
+      ),
+    );
   }
 
   void _setState(AuthViewState next) {

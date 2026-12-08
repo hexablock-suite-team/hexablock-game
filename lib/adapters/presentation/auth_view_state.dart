@@ -1,18 +1,43 @@
 import 'package:hexa/application/application.dart';
 
-/// Immutable app-wide authentication state exposed by [AuthViewModel]
-/// (`ADR-0003`, `ADR-0012`, `UC-015`).
+/// Cloud synchronization lifecycle state tracked by [AuthViewModel]
+/// (`UC-016`, `ADR-0003`, `ADR-0012`).
+enum AuthSyncStatus {
+  /// No synchronization has completed in the current session (or Guest mode).
+  idle,
+
+  /// A cloud synchronization attempt is currently in progress.
+  syncing,
+
+  /// The last synchronization succeeded and the backend is reachable.
+  synced,
+
+  /// The last synchronization failed offline or the backend is unconfigured
+  /// (`UC-016 E1`).
+  offline,
+}
+
+/// Immutable app-wide authentication and cloud-sync state exposed by
+/// [AuthViewModel] (`ADR-0003`, `ADR-0012`, `UC-015`, `UC-016`).
 final class AuthViewState {
   final AuthSession? session;
   final bool isRestoring;
   final bool restoreFailed;
   final bool sessionExpired;
+  final AuthSyncStatus syncStatus;
+  final bool isSyncReachable;
+  final int pendingSyncCount;
+  final int progressSyncRevision;
 
   const AuthViewState({
     this.session,
     this.isRestoring = false,
     this.restoreFailed = false,
     this.sessionExpired = false,
+    this.syncStatus = AuthSyncStatus.idle,
+    this.isSyncReachable = false,
+    this.pendingSyncCount = 0,
+    this.progressSyncRevision = 0,
   });
 
   factory AuthViewState.initial() => const AuthViewState(isRestoring: true);
@@ -30,18 +55,38 @@ final class AuthViewState {
   /// Active signed-in username, or `null` when playing as Guest.
   String? get activeUsername => session?.account.username;
 
+  /// Whether Home's connectivity pill should show **Online** (authenticated
+  /// and synced/reachable; Offline when Guest, unconfigured, or last sync
+  /// failed offline).
+  bool get isOnline => isAuthenticated && isSyncReachable;
+
+  /// Whether a synchronization call is currently running.
+  bool get isSyncing => syncStatus == AuthSyncStatus.syncing;
+
+  /// Whether the signed-in **Account** currently has pending unsynced local
+  /// **Progress** (`UC-014 A1`, `UC-016 E1`).
+  bool get hasPendingSync => isAuthenticated && pendingSyncCount > 0;
+
   AuthViewState copyWith({
     AuthSession? session,
     bool clearSession = false,
     bool? isRestoring,
     bool? restoreFailed,
     bool? sessionExpired,
+    AuthSyncStatus? syncStatus,
+    bool? isSyncReachable,
+    int? pendingSyncCount,
+    int? progressSyncRevision,
   }) {
     return AuthViewState(
       session: clearSession ? null : (session ?? this.session),
       isRestoring: isRestoring ?? this.isRestoring,
       restoreFailed: restoreFailed ?? this.restoreFailed,
       sessionExpired: sessionExpired ?? this.sessionExpired,
+      syncStatus: syncStatus ?? this.syncStatus,
+      isSyncReachable: isSyncReachable ?? this.isSyncReachable,
+      pendingSyncCount: pendingSyncCount ?? this.pendingSyncCount,
+      progressSyncRevision: progressSyncRevision ?? this.progressSyncRevision,
     );
   }
 
@@ -52,15 +97,29 @@ final class AuthViewState {
           other.session == session &&
           other.isRestoring == isRestoring &&
           other.restoreFailed == restoreFailed &&
-          other.sessionExpired == sessionExpired;
+          other.sessionExpired == sessionExpired &&
+          other.syncStatus == syncStatus &&
+          other.isSyncReachable == isSyncReachable &&
+          other.pendingSyncCount == pendingSyncCount &&
+          other.progressSyncRevision == progressSyncRevision;
 
   @override
-  int get hashCode =>
-      Object.hash(session, isRestoring, restoreFailed, sessionExpired);
+  int get hashCode => Object.hash(
+    session,
+    isRestoring,
+    restoreFailed,
+    sessionExpired,
+    syncStatus,
+    isSyncReachable,
+    pendingSyncCount,
+    progressSyncRevision,
+  );
 
   @override
   String toString() =>
       'AuthViewState(activeProfileId: $activeProfileId, '
       'isRestoring: $isRestoring, restoreFailed: $restoreFailed, '
-      'sessionExpired: $sessionExpired)';
+      'sessionExpired: $sessionExpired, syncStatus: $syncStatus, '
+      'isOnline: $isOnline, pendingSyncCount: $pendingSyncCount, '
+      'progressSyncRevision: $progressSyncRevision)';
 }

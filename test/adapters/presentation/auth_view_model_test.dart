@@ -2,9 +2,12 @@ import 'dart:async';
 
 import 'package:hexa/adapters/adapters.dart';
 import 'package:hexa/application/application.dart';
+import 'package:hexa/domain/domain.dart';
 import 'package:test/test.dart';
 
 import '../../_support/fakes/fake_auth_session_repository.dart';
+import '../../_support/fakes/fake_profile_progress_store.dart';
+import '../../_support/fakes/fake_progress_sync_api_client.dart';
 
 void main() {
   group('AuthViewModel', () {
@@ -186,6 +189,190 @@ void main() {
         expect(viewModel.state.isAuthenticated, isFalse);
         expect(viewModel.state.activeProfileId, equals(ProfileIds.guest));
         expect(viewModel.state.sessionExpired, isTrue);
+      },
+    );
+
+    test(
+      'should_transition_online_clear_pending_and_bump_revision_when_sync_progress_succeeds',
+      () async {
+        // Given — Authenticated user with pending local score and higher cloud score
+        final session = AuthSession(
+          accessToken: 'jwt-alice',
+          account: aliceAccount,
+          expiresAt: fixedNow.add(const Duration(hours: 2)),
+        );
+        final sessionRepo = FakeAuthSessionRepository(initial: session);
+        final store = FakeProfileProgressStore(
+          initialByProfile: <String, Map<String, Progress>>{
+            'acc_alice': <String, Progress>{
+              'hexa_lines': Progress.highScore('hexa_lines', 900),
+            },
+          },
+          initialPendingSync: <String, Set<String>>{
+            'acc_alice': <String>{'hexa_lines'},
+          },
+        );
+        final syncGate = Completer<void>();
+        final syncApi = FakeProgressSyncApiClient(
+          initialRemote: <String, Progress>{
+            'hexa_lines': Progress.highScore('hexa_lines', 2400),
+          },
+          fetchGate: syncGate,
+        );
+        late final AuthViewModel viewModel;
+        final decoratedSync =
+            AuthenticatedUseCaseDecorator<NoParams, SyncProgressOutput>(
+              inner: SyncProgressUseCase(
+                authSessionRepository: sessionRepo,
+                profileProgressStore: store,
+                progressSyncApiClient: syncApi,
+              ),
+              authSessionRepository: sessionRepo,
+              onSessionExpired: () =>
+                  viewModel.clearSession(sessionExpired: true),
+              nowUtc: () => fixedNow,
+            );
+        viewModel = AuthViewModel(
+          restoreAuthSessionUseCase: RestoreAuthSessionUseCase(
+            authSessionRepository: sessionRepo,
+            nowUtc: () => fixedNow,
+          ),
+          syncProgressUseCase: decoratedSync,
+          profileProgressStore: store,
+        );
+
+        await viewModel.restore();
+        expect(viewModel.state.isOnline, isFalse);
+        expect(viewModel.state.pendingSyncCount, equals(1));
+        expect(viewModel.state.hasPendingSync, isTrue);
+
+        // When — Start sync and observe syncing state before completion
+        final syncFuture = viewModel.syncProgress();
+        await Future<void>.delayed(Duration.zero);
+        expect(viewModel.state.isSyncing, isTrue);
+        expect(viewModel.state.syncStatus, equals(AuthSyncStatus.syncing));
+
+        syncGate.complete();
+        final output = await syncFuture;
+
+        // Then — Online, synced, pending cleared, progressSyncRevision bumped
+        expect(output, isNotNull);
+        expect(output!.status, equals(SyncProgressStatus.synced));
+        expect(viewModel.state.isSyncing, isFalse);
+        expect(viewModel.state.syncStatus, equals(AuthSyncStatus.synced));
+        expect(viewModel.state.isOnline, isTrue);
+        expect(viewModel.state.pendingSyncCount, equals(0));
+        expect(viewModel.state.hasPendingSync, isFalse);
+        expect(viewModel.state.progressSyncRevision, equals(1));
+      },
+    );
+
+    test(
+      'should_transition_offline_and_preserve_pending_count_when_sync_fails_offline',
+      () async {
+        // Given — Synced once, then backend goes offline
+        final session = AuthSession(
+          accessToken: 'jwt-alice',
+          account: aliceAccount,
+          expiresAt: fixedNow.add(const Duration(hours: 2)),
+        );
+        final sessionRepo = FakeAuthSessionRepository(initial: session);
+        final store = FakeProfileProgressStore();
+        final syncApi = FakeProgressSyncApiClient();
+        final viewModel = AuthViewModel(
+          restoreAuthSessionUseCase: RestoreAuthSessionUseCase(
+            authSessionRepository: sessionRepo,
+            nowUtc: () => fixedNow,
+          ),
+          syncProgressUseCase: SyncProgressUseCase(
+            authSessionRepository: sessionRepo,
+            profileProgressStore: store,
+            progressSyncApiClient: syncApi,
+          ),
+          profileProgressStore: store,
+        );
+        await viewModel.restore();
+        await viewModel.syncProgress();
+        expect(viewModel.state.isOnline, isTrue);
+
+        // When — New pending progress saved while backend is offline
+        store.seed(
+          'acc_alice',
+          Progress.highScore('hexa_merge', 2048),
+          pendingSync: true,
+        );
+        syncApi.fetchError = const NetworkUnavailableException();
+        final output = await viewModel.syncProgress();
+
+        // Then — Offline, non-blocking, pending count preserved
+        expect(output?.status, equals(SyncProgressStatus.offline));
+        expect(viewModel.state.isOnline, isFalse);
+        expect(viewModel.state.syncStatus, equals(AuthSyncStatus.offline));
+        expect(viewModel.state.pendingSyncCount, equals(1));
+        expect(viewModel.state.isAuthenticated, isTrue);
+      },
+    );
+
+    test(
+      'should_clear_session_and_expose_session_expired_when_decorated_sync_receives_401',
+      () async {
+        // Given
+        final session = AuthSession(
+          accessToken: 'jwt-revoked',
+          account: aliceAccount,
+          expiresAt: fixedNow.add(const Duration(hours: 2)),
+        );
+        final sessionRepo = FakeAuthSessionRepository(initial: session);
+        final store = FakeProfileProgressStore(
+          initialByProfile: <String, Map<String, Progress>>{
+            'acc_alice': <String, Progress>{
+              'hexa_lines': Progress.highScore('hexa_lines', 1500),
+            },
+          },
+          initialPendingSync: <String, Set<String>>{
+            'acc_alice': <String>{'hexa_lines'},
+          },
+        );
+        final syncApi = FakeProgressSyncApiClient(
+          fetchError: const SessionExpiredException(),
+        );
+        late final AuthViewModel viewModel;
+        final decoratedSync =
+            AuthenticatedUseCaseDecorator<NoParams, SyncProgressOutput>(
+              inner: SyncProgressUseCase(
+                authSessionRepository: sessionRepo,
+                profileProgressStore: store,
+                progressSyncApiClient: syncApi,
+              ),
+              authSessionRepository: sessionRepo,
+              onSessionExpired: () =>
+                  viewModel.clearSession(sessionExpired: true),
+              nowUtc: () => fixedNow,
+            );
+        viewModel = AuthViewModel(
+          restoreAuthSessionUseCase: RestoreAuthSessionUseCase(
+            authSessionRepository: sessionRepo,
+            nowUtc: () => fixedNow,
+          ),
+          syncProgressUseCase: decoratedSync,
+          profileProgressStore: store,
+        );
+        await viewModel.restore();
+
+        // When
+        final output = await viewModel.syncProgress();
+
+        // Then — Switched to Guest, offline, sessionExpired flagged, local rows intact
+        expect(output, isNull);
+        expect(viewModel.state.isAuthenticated, isFalse);
+        expect(viewModel.state.activeProfileId, equals(ProfileIds.guest));
+        expect(viewModel.state.isOnline, isFalse);
+        expect(viewModel.state.sessionExpired, isTrue);
+        expect(sessionRepo.current, isNull);
+        expect(
+          store.snapshotForProfile('acc_alice')['hexa_lines'],
+          equals(Progress.highScore('hexa_lines', 1500)),
+        );
       },
     );
   });
