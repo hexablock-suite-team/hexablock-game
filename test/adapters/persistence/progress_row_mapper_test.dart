@@ -27,7 +27,9 @@ void main() {
         ProgressTable.colGameId: 'hexa_lines',
         ProgressTable.colBestScore: 0,
         ProgressTable.colUpdatedAt: timestampMs,
+        ProgressTable.colPendingSync: 0,
       });
+      expect(mapper.isPendingSync(progressRow), isFalse);
       expect(levelRows, isEmpty);
       expect(restored, equals(progress));
     });
@@ -226,6 +228,38 @@ void main() {
         expect(guestRestored['hexa_fit'], equals(guestFit));
         expect(userRestored['hexa_lines'], equals(userLines));
         expect(userRestored['hexa_fit'], equals(userFit));
+      },
+    );
+
+    test(
+      'should_encode_and_decode_pending_sync_flag_when_mapping_progress_rows',
+      () {
+        // Given
+        final progress = ProgressMother.highScore(
+          gameId: 'hexa_lines',
+          bestScore: 1500,
+        );
+
+        // When
+        final dirtyRow = mapper.toProgressRow(
+          progress,
+          profileId: 'acc_7',
+          updatedAtMs: timestampMs,
+          pendingSync: true,
+        );
+        final cleanRow = mapper.toProgressRow(
+          progress,
+          profileId: 'acc_7',
+          updatedAtMs: timestampMs,
+          pendingSync: false,
+        );
+
+        // Then
+        expect(PersistenceSchema.databaseVersion, equals(3));
+        expect(dirtyRow[ProgressTable.colPendingSync], equals(1));
+        expect(cleanRow[ProgressTable.colPendingSync], equals(0));
+        expect(mapper.isPendingSync(dirtyRow), isTrue);
+        expect(mapper.isPendingSync(cleanRow), isFalse);
       },
     );
   });

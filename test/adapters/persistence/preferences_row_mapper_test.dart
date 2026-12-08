@@ -7,10 +7,10 @@ void main() {
     const mapper = PreferencesRowMapper();
 
     test(
-      'should_expose_sqlite_v2_schema_and_table_constants_when_checked',
+      'should_expose_sqlite_schema_and_preferences_table_constants_when_checked',
       () {
         // Given / When / Then
-        expect(PersistenceSchema.databaseVersion, equals(2));
+        expect(PersistenceSchema.databaseVersion, greaterThanOrEqualTo(2));
         expect(AppPreferencesTable.tableName, equals('app_preferences'));
         expect(AppPreferencesTable.colKey, equals('pref_key'));
         expect(AppPreferencesTable.colValue, equals('pref_value'));
