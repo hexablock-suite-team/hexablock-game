@@ -31,6 +31,35 @@ void main() {
     );
 
     test(
+      'should_serialize_register_request_dto_and_redact_password_when_converted_to_json_and_string',
+      () {
+        // Given
+        const dto = RegisterRequestDto(
+          username: 'AliceHex',
+          email: 'alice@example.com',
+          password: 'my-secret-password',
+        );
+
+        // When
+        final json = dto.toJson();
+        final rendered = dto.toString();
+
+        // Then
+        expect(
+          json,
+          equals(<String, Object?>{
+            'username': 'AliceHex',
+            'email': 'alice@example.com',
+            'password': 'my-secret-password',
+          }),
+        );
+        expect(rendered, contains('AliceHex'));
+        expect(rendered, contains('alice@example.com'));
+        expect(rendered, isNot(contains('my-secret-password')));
+      },
+    );
+
+    test(
       'should_round_trip_account_dto_for_player_and_admin_roles_when_case_varies',
       () {
         // Given
