@@ -69,6 +69,17 @@ final class SettingsRobot {
 
   Finder get syncNowButton => find.byKey(const Key('settings_sync_now_button'));
 
+  Finder get signOutButton => find.byKey(const Key('settings_sign_out_button'));
+
+  Finder get unsyncedSignOutDialog =>
+      find.byKey(const Key('sign_out_unsynced_dialog'));
+
+  Finder get unsyncedSignOutCancelButton =>
+      find.byKey(const Key('sign_out_cancel_button'));
+
+  Finder get unsyncedSignOutConfirmButton =>
+      find.byKey(const Key('sign_out_confirm_button'));
+
   Finder get sessionExpiredBanner =>
       find.byKey(const Key('settings_session_expired_banner'));
 
@@ -124,6 +135,26 @@ final class SettingsRobot {
     } else {
       await tester.pump();
     }
+  }
+
+  Future<void> tapSignOut({bool settle = true}) async {
+    await _scrollIntoViewIfNeeded(signOutButton);
+    await tester.tap(signOutButton);
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump();
+    }
+  }
+
+  Future<void> tapUnsyncedSignOutCancel() async {
+    await tester.tap(unsyncedSignOutCancelButton);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapUnsyncedSignOutConfirm() async {
+    await tester.tap(unsyncedSignOutConfirmButton);
+    await tester.pumpAndSettle();
   }
 
   Future<void> tapSessionExpiredSignIn() async {

@@ -23,6 +23,8 @@ final class AuthRobot {
     IProgressSyncApiClient? progressSyncApiClient,
     IAuthSessionRepository? authSessionRepository,
     IProfileProgressStore? profileProgressStore,
+    Map<String, Map<String, SavedSession<Object?>>>?
+    initialSavedSessionsByProfile,
     IPreferencesRepository? preferencesRepository,
     IAudioService? audioService,
     Locale? locale,
@@ -34,6 +36,7 @@ final class AuthRobot {
       progressSyncApiClient: progressSyncApiClient,
       authSessionRepository: authSessionRepository,
       profileProgressStore: profileProgressStore,
+      initialSavedSessionsByProfile: initialSavedSessionsByProfile,
       preferencesRepository: preferencesRepository,
       audioService: audioService,
       locale: locale,
