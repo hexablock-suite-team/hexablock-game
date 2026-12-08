@@ -1,0 +1,12 @@
+{
+  "statusCode": 400,
+  "error": "Bad Request",
+  "message": [
+    "identifier should not be empty",
+    "password should not be empty"
+  ],
+  "fieldErrors": {
+    "identifier": "required",
+    "password": "required"
+  }
+}
