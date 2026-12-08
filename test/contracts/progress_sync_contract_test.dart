@@ -1,0 +1,292 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:hexa/application/application.dart';
+import 'package:hexa/domain/domain.dart';
+import 'package:hexa/infrastructure/network/http_progress_sync_api_client.dart';
+import 'package:hexa/infrastructure/network/unconfigured_progress_sync_api_client.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:test/test.dart';
+
+String _loadFixture(String fileName) =>
+    File('test/_support/fixtures/progress/$fileName').readAsStringSync();
+
+void main() {
+  group('GET /progress and PUT /progress HTTP contract', () {
+    test(
+      'should_send_bearer_header_and_parse_progress_items_when_get_progress_returns_200',
+      () async {
+        // Given
+        late http.Request capturedRequest;
+        final mockClient = MockClient((request) async {
+          capturedRequest = request;
+          return http.Response(
+            _loadFixture('get_progress_success_200.json'),
+            200,
+            headers: const <String, String>{
+              'content-type': 'application/json; charset=utf-8',
+            },
+          );
+        });
+        final apiClient = HttpProgressSyncApiClient(
+          baseUrl: Uri.parse('https://api.hexasuite.test/api/v1/'),
+          client: mockClient,
+        );
+
+        // When
+        final remote = await apiClient.fetchProgress(
+          accessToken: 'jwt-player-token',
+        );
+
+        // Then — Request conforms to contract
+        expect(capturedRequest.method, equals('GET'));
+        expect(
+          capturedRequest.url,
+          equals(Uri.parse('https://api.hexasuite.test/api/v1/progress')),
+        );
+        expect(
+          capturedRequest.headers['authorization'],
+          equals('Bearer jwt-player-token'),
+        );
+        expect(capturedRequest.headers['accept'], contains('application/json'));
+
+        // Then — Response maps into domain Progress per gameId
+        expect(
+          remote['hexa_lines'],
+          equals(Progress.highScore('hexa_lines', 3250)),
+        );
+        expect(
+          remote['hexa_fit'],
+          equals(
+            Progress(
+              gameId: 'hexa_fit',
+              bestScore: 450,
+              levelRecords: const <String, LevelRecord>{
+                'level_01': LevelRecord(
+                  stars: 3,
+                  bestScore: 450,
+                  bestMoves: 5,
+                  bestElapsed: Duration(milliseconds: 19500),
+                ),
+              },
+            ),
+          ),
+        );
+      },
+    );
+
+    test(
+      'should_send_bearer_header_and_progress_dto_body_when_put_progress_returns_200',
+      () async {
+        // Given
+        late http.Request capturedRequest;
+        final mockClient = MockClient((request) async {
+          capturedRequest = request;
+          return http.Response(
+            _loadFixture('put_progress_success_200.json'),
+            200,
+            headers: const <String, String>{'content-type': 'application/json'},
+          );
+        });
+        final apiClient = HttpProgressSyncApiClient(
+          baseUrl: Uri.parse('https://api.hexasuite.test'),
+          client: mockClient,
+        );
+        final payload = Progress(
+          gameId: 'hexa_fit',
+          bestScore: 500,
+          levelRecords: const <String, LevelRecord>{
+            'level_01': LevelRecord(
+              stars: 3,
+              bestScore: 500,
+              bestMoves: 5,
+              bestElapsed: Duration(milliseconds: 18000),
+            ),
+          },
+        );
+
+        // When
+        final merged = await apiClient.upsertProgress(
+          accessToken: 'jwt-player-token',
+          progress: payload,
+        );
+
+        // Then — Request conforms to contract
+        expect(capturedRequest.method, equals('PUT'));
+        expect(
+          capturedRequest.url,
+          equals(Uri.parse('https://api.hexasuite.test/progress')),
+        );
+        expect(
+          capturedRequest.headers['authorization'],
+          equals('Bearer jwt-player-token'),
+        );
+        expect(
+          capturedRequest.headers['content-type'],
+          contains('application/json'),
+        );
+        expect(
+          jsonDecode(capturedRequest.body),
+          equals(const <String, Object?>{
+            'gameId': 'hexa_fit',
+            'bestScore': 500,
+            'levelRecords': <String, Object?>{
+              'level_01': <String, Object?>{
+                'stars': 3,
+                'bestScore': 500,
+                'bestMoves': 5,
+                'bestElapsedMs': 18000,
+              },
+            },
+          }),
+        );
+
+        // Then — Canonical server-merged Progress returned
+        expect(
+          merged,
+          equals(
+            Progress(
+              gameId: 'hexa_fit',
+              bestScore: 520,
+              levelRecords: const <String, LevelRecord>{
+                'level_01': LevelRecord(
+                  stars: 3,
+                  bestScore: 520,
+                  bestMoves: 4,
+                  bestElapsed: Duration(milliseconds: 17200),
+                ),
+              },
+            ),
+          ),
+        );
+      },
+    );
+
+    test(
+      'should_throw_api_validation_exception_when_put_progress_returns_400_for_invalid_game_id',
+      () async {
+        // Given — Server rejects missing/unknown gameId per AC-016-2
+        final mockClient = MockClient(
+          (_) async => http.Response(
+            _loadFixture('progress_error_400_game_id.json'),
+            400,
+          ),
+        );
+        final apiClient = HttpProgressSyncApiClient(
+          baseUrl: Uri.parse('https://api.hexasuite.test'),
+          client: mockClient,
+        );
+
+        // When & Then
+        await expectLater(
+          () => apiClient.upsertProgress(
+            accessToken: 'jwt-player-token',
+            progress: Progress.highScore('', 100),
+          ),
+          throwsA(
+            isA<ApiValidationException>().having(
+              (e) => e.fieldErrors['gameId'],
+              'gameId error',
+              equals('invalid_or_missing'),
+            ),
+          ),
+        );
+      },
+    );
+
+    test(
+      'should_throw_session_expired_exception_when_get_or_put_progress_returns_401',
+      () async {
+        // Given
+        final mockClient = MockClient(
+          (_) async =>
+              http.Response(_loadFixture('progress_error_401.json'), 401),
+        );
+        final apiClient = HttpProgressSyncApiClient(
+          baseUrl: Uri.parse('https://api.hexasuite.test'),
+          client: mockClient,
+        );
+
+        // When & Then
+        await expectLater(
+          () => apiClient.fetchProgress(accessToken: 'jwt-expired'),
+          throwsA(isA<SessionExpiredException>()),
+        );
+        await expectLater(
+          () => apiClient.upsertProgress(
+            accessToken: 'jwt-expired',
+            progress: Progress.highScore('hexa_lines', 900),
+          ),
+          throwsA(isA<SessionExpiredException>()),
+        );
+      },
+    );
+
+    test(
+      'should_throw_network_unavailable_when_server_returns_5xx_malformed_body_or_transport_error',
+      () async {
+        // Given
+        final serverErrorClient = HttpProgressSyncApiClient(
+          baseUrl: Uri.parse('https://api.hexasuite.test'),
+          client: MockClient((_) async => http.Response('Service down', 503)),
+        );
+        final malformedClient = HttpProgressSyncApiClient(
+          baseUrl: Uri.parse('https://api.hexasuite.test'),
+          client: MockClient((_) async => http.Response('{"broken":true}', 200)),
+        );
+        final transportErrorClient = HttpProgressSyncApiClient(
+          baseUrl: Uri.parse('https://api.hexasuite.test'),
+          client: MockClient(
+            (_) async => throw http.ClientException('Connection reset'),
+          ),
+        );
+
+        // When & Then
+        await expectLater(
+          () => serverErrorClient.fetchProgress(accessToken: 'jwt'),
+          throwsA(isA<NetworkUnavailableException>()),
+        );
+        await expectLater(
+          () => malformedClient.fetchProgress(accessToken: 'jwt'),
+          throwsA(isA<NetworkUnavailableException>()),
+        );
+        await expectLater(
+          () => malformedClient.upsertProgress(
+            accessToken: 'jwt',
+            progress: Progress.highScore('hexa_lines', 100),
+          ),
+          throwsA(isA<NetworkUnavailableException>()),
+        );
+        await expectLater(
+          () => transportErrorClient.upsertProgress(
+            accessToken: 'jwt',
+            progress: Progress.highScore('hexa_lines', 100),
+          ),
+          throwsA(isA<NetworkUnavailableException>()),
+        );
+      },
+    );
+
+    test(
+      'should_throw_network_unavailable_when_using_unconfigured_progress_sync_api_client',
+      () async {
+        // Given
+        const apiClient = UnconfiguredProgressSyncApiClient();
+
+        // When & Then
+        await expectLater(
+          () => apiClient.fetchProgress(accessToken: 'jwt'),
+          throwsA(isA<NetworkUnavailableException>()),
+        );
+        await expectLater(
+          () => apiClient.upsertProgress(
+            accessToken: 'jwt',
+            progress: Progress.highScore('hexa_lines', 100),
+          ),
+          throwsA(isA<NetworkUnavailableException>()),
+        );
+      },
+    );
+  });
+}
