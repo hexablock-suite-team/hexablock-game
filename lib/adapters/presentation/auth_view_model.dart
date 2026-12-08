@@ -20,10 +20,9 @@ final class AuthViewModel {
 
   AuthViewModel({
     required this._restoreAuthSessionUseCase,
-    IUseCase<NoParams, SyncProgressOutput>? syncProgressUseCase,
-    IProfileProgressStore? profileProgressStore,
-  }) : _syncProgressUseCase = syncProgressUseCase,
-       _profileProgressStore = profileProgressStore;
+    this._syncProgressUseCase,
+    this._profileProgressStore,
+  });
 
   AuthViewState get state => _state;
 

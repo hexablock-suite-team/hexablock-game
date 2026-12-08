@@ -21,13 +21,11 @@ final class HttpProgressSyncApiClient implements IProgressSyncApiClient {
   HttpProgressSyncApiClient({
     required Uri baseUrl,
     http.Client? client,
-    Duration timeout = const Duration(seconds: 15),
-    ProgressSyncMapper mapper = const ProgressSyncMapper(),
+    this._timeout = const Duration(seconds: 15),
+    this._mapper = const ProgressSyncMapper(),
   }) : _baseUrl = _stripTrailingSlash(baseUrl),
        _client = client ?? http.Client(),
-       _ownsClient = client == null,
-       _timeout = timeout,
-       _mapper = mapper;
+       _ownsClient = client == null;
 
   @override
   Future<Map<String, Progress>> fetchProgress({

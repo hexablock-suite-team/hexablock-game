@@ -23,14 +23,11 @@ final class AuthenticatedUseCaseDecorator<TInput, TOutput>
   final DateTime Function() _nowUtc;
 
   AuthenticatedUseCaseDecorator({
-    required IUseCase<TInput, TOutput> inner,
-    required IAuthSessionRepository authSessionRepository,
-    void Function()? onSessionExpired,
+    required this._inner,
+    required this._authSessionRepository,
+    this._onSessionExpired,
     DateTime Function()? nowUtc,
-  }) : _inner = inner,
-       _authSessionRepository = authSessionRepository,
-       _onSessionExpired = onSessionExpired,
-       _nowUtc = nowUtc ?? (() => DateTime.now().toUtc());
+  }) : _nowUtc = nowUtc ?? (() => DateTime.now().toUtc());
 
   @override
   Future<TOutput> call(TInput input) async {

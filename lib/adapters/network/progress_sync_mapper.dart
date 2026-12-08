@@ -13,8 +13,9 @@ import 'progress_list_response_dto.dart';
 final class ProgressSyncMapper {
   final ProgressMapper _progressMapper;
 
-  const ProgressSyncMapper({ProgressMapper progressMapper = const ProgressMapper()})
-    : _progressMapper = progressMapper;
+  const ProgressSyncMapper({
+    this._progressMapper = const ProgressMapper(),
+  });
 
   /// Encodes [progress] into the `PUT /progress` request JSON shape
   /// (`{ gameId, bestScore, levelRecords }`).
