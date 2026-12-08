@@ -447,4 +447,37 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get homeIdentityAccountTooltip => 'Ajustes de cuenta';
+
+  @override
+  String get sessionExpiredTitle => 'Sesión expirada';
+
+  @override
+  String get sessionExpiredMessage =>
+      'Tu sesión expiró. Tu progreso local está a salvo: inicia sesión de nuevo para seguir sincronizando.';
+
+  @override
+  String get dismissAction => 'Descartar';
+
+  @override
+  String get syncNowAction => 'Sincronizar ahora';
+
+  @override
+  String get syncStatusSynced => 'Progreso sincronizado';
+
+  @override
+  String get syncStatusSyncing => 'Sincronizando progreso...';
+
+  @override
+  String get syncStatusPending => 'Progreso pendiente de sincronizar';
+
+  @override
+  String get syncStatusOfflinePending =>
+      'Sin conexión — progreso pendiente de sincronizar';
+
+  @override
+  String get syncStatusOffline =>
+      'Sin conexión — no se pudo conectar con el servidor';
+
+  @override
+  String get syncStatusNotSynced => 'Listo para sincronizar';
 }

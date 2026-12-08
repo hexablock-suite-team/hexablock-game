@@ -591,5 +591,45 @@
   "homeIdentityAccountTooltip": "Account settings",
   "@homeIdentityAccountTooltip": {
     "description": "Accessibility tooltip for tapping Home's player identity block while signed in."
+  },
+  "sessionExpiredTitle": "Session expired",
+  "@sessionExpiredTitle": {
+    "description": "Heading of the prompt shown when the user's authentication session expires."
+  },
+  "sessionExpiredMessage": "Your session expired. Your local progress is safe — sign in again to keep syncing.",
+  "@sessionExpiredMessage": {
+    "description": "Body message of the session-expired prompt explaining local progress is preserved."
+  },
+  "dismissAction": "Dismiss",
+  "@dismissAction": {
+    "description": "Button label dismissing a non-blocking notification banner."
+  },
+  "syncNowAction": "Sync now",
+  "@syncNowAction": {
+    "description": "Button label triggering manual cloud progress synchronization in Settings."
+  },
+  "syncStatusSynced": "Cloud progress synced",
+  "@syncStatusSynced": {
+    "description": "Settings status label shown when progress is up to date with the cloud."
+  },
+  "syncStatusSyncing": "Syncing progress...",
+  "@syncStatusSyncing": {
+    "description": "Settings status label shown while cloud progress synchronization is running."
+  },
+  "syncStatusPending": "Unsynced progress pending",
+  "@syncStatusPending": {
+    "description": "Settings status label shown when local progress changes are waiting to sync."
+  },
+  "syncStatusOfflinePending": "Offline — unsynced progress pending",
+  "@syncStatusOfflinePending": {
+    "description": "Settings status label shown when sync failed offline and local changes remain pending."
+  },
+  "syncStatusOffline": "Offline — could not reach server",
+  "@syncStatusOffline": {
+    "description": "Settings status label shown when the last sync attempt could not reach the backend."
+  },
+  "syncStatusNotSynced": "Ready to sync",
+  "@syncStatusNotSynced": {
+    "description": "Settings status label shown for a signed-in account before its first sync in this session."
   }
 }

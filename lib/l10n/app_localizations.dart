@@ -890,6 +890,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Account settings'**
   String get homeIdentityAccountTooltip;
+
+  /// Heading of the prompt shown when the user's authentication session expires.
+  ///
+  /// In en, this message translates to:
+  /// **'Session expired'**
+  String get sessionExpiredTitle;
+
+  /// Body message of the session-expired prompt explaining local progress is preserved.
+  ///
+  /// In en, this message translates to:
+  /// **'Your session expired. Your local progress is safe — sign in again to keep syncing.'**
+  String get sessionExpiredMessage;
+
+  /// Button label dismissing a non-blocking notification banner.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get dismissAction;
+
+  /// Button label triggering manual cloud progress synchronization in Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync now'**
+  String get syncNowAction;
+
+  /// Settings status label shown when progress is up to date with the cloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud progress synced'**
+  String get syncStatusSynced;
+
+  /// Settings status label shown while cloud progress synchronization is running.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing progress...'**
+  String get syncStatusSyncing;
+
+  /// Settings status label shown when local progress changes are waiting to sync.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsynced progress pending'**
+  String get syncStatusPending;
+
+  /// Settings status label shown when sync failed offline and local changes remain pending.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline — unsynced progress pending'**
+  String get syncStatusOfflinePending;
+
+  /// Settings status label shown when the last sync attempt could not reach the backend.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline — could not reach server'**
+  String get syncStatusOffline;
+
+  /// Settings status label shown for a signed-in account before its first sync in this session.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready to sync'**
+  String get syncStatusNotSynced;
 }
 
 class _AppLocalizationsDelegate

@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hexa/adapters/adapters.dart';
 import 'package:hexa/application/application.dart';
 import 'package:hexa/infrastructure/di/providers.dart';
 import 'package:hexa/infrastructure/ui/auth/login_screen.dart';
 import 'package:hexa/infrastructure/ui/widgets/hexa_app_bar.dart';
+import 'package:hexa/infrastructure/ui/widgets/session_expired_banner.dart';
 import 'package:hexa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -18,6 +20,9 @@ final class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final state = ref.watch(settingsControllerProvider);
+    final sessionExpired = ref.watch(
+      authControllerProvider.select((auth) => auth.sessionExpired),
+    );
     final prefs = state.preferences;
 
     return Scaffold(
@@ -43,6 +48,43 @@ final class SettingsScreen extends ConsumerWidget {
                     _SettingsWarningBanner(
                       key: const Key('settings_save_warning_banner'),
                       message: l10n.settingsSaveWarning,
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  if (sessionExpired) ...[
+                    SessionExpiredBanner(
+                      key: const Key('settings_session_expired_banner'),
+                      signInButtonKey: const Key(
+                        'settings_session_expired_sign_in_button',
+                      ),
+                      dismissButtonKey: const Key(
+                        'settings_session_expired_dismiss_button',
+                      ),
+                      onSignIn: () {
+                        unawaited(
+                          ref
+                              .read(audioServiceProvider)
+                              .playSafely(SoundCue.uiTap),
+                        );
+                        ref
+                            .read(authControllerProvider.notifier)
+                            .acknowledgeSessionExpired();
+                        Navigator.of(context).push<void>(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const LoginScreen(),
+                          ),
+                        );
+                      },
+                      onDismiss: () {
+                        unawaited(
+                          ref
+                              .read(audioServiceProvider)
+                              .playSafely(SoundCue.uiTap),
+                        );
+                        ref
+                            .read(authControllerProvider.notifier)
+                            .acknowledgeSessionExpired();
+                      },
                     ),
                     const SizedBox(height: 16),
                   ],
@@ -209,10 +251,132 @@ final class _AccountSettingsCard extends ConsumerWidget {
                   color: colors.onSurfaceVariant,
                 ),
               ),
+              const SizedBox(height: 12),
+              _SignedInAccountSyncControls(authState: authState),
             ],
           ],
         ),
       ),
+    );
+  }
+}
+
+final class _SignedInAccountSyncControls extends ConsumerStatefulWidget {
+  final AuthViewState authState;
+
+  const _SignedInAccountSyncControls({required this.authState});
+
+  @override
+  ConsumerState<_SignedInAccountSyncControls> createState() =>
+      _SignedInAccountSyncControlsState();
+}
+
+final class _SignedInAccountSyncControlsState
+    extends ConsumerState<_SignedInAccountSyncControls> {
+  @override
+  void initState() {
+    super.initState();
+    unawaited(
+      Future<void>.microtask(() {
+        if (mounted) {
+          return ref
+              .read(authControllerProvider.notifier)
+              .refreshPendingSyncCount();
+        }
+      }),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final authState = widget.authState;
+
+    final String statusLabel;
+    final IconData statusIcon;
+    final Color statusColor;
+    if (authState.isSyncing) {
+      statusLabel = l10n.syncStatusSyncing;
+      statusIcon = Icons.sync_rounded;
+      statusColor = colors.primary;
+    } else if (authState.hasPendingSync &&
+        authState.syncStatus == AuthSyncStatus.offline) {
+      statusLabel = l10n.syncStatusOfflinePending;
+      statusIcon = Icons.cloud_off_outlined;
+      statusColor = colors.error;
+    } else if (authState.hasPendingSync) {
+      statusLabel = l10n.syncStatusPending;
+      statusIcon = Icons.cloud_upload_outlined;
+      statusColor = colors.tertiary;
+    } else if (authState.syncStatus == AuthSyncStatus.synced) {
+      statusLabel = l10n.syncStatusSynced;
+      statusIcon = Icons.cloud_done_outlined;
+      statusColor = colors.primary;
+    } else if (authState.syncStatus == AuthSyncStatus.offline) {
+      statusLabel = l10n.syncStatusOffline;
+      statusIcon = Icons.cloud_off_outlined;
+      statusColor = colors.error;
+    } else {
+      statusLabel = l10n.syncStatusNotSynced;
+      statusIcon = Icons.cloud_queue_outlined;
+      statusColor = colors.onSurfaceVariant;
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          key: const Key('settings_sync_status'),
+          children: [
+            if (authState.isSyncing)
+              SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: statusColor,
+                ),
+              )
+            else
+              Icon(statusIcon, size: 18, color: statusColor),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                statusLabel,
+                style: theme.textTheme.bodyMedium?.copyWith(color: statusColor),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          children: [
+            FilledButton.tonalIcon(
+              key: const Key('settings_sync_now_button'),
+              onPressed: authState.isSyncing
+                  ? null
+                  : () {
+                      unawaited(
+                        ref
+                            .read(audioServiceProvider)
+                            .playSafely(SoundCue.uiTap),
+                      );
+                      unawaited(
+                        ref
+                            .read(authControllerProvider.notifier)
+                            .syncProgress(),
+                      );
+                    },
+              icon: const Icon(Icons.sync_rounded, size: 18),
+              label: Text(l10n.syncNowAction),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

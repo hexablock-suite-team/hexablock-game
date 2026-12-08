@@ -14,6 +14,7 @@ import 'package:hexa/infrastructure/ui/settings/settings_screen.dart';
 import 'package:hexa/infrastructure/ui/theme/app_theme.dart';
 import 'package:hexa/infrastructure/ui/widgets/connection_status_pill.dart';
 import 'package:hexa/infrastructure/ui/widgets/rounded_chrome_button.dart';
+import 'package:hexa/infrastructure/ui/widgets/session_expired_banner.dart';
 import 'package:hexa/infrastructure/ui/widgets/variant_hex_emblem.dart';
 import 'package:hexa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
@@ -30,10 +31,11 @@ final class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final state = ref.watch(homeControllerProvider);
-    final activeUsername = ref.watch(
-      authControllerProvider.select((auth) => auth.activeUsername),
-    );
-    final isAuthenticated = activeUsername != null;
+    final authState = ref.watch(authControllerProvider);
+    final activeUsername = authState.activeUsername;
+    final isAuthenticated = authState.isAuthenticated;
+    final isOnline = authState.isOnline;
+    final sessionExpired = authState.sessionExpired;
     final uiRegistry = ref.watch(variantUiRegistryProvider);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
@@ -112,14 +114,43 @@ final class HomeScreen extends ConsumerWidget {
                               ),
                             ),
                             const SizedBox(width: 12),
-                            const ConnectionStatusPill(
-                              key: Key('home_connection_status_pill'),
-                              isOnline: false,
+                            ConnectionStatusPill(
+                              key: const Key('home_connection_status_pill'),
+                              isOnline: isOnline,
                             ),
                           ],
                         ),
                       ),
                     ),
+                    if (sessionExpired)
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                        sliver: SliverToBoxAdapter(
+                          child: SessionExpiredBanner(
+                            key: const Key('home_session_expired_banner'),
+                            signInButtonKey: const Key(
+                              'home_session_expired_sign_in_button',
+                            ),
+                            dismissButtonKey: const Key(
+                              'home_session_expired_dismiss_button',
+                            ),
+                            onSignIn: () => _handleSessionExpiredSignIn(
+                              context,
+                              ref,
+                            ),
+                            onDismiss: () {
+                              unawaited(
+                                ref
+                                    .read(audioServiceProvider)
+                                    .playSafely(SoundCue.uiTap),
+                              );
+                              ref
+                                  .read(authControllerProvider.notifier)
+                                  .acknowledgeSessionExpired();
+                            },
+                          ),
+                        ),
+                      ),
                     if (state.progressLoadFailed)
                       SliverPadding(
                         padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
@@ -245,6 +276,20 @@ final class HomeScreen extends ConsumerWidget {
         builder: (_) =>
             isAuthenticated ? const SettingsScreen() : const LoginScreen(),
       ),
+    );
+    if (context.mounted) {
+      await ref.read(homeControllerProvider.notifier).refresh();
+    }
+  }
+
+  Future<void> _handleSessionExpiredSignIn(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    unawaited(ref.read(audioServiceProvider).playSafely(SoundCue.uiTap));
+    ref.read(authControllerProvider.notifier).acknowledgeSessionExpired();
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
     );
     if (context.mounted) {
       await ref.read(homeControllerProvider.notifier).refresh();

@@ -8,6 +8,7 @@ import 'package:hexa/application/ports/audio_service.dart';
 import 'package:hexa/application/ports/auth_session_repository.dart';
 import 'package:hexa/application/ports/preferences_repository.dart';
 import 'package:hexa/application/ports/profile_progress_store.dart';
+import 'package:hexa/application/ports/progress_sync_api_client.dart';
 import 'package:hexa/application/ports/saved_session_repository.dart';
 import 'package:hexa/application/ports/seed_generator.dart';
 import 'package:hexa/domain/domain.dart';
@@ -41,6 +42,7 @@ final class GameRobot {
     required FakeProgressRepository progressRepository,
     IProfileProgressStore? profileProgressStore,
     IAuthSessionRepository? authSessionRepository,
+    IProgressSyncApiClient? progressSyncApiClient,
     ISavedSessionRepository? savedSessionRepository,
     IPreferencesRepository? preferencesRepository,
     IAudioService? audioService,
@@ -59,6 +61,10 @@ final class GameRobot {
           authSessionRepositoryProvider.overrideWithValue(
             authSessionRepository ?? FakeAuthSessionRepository(),
           ),
+          if (progressSyncApiClient != null)
+            progressSyncApiClientProvider.overrideWithValue(
+              progressSyncApiClient,
+            ),
           profileProgressStoreProvider.overrideWithValue(
             profileProgressStore ?? InMemoryProgressRepository(),
           ),

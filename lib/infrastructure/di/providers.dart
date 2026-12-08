@@ -14,7 +14,9 @@ import '../audio/sound_asset_registry.dart';
 import '../levels/bundled_level_document_source.dart';
 import '../network/api_config.dart';
 import '../network/http_auth_api_client.dart';
+import '../network/http_progress_sync_api_client.dart';
 import '../network/unconfigured_auth_api_client.dart';
+import '../network/unconfigured_progress_sync_api_client.dart';
 import '../persistence/app_database.dart';
 import '../persistence/in_memory_auth_session_repository.dart';
 import '../persistence/in_memory_preferences_repository.dart';
@@ -116,6 +118,44 @@ final authApiClientProvider = Provider<IAuthApiClient>((ref) {
   ref.onDispose(client.close);
   return client;
 });
+
+/// Outbound cloud **Progress** synchronization API port (`UC-016`, `RF-011`,
+/// `ADR-0012`).
+///
+/// Activates [HttpProgressSyncApiClient] when `API_BASE_URL` is a valid
+/// HTTP(S) URL; otherwise falls back to [UnconfiguredProgressSyncApiClient] so
+/// offline play and pending-sync tracking stay safe (`BR-G1`).
+final progressSyncApiClientProvider = Provider<IProgressSyncApiClient>((ref) {
+  final parsedBaseUrl = parseApiBaseUrl(ref.watch(apiBaseUrlProvider));
+  if (parsedBaseUrl == null) {
+    return const UnconfiguredProgressSyncApiClient();
+  }
+  final client = HttpProgressSyncApiClient(baseUrl: parsedBaseUrl);
+  ref.onDispose(client.close);
+  return client;
+});
+
+/// Cloud **Progress** synchronization use case wrapped in the library-free AOP
+/// [AuthenticatedUseCaseDecorator] (`UC-016`, `RNF-08`, `UC-014 A2`,
+/// `UC-016 E2`, `ADR-0012`).
+final syncProgressUseCaseProvider =
+    Provider<IUseCase<NoParams, SyncProgressOutput>>((ref) {
+      final authSessionRepository = ref.watch(authSessionRepositoryProvider);
+      final inner = SyncProgressUseCase(
+        authSessionRepository: authSessionRepository,
+        profileProgressStore: ref.watch(profileProgressStoreProvider),
+        progressSyncApiClient: ref.watch(progressSyncApiClientProvider),
+      );
+      return AuthenticatedUseCaseDecorator<NoParams, SyncProgressOutput>(
+        inner: inner,
+        authSessionRepository: authSessionRepository,
+        onSessionExpired: () {
+          ref
+              .read(authControllerProvider.notifier)
+              .clearSession(sessionExpired: true);
+        },
+      );
+    });
 
 /// Generic use case restoring any persisted [AuthSession] on app startup
 /// (`UC-015`, `ADR-0012`).
@@ -373,6 +413,12 @@ final class AuthNotifier extends Notifier<AuthViewState> {
   AuthViewState build() {
     _viewModel = AuthViewModel(
       restoreAuthSessionUseCase: ref.watch(restoreAuthSessionUseCaseProvider),
+      syncProgressUseCase: _LazyUseCase<NoParams, SyncProgressOutput>(
+        () => ref.read(syncProgressUseCaseProvider),
+      ),
+      profileProgressStore: _LazyProfileProgressStore(
+        () => ref.read(profileProgressStoreProvider),
+      ),
     );
 
     void onStateChanged(AuthViewState next) {
@@ -408,6 +454,52 @@ final class AuthNotifier extends Notifier<AuthViewState> {
   void acknowledgeSessionExpired() {
     _viewModel.acknowledgeSessionExpired();
   }
+
+  /// Refreshes the count of pending unsynced games for the signed-in account.
+  Future<void> refreshPendingSyncCount() =>
+      _viewModel.refreshPendingSyncCount();
+
+  /// Runs manual or reactive cloud **Progress** synchronization (`UC-016`).
+  Future<SyncProgressOutput?> syncProgress() => _viewModel.syncProgress();
+}
+
+final class _LazyUseCase<TInput, TOutput>
+    implements IUseCase<TInput, TOutput> {
+  final IUseCase<TInput, TOutput> Function() _resolve;
+
+  const _LazyUseCase(this._resolve);
+
+  @override
+  Future<TOutput> call(TInput input) => _resolve()(input);
+}
+
+final class _LazyProfileProgressStore implements IProfileProgressStore {
+  final IProfileProgressStore Function() _resolve;
+
+  const _LazyProfileProgressStore(this._resolve);
+
+  @override
+  Future<Map<String, Progress>> getAllForProfile(String profileId) =>
+      _resolve().getAllForProfile(profileId);
+
+  @override
+  Future<void> saveForProfile(
+    String profileId,
+    Progress progress, {
+    required bool pendingSync,
+  }) => _resolve().saveForProfile(profileId, progress, pendingSync: pendingSync);
+
+  @override
+  Future<void> clearProfile(String profileId) =>
+      _resolve().clearProfile(profileId);
+
+  @override
+  Future<Map<String, Progress>> getPendingSync(String profileId) =>
+      _resolve().getPendingSync(profileId);
+
+  @override
+  Future<void> markSynced(String profileId, String gameId) =>
+      _resolve().markSynced(profileId, gameId);
 }
 
 final class LoginNotifier extends Notifier<LoginViewState> {
@@ -525,8 +617,10 @@ final class HomeNotifier extends Notifier<HomeViewState> {
     }
 
     _viewModel.addListener(onStateChanged);
-    ref.listen<String>(
-      authControllerProvider.select((state) => state.activeProfileId),
+    ref.listen<(String, int)>(
+      authControllerProvider.select(
+        (state) => (state.activeProfileId, state.progressSyncRevision),
+      ),
       (previous, next) {
         if (previous != next) {
           unawaited(_viewModel.load());
@@ -580,8 +674,10 @@ final class LevelListNotifier extends Notifier<LevelListViewState> {
     }
 
     _viewModel.addListener(onStateChanged);
-    ref.listen<String>(
-      authControllerProvider.select((state) => state.activeProfileId),
+    ref.listen<(String, int)>(
+      authControllerProvider.select(
+        (state) => (state.activeProfileId, state.progressSyncRevision),
+      ),
       (previous, next) {
         if (previous != next) {
           unawaited(_viewModel.load());

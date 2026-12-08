@@ -131,5 +131,15 @@
   "settingsAccountGuestTitle": "Jugando como invitado",
   "settingsAccountGuestDescription": "Inicia sesión para vincular tu progreso a tu cuenta.",
   "homeIdentitySignInTooltip": "Iniciar sesión",
-  "homeIdentityAccountTooltip": "Ajustes de cuenta"
+  "homeIdentityAccountTooltip": "Ajustes de cuenta",
+  "sessionExpiredTitle": "Sesión expirada",
+  "sessionExpiredMessage": "Tu sesión expiró. Tu progreso local está a salvo: inicia sesión de nuevo para seguir sincronizando.",
+  "dismissAction": "Descartar",
+  "syncNowAction": "Sincronizar ahora",
+  "syncStatusSynced": "Progreso sincronizado",
+  "syncStatusSyncing": "Sincronizando progreso...",
+  "syncStatusPending": "Progreso pendiente de sincronizar",
+  "syncStatusOfflinePending": "Sin conexión — progreso pendiente de sincronizar",
+  "syncStatusOffline": "Sin conexión — no se pudo conectar con el servidor",
+  "syncStatusNotSynced": "Listo para sincronizar"
 }

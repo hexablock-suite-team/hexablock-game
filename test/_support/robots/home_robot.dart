@@ -25,6 +25,7 @@ final class HomeRobot {
     IProfileProgressStore? profileProgressStore,
     IAuthSessionRepository? authSessionRepository,
     IAuthApiClient? authApiClient,
+    IProgressSyncApiClient? progressSyncApiClient,
     ISavedSessionRepository? savedSessionRepository,
     IPreferencesRepository? preferencesRepository,
     IAudioService? audioService,
@@ -51,6 +52,10 @@ final class HomeRobot {
           ),
           if (authApiClient != null)
             authApiClientProvider.overrideWithValue(authApiClient),
+          if (progressSyncApiClient != null)
+            progressSyncApiClientProvider.overrideWithValue(
+              progressSyncApiClient,
+            ),
           profileProgressStoreProvider.overrideWithValue(
             profileProgressStore ?? InMemoryProgressRepository(),
           ),
@@ -112,6 +117,15 @@ final class HomeRobot {
   Finder get warningBanner =>
       find.byKey(const Key('home_progress_warning_banner'));
 
+  Finder get sessionExpiredBanner =>
+      find.byKey(const Key('home_session_expired_banner'));
+
+  Finder get sessionExpiredSignInButton =>
+      find.byKey(const Key('home_session_expired_sign_in_button'));
+
+  Finder get sessionExpiredDismissButton =>
+      find.byKey(const Key('home_session_expired_dismiss_button'));
+
   Finder variantCard(String gameId) => find.byKey(Key('variant_card_$gameId'));
 
   Finder variantRecord(String gameId) =>
@@ -153,6 +167,16 @@ final class HomeRobot {
 
   Future<void> tapPlayerIdentity() async {
     await tester.tap(playerIdentity);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapSessionExpiredSignIn() async {
+    await tester.tap(sessionExpiredSignInButton);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapSessionExpiredDismiss() async {
+    await tester.tap(sessionExpiredDismissButton);
     await tester.pumpAndSettle();
   }
 

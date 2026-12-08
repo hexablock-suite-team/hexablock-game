@@ -23,6 +23,7 @@ final class SettingsRobot {
     IProfileProgressStore? profileProgressStore,
     IAuthSessionRepository? authSessionRepository,
     IAuthApiClient? authApiClient,
+    IProgressSyncApiClient? progressSyncApiClient,
     Locale? locale,
     ThemeMode? themeMode,
     bool settle = true,
@@ -34,6 +35,7 @@ final class SettingsRobot {
       profileProgressStore: profileProgressStore,
       authSessionRepository: authSessionRepository,
       authApiClient: authApiClient,
+      progressSyncApiClient: progressSyncApiClient,
       preferencesRepository:
           preferencesRepository ?? FakePreferencesRepository(),
       audioService: audioService ?? FakeAudioService(),
@@ -59,6 +61,19 @@ final class SettingsRobot {
       find.byKey(const Key('settings_account_username'));
 
   Finder get accountEmail => find.byKey(const Key('settings_account_email'));
+
+  Finder get syncStatus => find.byKey(const Key('settings_sync_status'));
+
+  Finder get syncNowButton => find.byKey(const Key('settings_sync_now_button'));
+
+  Finder get sessionExpiredBanner =>
+      find.byKey(const Key('settings_session_expired_banner'));
+
+  Finder get sessionExpiredSignInButton =>
+      find.byKey(const Key('settings_session_expired_sign_in_button'));
+
+  Finder get sessionExpiredDismissButton =>
+      find.byKey(const Key('settings_session_expired_dismiss_button'));
 
   Finder get appearanceSection =>
       find.byKey(const Key('settings_appearance_section'));
@@ -89,6 +104,21 @@ final class SettingsRobot {
   Future<void> tapSignIn() async {
     await _scrollIntoViewIfNeeded(signInButton);
     await tester.tap(signInButton);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapSyncNow({bool settle = true}) async {
+    await _scrollIntoViewIfNeeded(syncNowButton);
+    await tester.tap(syncNowButton);
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump();
+    }
+  }
+
+  Future<void> tapSessionExpiredSignIn() async {
+    await tester.tap(sessionExpiredSignInButton);
     await tester.pumpAndSettle();
   }
 

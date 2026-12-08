@@ -447,4 +447,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeIdentityAccountTooltip => 'Account settings';
+
+  @override
+  String get sessionExpiredTitle => 'Session expired';
+
+  @override
+  String get sessionExpiredMessage =>
+      'Your session expired. Your local progress is safe — sign in again to keep syncing.';
+
+  @override
+  String get dismissAction => 'Dismiss';
+
+  @override
+  String get syncNowAction => 'Sync now';
+
+  @override
+  String get syncStatusSynced => 'Cloud progress synced';
+
+  @override
+  String get syncStatusSyncing => 'Syncing progress...';
+
+  @override
+  String get syncStatusPending => 'Unsynced progress pending';
+
+  @override
+  String get syncStatusOfflinePending => 'Offline — unsynced progress pending';
+
+  @override
+  String get syncStatusOffline => 'Offline — could not reach server';
+
+  @override
+  String get syncStatusNotSynced => 'Ready to sync';
 }
