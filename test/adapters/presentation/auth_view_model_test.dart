@@ -375,5 +375,269 @@ void main() {
         );
       },
     );
+
+    test(
+      'should_sync_pending_progress_and_switch_to_guest_when_logout_succeeds_online',
+      () async {
+        // Given — Authenticated account with pending progress and gated online sync (AC-014-1)
+        final session = AuthSession(
+          accessToken: 'jwt-alice',
+          account: aliceAccount,
+          expiresAt: fixedNow.add(const Duration(hours: 2)),
+        );
+        final sessionRepo = FakeAuthSessionRepository(initial: session);
+        final store = FakeProfileProgressStore(
+          initialByProfile: <String, Map<String, Progress>>{
+            'acc_alice': <String, Progress>{
+              'hexa_lines': Progress.highScore('hexa_lines', 1800),
+            },
+          },
+          initialPendingSync: <String, Set<String>>{
+            'acc_alice': <String>{'hexa_lines'},
+          },
+        );
+        final syncGate = Completer<void>();
+        final syncApi = FakeProgressSyncApiClient(fetchGate: syncGate);
+        late final AuthViewModel viewModel;
+        final decoratedSync =
+            AuthenticatedUseCaseDecorator<NoParams, SyncProgressOutput>(
+              inner: SyncProgressUseCase(
+                authSessionRepository: sessionRepo,
+                profileProgressStore: store,
+                progressSyncApiClient: syncApi,
+              ),
+              authSessionRepository: sessionRepo,
+              onSessionExpired: () =>
+                  viewModel.clearSession(sessionExpired: true),
+              nowUtc: () => fixedNow,
+            );
+        viewModel = AuthViewModel(
+          restoreAuthSessionUseCase: RestoreAuthSessionUseCase(
+            authSessionRepository: sessionRepo,
+            nowUtc: () => fixedNow,
+          ),
+          syncProgressUseCase: decoratedSync,
+          logoutUseCase: LogoutUseCase(
+            authSessionRepository: sessionRepo,
+            profileProgressStore: store,
+            syncProgressUseCase: decoratedSync,
+          ),
+          profileProgressStore: store,
+        );
+        await viewModel.restore();
+        expect(viewModel.state.isAuthenticated, isTrue);
+
+        // When — Start logout and observe isSigningOut while pre-logout sync is in flight
+        final logoutFuture = viewModel.logout();
+        await Future<void>.delayed(Duration.zero);
+        expect(viewModel.state.isSigningOut, isTrue);
+
+        syncGate.complete();
+        final outcome = await logoutFuture;
+
+        // Then — Pending progress uploaded, session cleared, switched to Guest & Offline
+        expect(outcome, isNotNull);
+        expect(outcome!.status, equals(LogoutStatus.signedOut));
+        expect(outcome.syncedBeforeLogout, isTrue);
+        expect(viewModel.state.isSigningOut, isFalse);
+        expect(viewModel.state.isAuthenticated, isFalse);
+        expect(viewModel.state.activeProfileId, equals(ProfileIds.guest));
+        expect(viewModel.state.isOnline, isFalse);
+        expect(viewModel.state.pendingSyncCount, equals(0));
+        expect(viewModel.state.sessionExpired, isFalse);
+        expect(sessionRepo.current, isNull);
+        expect(
+          syncApi.remoteSnapshot['hexa_lines'],
+          equals(Progress.highScore('hexa_lines', 1800)),
+        );
+      },
+    );
+
+    test(
+      'should_require_confirmation_offline_and_sign_out_when_force_confirmed',
+      () async {
+        // Given — Offline account with pending progress (UC-014 A1)
+        final session = AuthSession(
+          accessToken: 'jwt-alice',
+          account: aliceAccount,
+          expiresAt: fixedNow.add(const Duration(hours: 2)),
+        );
+        final sessionRepo = FakeAuthSessionRepository(initial: session);
+        final store = FakeProfileProgressStore(
+          initialByProfile: <String, Map<String, Progress>>{
+            'acc_alice': <String, Progress>{
+              'hexa_lines': Progress.highScore('hexa_lines', 2500),
+            },
+          },
+          initialPendingSync: <String, Set<String>>{
+            'acc_alice': <String>{'hexa_lines'},
+          },
+        );
+        final syncApi = FakeProgressSyncApiClient(
+          fetchError: const NetworkUnavailableException(),
+        );
+        final syncUseCase = SyncProgressUseCase(
+          authSessionRepository: sessionRepo,
+          profileProgressStore: store,
+          progressSyncApiClient: syncApi,
+        );
+        final viewModel = AuthViewModel(
+          restoreAuthSessionUseCase: RestoreAuthSessionUseCase(
+            authSessionRepository: sessionRepo,
+            nowUtc: () => fixedNow,
+          ),
+          syncProgressUseCase: syncUseCase,
+          logoutUseCase: LogoutUseCase(
+            authSessionRepository: sessionRepo,
+            profileProgressStore: store,
+            syncProgressUseCase: syncUseCase,
+          ),
+          profileProgressStore: store,
+        );
+        await viewModel.restore();
+
+        // When — First logout attempt while offline
+        final firstOutcome = await viewModel.logout();
+
+        // Then — Stays signed in, offline status reflected, confirmation required
+        expect(firstOutcome, isNotNull);
+        expect(firstOutcome!.requiresConfirmation, isTrue);
+        expect(firstOutcome.pendingGameCount, equals(1));
+        expect(viewModel.state.isAuthenticated, isTrue);
+        expect(viewModel.state.isSigningOut, isFalse);
+        expect(viewModel.state.isOnline, isFalse);
+        expect(viewModel.state.syncStatus, equals(AuthSyncStatus.offline));
+        expect(viewModel.state.pendingSyncCount, equals(1));
+        expect(sessionRepo.current, equals(session));
+
+        // When — Player confirms offline sign-out (force: true)
+        final forcedOutcome = await viewModel.logout(force: true);
+
+        // Then — Switches cleanly to Guest while keeping Alice's isolated local rows
+        expect(forcedOutcome, isNotNull);
+        expect(forcedOutcome!.isSignedOut, isTrue);
+        expect(viewModel.state.isAuthenticated, isFalse);
+        expect(viewModel.state.activeProfileId, equals(ProfileIds.guest));
+        expect(viewModel.state.isOnline, isFalse);
+        expect(sessionRepo.current, isNull);
+        expect(
+          store.snapshotForProfile('acc_alice')['hexa_lines'],
+          equals(Progress.highScore('hexa_lines', 2500)),
+        );
+      },
+    );
+
+    test(
+      'should_always_switch_to_guest_when_session_clear_throws_during_forced_logout',
+      () async {
+        // Given — Clear throws a storage error during confirmed logout
+        final session = AuthSession(
+          accessToken: 'jwt-alice',
+          account: aliceAccount,
+          expiresAt: fixedNow.add(const Duration(hours: 2)),
+        );
+        final sessionRepo = FakeAuthSessionRepository(
+          initial: session,
+          clearError: StateError('disk failure'),
+        );
+        final store = FakeProfileProgressStore();
+        final syncUseCase = SyncProgressUseCase(
+          authSessionRepository: sessionRepo,
+          profileProgressStore: store,
+          progressSyncApiClient: FakeProgressSyncApiClient(),
+        );
+        final viewModel = AuthViewModel(
+          restoreAuthSessionUseCase: RestoreAuthSessionUseCase(
+            authSessionRepository: sessionRepo,
+            nowUtc: () => fixedNow,
+          ),
+          logoutUseCase: LogoutUseCase(
+            authSessionRepository: sessionRepo,
+            profileProgressStore: store,
+            syncProgressUseCase: syncUseCase,
+          ),
+          profileProgressStore: store,
+        );
+        await viewModel.restore();
+
+        // When
+        final outcome = await viewModel.logout(force: true);
+
+        // Then — Player is never trapped signed in
+        expect(outcome?.isSignedOut, isTrue);
+        expect(viewModel.state.isAuthenticated, isFalse);
+        expect(viewModel.state.activeProfileId, equals(ProfileIds.guest));
+        expect(viewModel.state.isSigningOut, isFalse);
+      },
+    );
+
+    test(
+      'should_sign_out_and_flag_session_expired_when_pre_logout_sync_receives_401',
+      () async {
+        // Given — Decorated pre-logout sync returns 401 SessionExpiredException
+        final session = AuthSession(
+          accessToken: 'jwt-revoked',
+          account: aliceAccount,
+          expiresAt: fixedNow.add(const Duration(hours: 2)),
+        );
+        final sessionRepo = FakeAuthSessionRepository(initial: session);
+        final store = FakeProfileProgressStore(
+          initialByProfile: <String, Map<String, Progress>>{
+            'acc_alice': <String, Progress>{
+              'hexa_lines': Progress.highScore('hexa_lines', 3300),
+            },
+          },
+          initialPendingSync: <String, Set<String>>{
+            'acc_alice': <String>{'hexa_lines'},
+          },
+        );
+        final syncApi = FakeProgressSyncApiClient(
+          fetchError: const SessionExpiredException(),
+        );
+        late final AuthViewModel viewModel;
+        final decoratedSync =
+            AuthenticatedUseCaseDecorator<NoParams, SyncProgressOutput>(
+              inner: SyncProgressUseCase(
+                authSessionRepository: sessionRepo,
+                profileProgressStore: store,
+                progressSyncApiClient: syncApi,
+              ),
+              authSessionRepository: sessionRepo,
+              onSessionExpired: () =>
+                  viewModel.clearSession(sessionExpired: true),
+              nowUtc: () => fixedNow,
+            );
+        viewModel = AuthViewModel(
+          restoreAuthSessionUseCase: RestoreAuthSessionUseCase(
+            authSessionRepository: sessionRepo,
+            nowUtc: () => fixedNow,
+          ),
+          syncProgressUseCase: decoratedSync,
+          logoutUseCase: LogoutUseCase(
+            authSessionRepository: sessionRepo,
+            profileProgressStore: store,
+            syncProgressUseCase: decoratedSync,
+          ),
+          profileProgressStore: store,
+        );
+        await viewModel.restore();
+
+        // When
+        final outcome = await viewModel.logout();
+
+        // Then — Signed out cleanly to Guest with sessionExpired flagged and local rows preserved
+        expect(outcome?.isSignedOut, isTrue);
+        expect(outcome?.sessionExpired, isTrue);
+        expect(viewModel.state.isAuthenticated, isFalse);
+        expect(viewModel.state.activeProfileId, equals(ProfileIds.guest));
+        expect(viewModel.state.sessionExpired, isTrue);
+        expect(viewModel.state.isSigningOut, isFalse);
+        expect(sessionRepo.current, isNull);
+        expect(
+          store.snapshotForProfile('acc_alice')['hexa_lines'],
+          equals(Progress.highScore('hexa_lines', 3300)),
+        );
+      },
+    );
   });
 }

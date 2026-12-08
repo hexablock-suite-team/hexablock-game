@@ -13,6 +13,7 @@ typedef AuthStateListener = void Function(AuthViewState state);
 final class AuthViewModel {
   final IUseCase<NoParams, RestoreAuthSessionOutput> _restoreAuthSessionUseCase;
   final IUseCase<NoParams, SyncProgressOutput>? _syncProgressUseCase;
+  final IUseCase<LogoutInput, LogoutOutput>? _logoutUseCase;
   final IProfileProgressStore? _profileProgressStore;
   final List<AuthStateListener> _listeners = <AuthStateListener>[];
   AuthViewState _state = AuthViewState.initial();
@@ -21,6 +22,7 @@ final class AuthViewModel {
   AuthViewModel({
     required this._restoreAuthSessionUseCase,
     this._syncProgressUseCase,
+    this._logoutUseCase,
     this._profileProgressStore,
   });
 
@@ -154,7 +156,10 @@ final class AuthViewModel {
   /// use case is configured, or when the session expires (`UC-014 A2`).
   Future<SyncProgressOutput?> syncProgress() async {
     final useCase = _syncProgressUseCase;
-    if (useCase == null || !_state.isAuthenticated || _state.isSyncing) {
+    if (useCase == null ||
+        !_state.isAuthenticated ||
+        _state.isSyncing ||
+        _state.isSigningOut) {
       return null;
     }
 
@@ -183,6 +188,73 @@ final class AuthViewModel {
         );
       }
       return null;
+    }
+  }
+
+  /// Signs out the active authenticated **Account** (`UC-014`, `AC-014-1`,
+  /// `UC-014 A1`).
+  ///
+  /// When [force] is `false` and pending unsynced **Progress** exists, attempts
+  /// a final cloud sync before clearing the local [AuthSession]. If offline
+  /// sync fails with unsynced changes remaining, keeps the player signed in and
+  /// returns [LogoutStatus.pendingUnsyncedConfirmationRequired] so the UI can
+  /// present the confirmation dialog. Once confirmed ([force] `true`) or synced,
+  /// always clears the local session and returns to Guest (`'guest'`) mode.
+  ///
+  /// Returns `null` only if a sign-out operation is already in flight.
+  Future<LogoutOutput?> logout({bool force = false}) async {
+    if (!_state.isAuthenticated) {
+      return const LogoutOutput(status: LogoutStatus.signedOut);
+    }
+    if (_state.isSigningOut && !force) {
+      return null;
+    }
+
+    final useCase = _logoutUseCase;
+    if (useCase == null) {
+      clearSession();
+      return const LogoutOutput(status: LogoutStatus.signedOut);
+    }
+
+    final epochAtStart = _mutationEpoch;
+    _setState(_state.copyWith(isSigningOut: true));
+
+    try {
+      final output = await useCase(LogoutInput(force: force));
+      if (output.isSignedOut) {
+        clearSession(sessionExpired: output.sessionExpired);
+        return output;
+      }
+
+      if (_mutationEpoch == epochAtStart && _state.isAuthenticated) {
+        _setState(
+          _state.copyWith(
+            isSigningOut: false,
+            syncStatus: AuthSyncStatus.offline,
+            isSyncReachable: false,
+            pendingSyncCount: output.pendingGameCount,
+          ),
+        );
+      }
+      return output;
+    } on Object {
+      if (force || !_state.hasPendingSync) {
+        clearSession();
+        return const LogoutOutput(status: LogoutStatus.signedOut);
+      }
+      if (_mutationEpoch == epochAtStart && _state.isAuthenticated) {
+        _setState(
+          _state.copyWith(
+            isSigningOut: false,
+            syncStatus: AuthSyncStatus.offline,
+            isSyncReachable: false,
+          ),
+        );
+      }
+      return LogoutOutput(
+        status: LogoutStatus.pendingUnsyncedConfirmationRequired,
+        pendingGameCount: _state.pendingSyncCount,
+      );
     }
   }
 
