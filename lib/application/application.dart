@@ -28,6 +28,7 @@ export 'use_cases/login_use_case.dart';
 export 'use_cases/persist_session_use_case.dart';
 export 'use_cases/record_game_result_use_case.dart';
 export 'use_cases/redo_move_use_case.dart';
+export 'use_cases/register_use_case.dart';
 export 'use_cases/restore_auth_session_use_case.dart';
 export 'use_cases/running_game.dart';
 export 'use_cases/start_game_use_case.dart';

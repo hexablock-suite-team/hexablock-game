@@ -1,0 +1,12 @@
+{
+  "statusCode": 400,
+  "error": "Bad Request",
+  "message": [
+    "email must be an email",
+    "password must be longer than or equal to 8 characters"
+  ],
+  "fieldErrors": {
+    "email": "invalidFormat",
+    "password": "tooShort"
+  }
+}
