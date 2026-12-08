@@ -12,6 +12,9 @@ import 'package:hexa/domain/variants/hexa_merge/hexa_merge.dart';
 import '../audio/audioplayers_audio_service.dart';
 import '../audio/sound_asset_registry.dart';
 import '../levels/bundled_level_document_source.dart';
+import '../network/api_config.dart';
+import '../network/http_auth_api_client.dart';
+import '../network/unconfigured_auth_api_client.dart';
 import '../persistence/app_database.dart';
 import '../persistence/in_memory_auth_session_repository.dart';
 import '../persistence/in_memory_preferences_repository.dart';
@@ -95,6 +98,25 @@ final authSessionRepositoryProvider = Provider<IAuthSessionRepository>((ref) {
   return SqliteAuthSessionRepository(database: ref.watch(appDatabaseProvider));
 });
 
+/// Compile-time backend base URL supplied via `--dart-define=API_BASE_URL`
+/// (`ADR-0012`). Override in tests when exercising base-URL selection.
+final apiBaseUrlProvider = Provider<String>((ref) => apiBaseUrl);
+
+/// Outbound authentication API port (`UC-013`, `ADR-0012`).
+///
+/// Activates [HttpAuthApiClient] when `API_BASE_URL` is a valid HTTP(S) URL;
+/// otherwise falls back to [UnconfiguredAuthApiClient] so offline guest flows
+/// work safely without touching the network (`BR-G1`).
+final authApiClientProvider = Provider<IAuthApiClient>((ref) {
+  final parsedBaseUrl = parseApiBaseUrl(ref.watch(apiBaseUrlProvider));
+  if (parsedBaseUrl == null) {
+    return const UnconfiguredAuthApiClient();
+  }
+  final client = HttpAuthApiClient(baseUrl: parsedBaseUrl);
+  ref.onDispose(client.close);
+  return client;
+});
+
 /// Generic use case restoring any persisted [AuthSession] on app startup
 /// (`UC-015`, `ADR-0012`).
 final restoreAuthSessionUseCaseProvider = Provider<RestoreAuthSessionUseCase>((
@@ -104,6 +126,23 @@ final restoreAuthSessionUseCaseProvider = Provider<RestoreAuthSessionUseCase>((
     authSessionRepository: ref.watch(authSessionRepositoryProvider),
   );
 });
+
+/// Generic use case authenticating an existing **Account** and migrating local
+/// Guest **Progress** (`UC-013`, `BR-G3`, `BR-G5`, `ADR-0012`).
+final loginUseCaseProvider = Provider<LoginUseCase>((ref) {
+  return LoginUseCase(
+    authApiClient: ref.watch(authApiClientProvider),
+    authSessionRepository: ref.watch(authSessionRepositoryProvider),
+    profileProgressStore: ref.watch(profileProgressStoreProvider),
+  );
+});
+
+/// Screen-scoped Riverpod 3.x adapter bridging the Flutter-free
+/// [LoginViewModel] (`UC-013`, `ADR-0003`, `ADR-0012`).
+final loginControllerProvider =
+    NotifierProvider.autoDispose<LoginNotifier, LoginViewState>(
+      LoginNotifier.new,
+    );
 
 /// App-lifetime Riverpod 3.x adapter bridging the Flutter-free [AuthViewModel]
 /// (`ADR-0003`, `ADR-0012`, `UC-015`).
@@ -369,6 +408,49 @@ final class AuthNotifier extends Notifier<AuthViewState> {
   void acknowledgeSessionExpired() {
     _viewModel.acknowledgeSessionExpired();
   }
+}
+
+final class LoginNotifier extends Notifier<LoginViewState> {
+  late LoginViewModel _viewModel;
+
+  @override
+  LoginViewState build() {
+    _viewModel = LoginViewModel(
+      loginUseCase: ref.watch(loginUseCaseProvider),
+      onAuthenticated: (session) {
+        ref
+            .read(authControllerProvider.notifier)
+            .setAuthenticatedSession(session);
+      },
+      hasActiveSession: () => ref.read(authControllerProvider).isAuthenticated,
+    );
+
+    void onStateChanged(LoginViewState next) {
+      if (ref.mounted) {
+        state = next;
+      }
+    }
+
+    _viewModel.addListener(onStateChanged);
+    ref.onDispose(() {
+      _viewModel.removeListener(onStateChanged);
+      _viewModel.dispose();
+    });
+
+    return _viewModel.state;
+  }
+
+  /// Updates the email/username input value.
+  void setIdentifier(String value) => _viewModel.setIdentifier(value);
+
+  /// Updates the password input value.
+  void setPassword(String value) => _viewModel.setPassword(value);
+
+  /// Checks whether an active session already exists (`UC-013 A1`).
+  bool checkAlreadyAuthenticated() => _viewModel.checkAlreadyAuthenticated();
+
+  /// Validates inputs and attempts sign-in.
+  Future<bool> submit() => _viewModel.submit();
 }
 
 final class SettingsNotifier extends Notifier<SettingsViewState> {

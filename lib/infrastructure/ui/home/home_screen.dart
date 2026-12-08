@@ -5,6 +5,7 @@ import 'package:hexa/adapters/adapters.dart';
 import 'package:hexa/application/application.dart';
 import 'package:hexa/domain/domain.dart';
 import 'package:hexa/infrastructure/di/providers.dart';
+import 'package:hexa/infrastructure/ui/auth/login_screen.dart';
 import 'package:hexa/infrastructure/ui/game/game_screen.dart';
 import 'package:hexa/infrastructure/ui/game/variant_ui_registry.dart';
 import 'package:hexa/infrastructure/ui/l10n/variant_l10n.dart';
@@ -32,6 +33,7 @@ final class HomeScreen extends ConsumerWidget {
     final activeUsername = ref.watch(
       authControllerProvider.select((auth) => auth.activeUsername),
     );
+    final isAuthenticated = activeUsername != null;
     final uiRegistry = ref.watch(variantUiRegistryProvider);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
@@ -99,6 +101,14 @@ final class HomeScreen extends ConsumerWidget {
                                 roleLabel: l10n.playerRoleLabel,
                                 playerName:
                                     activeUsername ?? l10n.guestNameLabel,
+                                tooltip: isAuthenticated
+                                    ? l10n.homeIdentityAccountTooltip
+                                    : l10n.homeIdentitySignInTooltip,
+                                onTap: () => _handleIdentityTap(
+                                  context,
+                                  ref,
+                                  isAuthenticated: isAuthenticated,
+                                ),
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -224,6 +234,23 @@ final class HomeScreen extends ConsumerWidget {
     );
   }
 
+  Future<void> _handleIdentityTap(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool isAuthenticated,
+  }) async {
+    unawaited(ref.read(audioServiceProvider).playSafely(SoundCue.uiTap));
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            isAuthenticated ? const SettingsScreen() : const LoginScreen(),
+      ),
+    );
+    if (context.mounted) {
+      await ref.read(homeControllerProvider.notifier).refresh();
+    }
+  }
+
   Future<void> _handleVariantTap(
     BuildContext context,
     WidgetRef ref,
@@ -312,62 +339,85 @@ final class HomeScreen extends ConsumerWidget {
 final class _PlayerIdentityBlock extends StatelessWidget {
   final String roleLabel;
   final String playerName;
+  final String tooltip;
+  final VoidCallback onTap;
 
   const _PlayerIdentityBlock({
     super.key,
     required this.roleLabel,
     required this.playerName,
+    required this.tooltip,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 34,
-          height: 34,
-          decoration: BoxDecoration(
-            color: colors.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: colors.outlineVariant),
-          ),
-          child: Icon(
-            Icons.person_outline_rounded,
-            size: 18,
-            color: colors.primary,
-          ),
-        ),
-        const SizedBox(width: 10),
-        Flexible(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                roleLabel,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelSmall?.copyWith(
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: colors.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: colors.outlineVariant),
+                  ),
+                  child: Icon(
+                    Icons.person_outline_rounded,
+                    size: 18,
+                    color: colors.primary,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        roleLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                          letterSpacing: 1.1,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        playerName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
                   color: colors.onSurfaceVariant,
-                  letterSpacing: 1.1,
-                  fontWeight: FontWeight.w600,
                 ),
-              ),
-              Text(
-                playerName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
-      ],
+      ),
     );
   }
 }

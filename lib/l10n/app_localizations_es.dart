@@ -372,4 +372,79 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get titleFooterTagline => 'Tu próximo puzle empieza aquí';
+
+  @override
+  String get signInTitle => 'Iniciar sesión';
+
+  @override
+  String get signInSubtitle =>
+      'Inicia sesión para respaldar y unificar tu progreso entre dispositivos.';
+
+  @override
+  String get identifierLabel => 'Correo o usuario';
+
+  @override
+  String get identifierHint => 'tu@correo.com o JugadorUno';
+
+  @override
+  String get passwordLabel => 'Contraseña';
+
+  @override
+  String get showPasswordTooltip => 'Mostrar contraseña';
+
+  @override
+  String get hidePasswordTooltip => 'Ocultar contraseña';
+
+  @override
+  String get signInAction => 'Iniciar sesión';
+
+  @override
+  String get continueAsGuestAction => 'Continuar como invitado';
+
+  @override
+  String get noAccountPrompt => '¿No tienes una cuenta?';
+
+  @override
+  String get createAccountAction => 'Crear cuenta';
+
+  @override
+  String get createAccountUnavailableMessage =>
+      'El registro de cuentas aún no está disponible. Puedes seguir jugando como invitado.';
+
+  @override
+  String get validationIdentifierRequired => 'Ingresa tu correo o usuario.';
+
+  @override
+  String get validationPasswordRequired => 'Ingresa tu contraseña.';
+
+  @override
+  String get authInvalidCredentialsError =>
+      'Credenciales inválidas. Verifica tu correo, usuario o contraseña e inténtalo de nuevo.';
+
+  @override
+  String get authNetworkUnavailableMessage =>
+      'No se pudo conectar con el servidor. Puedes continuar como invitado sin perder tu progreso local.';
+
+  @override
+  String get authUnexpectedError =>
+      'No se pudo iniciar sesión en este momento. Inténtalo de nuevo.';
+
+  @override
+  String get authBackTooltip => 'Volver';
+
+  @override
+  String get settingsAccountTitle => 'Cuenta';
+
+  @override
+  String get settingsAccountGuestTitle => 'Jugando como invitado';
+
+  @override
+  String get settingsAccountGuestDescription =>
+      'Inicia sesión para vincular tu progreso a tu cuenta.';
+
+  @override
+  String get homeIdentitySignInTooltip => 'Iniciar sesión';
+
+  @override
+  String get homeIdentityAccountTooltip => 'Ajustes de cuenta';
 }

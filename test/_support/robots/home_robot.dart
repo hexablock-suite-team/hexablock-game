@@ -24,6 +24,7 @@ final class HomeRobot {
     FakeProgressRepository? progressRepository,
     IProfileProgressStore? profileProgressStore,
     IAuthSessionRepository? authSessionRepository,
+    IAuthApiClient? authApiClient,
     ISavedSessionRepository? savedSessionRepository,
     IPreferencesRepository? preferencesRepository,
     IAudioService? audioService,
@@ -48,6 +49,8 @@ final class HomeRobot {
           authSessionRepositoryProvider.overrideWithValue(
             authSessionRepository ?? FakeAuthSessionRepository(),
           ),
+          if (authApiClient != null)
+            authApiClientProvider.overrideWithValue(authApiClient),
           profileProgressStoreProvider.overrideWithValue(
             profileProgressStore ?? InMemoryProgressRepository(),
           ),
@@ -145,6 +148,11 @@ final class HomeRobot {
 
   Future<void> tapSettings() async {
     await tester.tap(settingsButton);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapPlayerIdentity() async {
+    await tester.tap(playerIdentity);
     await tester.pumpAndSettle();
   }
 

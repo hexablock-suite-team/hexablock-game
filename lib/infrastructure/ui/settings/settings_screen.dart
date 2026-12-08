@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hexa/application/application.dart';
 import 'package:hexa/infrastructure/di/providers.dart';
+import 'package:hexa/infrastructure/ui/auth/login_screen.dart';
 import 'package:hexa/infrastructure/ui/widgets/hexa_app_bar.dart';
 import 'package:hexa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
@@ -45,6 +46,10 @@ final class SettingsScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 16),
                   ],
+                  const _AccountSettingsCard(
+                    key: Key('settings_account_section'),
+                  ),
+                  const SizedBox(height: 16),
                   _SfxAudioCard(
                     key: const Key('settings_audio_section'),
                     sfxEnabled: prefs.sfxEnabled,
@@ -111,6 +116,101 @@ final class SettingsScreen extends ConsumerWidget {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+final class _AccountSettingsCard extends ConsumerWidget {
+  const _AccountSettingsCard({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final authState = ref.watch(authControllerProvider);
+    final account = authState.account;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  account == null
+                      ? Icons.person_outline_rounded
+                      : Icons.account_circle_outlined,
+                  color: colors.primary,
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  l10n.settingsAccountTitle,
+                  style: theme.textTheme.titleMedium,
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (account == null) ...[
+              Text(
+                l10n.settingsAccountGuestTitle,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                l10n.settingsAccountGuestDescription,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                children: [
+                  FilledButton.icon(
+                    key: const Key('settings_sign_in_button'),
+                    onPressed: () {
+                      unawaited(
+                        ref
+                            .read(audioServiceProvider)
+                            .playSafely(SoundCue.uiTap),
+                      );
+                      Navigator.of(context).push<void>(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const LoginScreen(),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.login_rounded, size: 18),
+                    label: Text(l10n.signInAction),
+                  ),
+                ],
+              ),
+            ] else ...[
+              Text(
+                account.username,
+                key: const Key('settings_account_username'),
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                account.email,
+                key: const Key('settings_account_email'),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );

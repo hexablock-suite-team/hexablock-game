@@ -372,4 +372,79 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get titleFooterTagline => 'Your next puzzle starts here';
+
+  @override
+  String get signInTitle => 'Sign in';
+
+  @override
+  String get signInSubtitle =>
+      'Sign in to back up and unify your progress across devices.';
+
+  @override
+  String get identifierLabel => 'Email or username';
+
+  @override
+  String get identifierHint => 'you@example.com or PlayerOne';
+
+  @override
+  String get passwordLabel => 'Password';
+
+  @override
+  String get showPasswordTooltip => 'Show password';
+
+  @override
+  String get hidePasswordTooltip => 'Hide password';
+
+  @override
+  String get signInAction => 'Sign in';
+
+  @override
+  String get continueAsGuestAction => 'Continue as Guest';
+
+  @override
+  String get noAccountPrompt => 'Don\'t have an account?';
+
+  @override
+  String get createAccountAction => 'Create account';
+
+  @override
+  String get createAccountUnavailableMessage =>
+      'Account registration is not available yet. You can continue playing as Guest.';
+
+  @override
+  String get validationIdentifierRequired => 'Enter your email or username.';
+
+  @override
+  String get validationPasswordRequired => 'Enter your password.';
+
+  @override
+  String get authInvalidCredentialsError =>
+      'Invalid credentials. Check your email, username, or password and try again.';
+
+  @override
+  String get authNetworkUnavailableMessage =>
+      'Could not reach the server. You can continue playing as Guest without losing local progress.';
+
+  @override
+  String get authUnexpectedError =>
+      'Could not sign in right now. Please try again.';
+
+  @override
+  String get authBackTooltip => 'Back';
+
+  @override
+  String get settingsAccountTitle => 'Account';
+
+  @override
+  String get settingsAccountGuestTitle => 'Playing as Guest';
+
+  @override
+  String get settingsAccountGuestDescription =>
+      'Sign in to link your progress to your account.';
+
+  @override
+  String get homeIdentitySignInTooltip => 'Sign in';
+
+  @override
+  String get homeIdentityAccountTooltip => 'Account settings';
 }

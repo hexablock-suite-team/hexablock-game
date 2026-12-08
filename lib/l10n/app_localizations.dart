@@ -752,6 +752,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your next puzzle starts here'**
   String get titleFooterTagline;
+
+  /// Screen title for the Sign In screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get signInTitle;
+
+  /// Introductory subtitle shown above the Sign In form.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to back up and unify your progress across devices.'**
+  String get signInSubtitle;
+
+  /// Input field label for email address or username on Sign In.
+  ///
+  /// In en, this message translates to:
+  /// **'Email or username'**
+  String get identifierLabel;
+
+  /// Placeholder hint for the email or username field on Sign In.
+  ///
+  /// In en, this message translates to:
+  /// **'you@example.com or PlayerOne'**
+  String get identifierHint;
+
+  /// Input field label for the account password.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get passwordLabel;
+
+  /// Tooltip for revealing masked password text.
+  ///
+  /// In en, this message translates to:
+  /// **'Show password'**
+  String get showPasswordTooltip;
+
+  /// Tooltip for masking visible password text.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide password'**
+  String get hidePasswordTooltip;
+
+  /// Primary button label to submit Sign In or open Sign In from Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get signInAction;
+
+  /// Secondary button label allowing players to exit authentication and play offline as Guest.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue as Guest'**
+  String get continueAsGuestAction;
+
+  /// Prompt shown next to the Create Account link on the Sign In screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t have an account?'**
+  String get noAccountPrompt;
+
+  /// Button label navigating from Sign In to account registration.
+  ///
+  /// In en, this message translates to:
+  /// **'Create account'**
+  String get createAccountAction;
+
+  /// Fallback notice shown if Create Account is tapped before registration flow is wired.
+  ///
+  /// In en, this message translates to:
+  /// **'Account registration is not available yet. You can continue playing as Guest.'**
+  String get createAccountUnavailableMessage;
+
+  /// Validation error shown when the Sign In identifier field is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your email or username.'**
+  String get validationIdentifierRequired;
+
+  /// Validation error shown when the password field is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your password.'**
+  String get validationPasswordRequired;
+
+  /// Generic localized error shown on HTTP 401 without revealing whether the identifier exists.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid credentials. Check your email, username, or password and try again.'**
+  String get authInvalidCredentialsError;
+
+  /// Non-blocking connectivity notice shown when signing in while offline or when the backend is unavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach the server. You can continue playing as Guest without losing local progress.'**
+  String get authNetworkUnavailableMessage;
+
+  /// Generic fallback error message for unexpected authentication failures.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not sign in right now. Please try again.'**
+  String get authUnexpectedError;
+
+  /// Tooltip for the back navigation button on authentication screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get authBackTooltip;
+
+  /// Section title for the Account card in Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get settingsAccountTitle;
+
+  /// Headline shown in the Settings Account card when not signed in.
+  ///
+  /// In en, this message translates to:
+  /// **'Playing as Guest'**
+  String get settingsAccountGuestTitle;
+
+  /// Helper description in the Settings Account card when playing as Guest.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to link your progress to your account.'**
+  String get settingsAccountGuestDescription;
+
+  /// Accessibility tooltip for tapping Home's player identity block while playing as Guest.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get homeIdentitySignInTooltip;
+
+  /// Accessibility tooltip for tapping Home's player identity block while signed in.
+  ///
+  /// In en, this message translates to:
+  /// **'Account settings'**
+  String get homeIdentityAccountTooltip;
 }
 
 class _AppLocalizationsDelegate

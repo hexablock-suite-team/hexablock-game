@@ -22,6 +22,7 @@ final class SettingsRobot {
     FakeProgressRepository? progressRepository,
     IProfileProgressStore? profileProgressStore,
     IAuthSessionRepository? authSessionRepository,
+    IAuthApiClient? authApiClient,
     Locale? locale,
     ThemeMode? themeMode,
     bool settle = true,
@@ -32,6 +33,7 @@ final class SettingsRobot {
           (profileProgressStore == null ? FakeProgressRepository() : null),
       profileProgressStore: profileProgressStore,
       authSessionRepository: authSessionRepository,
+      authApiClient: authApiClient,
       preferencesRepository:
           preferencesRepository ?? FakePreferencesRepository(),
       audioService: audioService ?? FakeAudioService(),
@@ -47,6 +49,16 @@ final class SettingsRobot {
 
   Finder get saveWarningBanner =>
       find.byKey(const Key('settings_save_warning_banner'));
+
+  Finder get accountSection =>
+      find.byKey(const Key('settings_account_section'));
+
+  Finder get signInButton => find.byKey(const Key('settings_sign_in_button'));
+
+  Finder get accountUsername =>
+      find.byKey(const Key('settings_account_username'));
+
+  Finder get accountEmail => find.byKey(const Key('settings_account_email'));
 
   Finder get appearanceSection =>
       find.byKey(const Key('settings_appearance_section'));
@@ -71,6 +83,12 @@ final class SettingsRobot {
 
   Future<void> tapBack() async {
     await tester.tap(backButton);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapSignIn() async {
+    await _scrollIntoViewIfNeeded(signInButton);
+    await tester.tap(signInButton);
     await tester.pumpAndSettle();
   }
 

@@ -499,5 +499,97 @@
   "titleFooterTagline": "Your next puzzle starts here",
   "@titleFooterTagline": {
     "description": "Subtle caption shown below the Play button on the app title screen."
+  },
+  "signInTitle": "Sign in",
+  "@signInTitle": {
+    "description": "Screen title for the Sign In screen."
+  },
+  "signInSubtitle": "Sign in to back up and unify your progress across devices.",
+  "@signInSubtitle": {
+    "description": "Introductory subtitle shown above the Sign In form."
+  },
+  "identifierLabel": "Email or username",
+  "@identifierLabel": {
+    "description": "Input field label for email address or username on Sign In."
+  },
+  "identifierHint": "you@example.com or PlayerOne",
+  "@identifierHint": {
+    "description": "Placeholder hint for the email or username field on Sign In."
+  },
+  "passwordLabel": "Password",
+  "@passwordLabel": {
+    "description": "Input field label for the account password."
+  },
+  "showPasswordTooltip": "Show password",
+  "@showPasswordTooltip": {
+    "description": "Tooltip for revealing masked password text."
+  },
+  "hidePasswordTooltip": "Hide password",
+  "@hidePasswordTooltip": {
+    "description": "Tooltip for masking visible password text."
+  },
+  "signInAction": "Sign in",
+  "@signInAction": {
+    "description": "Primary button label to submit Sign In or open Sign In from Settings."
+  },
+  "continueAsGuestAction": "Continue as Guest",
+  "@continueAsGuestAction": {
+    "description": "Secondary button label allowing players to exit authentication and play offline as Guest."
+  },
+  "noAccountPrompt": "Don't have an account?",
+  "@noAccountPrompt": {
+    "description": "Prompt shown next to the Create Account link on the Sign In screen."
+  },
+  "createAccountAction": "Create account",
+  "@createAccountAction": {
+    "description": "Button label navigating from Sign In to account registration."
+  },
+  "createAccountUnavailableMessage": "Account registration is not available yet. You can continue playing as Guest.",
+  "@createAccountUnavailableMessage": {
+    "description": "Fallback notice shown if Create Account is tapped before registration flow is wired."
+  },
+  "validationIdentifierRequired": "Enter your email or username.",
+  "@validationIdentifierRequired": {
+    "description": "Validation error shown when the Sign In identifier field is empty."
+  },
+  "validationPasswordRequired": "Enter your password.",
+  "@validationPasswordRequired": {
+    "description": "Validation error shown when the password field is empty."
+  },
+  "authInvalidCredentialsError": "Invalid credentials. Check your email, username, or password and try again.",
+  "@authInvalidCredentialsError": {
+    "description": "Generic localized error shown on HTTP 401 without revealing whether the identifier exists."
+  },
+  "authNetworkUnavailableMessage": "Could not reach the server. You can continue playing as Guest without losing local progress.",
+  "@authNetworkUnavailableMessage": {
+    "description": "Non-blocking connectivity notice shown when signing in while offline or when the backend is unavailable."
+  },
+  "authUnexpectedError": "Could not sign in right now. Please try again.",
+  "@authUnexpectedError": {
+    "description": "Generic fallback error message for unexpected authentication failures."
+  },
+  "authBackTooltip": "Back",
+  "@authBackTooltip": {
+    "description": "Tooltip for the back navigation button on authentication screens."
+  },
+  "settingsAccountTitle": "Account",
+  "@settingsAccountTitle": {
+    "description": "Section title for the Account card in Settings."
+  },
+  "settingsAccountGuestTitle": "Playing as Guest",
+  "@settingsAccountGuestTitle": {
+    "description": "Headline shown in the Settings Account card when not signed in."
+  },
+  "settingsAccountGuestDescription": "Sign in to link your progress to your account.",
+  "@settingsAccountGuestDescription": {
+    "description": "Helper description in the Settings Account card when playing as Guest."
+  },
+  "homeIdentitySignInTooltip": "Sign in",
+  "@homeIdentitySignInTooltip": {
+    "description": "Accessibility tooltip for tapping Home's player identity block while playing as Guest."
+  },
+  "homeIdentityAccountTooltip": "Account settings",
+  "@homeIdentityAccountTooltip": {
+    "description": "Accessibility tooltip for tapping Home's player identity block while signed in."
   }
 }

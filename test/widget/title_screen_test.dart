@@ -210,6 +210,8 @@ void main() {
         expect(find.byType(HomeScreen), findsOneWidget);
 
         await robot.tapSettings();
+        await tester.ensureVisible(find.text('Light'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Light'));
         await tester.pumpAndSettle();
         await tester.ensureVisible(find.text('Español'));
