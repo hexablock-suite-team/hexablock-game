@@ -449,6 +449,69 @@ class AppLocalizationsEs extends AppLocalizations {
   String get homeIdentityAccountTooltip => 'Ajustes de cuenta';
 
   @override
+  String get createAccountTitle => 'Crear cuenta';
+
+  @override
+  String get createAccountSubtitle =>
+      'Crea una cuenta para respaldar tu progreso y jugar entre dispositivos.';
+
+  @override
+  String get usernameLabel => 'Usuario';
+
+  @override
+  String get usernameHint => 'JugadorUno';
+
+  @override
+  String get emailLabel => 'Correo electrónico';
+
+  @override
+  String get emailHint => 'tu@correo.com';
+
+  @override
+  String get passwordRegisterHelper => 'Mínimo 8 caracteres';
+
+  @override
+  String get alreadyHaveAccountPrompt => '¿Ya tienes una cuenta?';
+
+  @override
+  String get validationUsernameRequired => 'Ingresa un nombre de usuario.';
+
+  @override
+  String get validationEmailRequired => 'Ingresa tu correo electrónico.';
+
+  @override
+  String get validationEmailInvalid => 'Ingresa un correo electrónico válido.';
+
+  @override
+  String get validationPasswordTooShort =>
+      'La contraseña debe tener al menos 8 caracteres.';
+
+  @override
+  String get authDuplicateEmailError =>
+      'Ese correo electrónico ya está registrado. Prueba con otro correo o inicia sesión.';
+
+  @override
+  String get authDuplicateUsernameError =>
+      'Ese nombre de usuario ya está en uso. Elige otro nombre de usuario.';
+
+  @override
+  String get authDuplicateAccountError =>
+      'Ya existe una cuenta con ese correo o nombre de usuario.';
+
+  @override
+  String get authRegisterValidationError =>
+      'Revisa tu usuario, correo y contraseña e inténtalo de nuevo.';
+
+  @override
+  String get authRegisterUnexpectedError =>
+      'No se pudo crear tu cuenta en este momento. Inténtalo de nuevo.';
+
+  @override
+  String registerSuccessMessage(String username) {
+    return '¡Cuenta creada! Bienvenido, $username.';
+  }
+
+  @override
   String get sessionExpiredTitle => 'Sesión expirada';
 
   @override

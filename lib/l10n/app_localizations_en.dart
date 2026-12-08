@@ -449,6 +449,69 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeIdentityAccountTooltip => 'Account settings';
 
   @override
+  String get createAccountTitle => 'Create account';
+
+  @override
+  String get createAccountSubtitle =>
+      'Create an account to back up your progress and play across devices.';
+
+  @override
+  String get usernameLabel => 'Username';
+
+  @override
+  String get usernameHint => 'PlayerOne';
+
+  @override
+  String get emailLabel => 'Email';
+
+  @override
+  String get emailHint => 'you@example.com';
+
+  @override
+  String get passwordRegisterHelper => 'At least 8 characters';
+
+  @override
+  String get alreadyHaveAccountPrompt => 'Already have an account?';
+
+  @override
+  String get validationUsernameRequired => 'Enter a username.';
+
+  @override
+  String get validationEmailRequired => 'Enter your email address.';
+
+  @override
+  String get validationEmailInvalid => 'Enter a valid email address.';
+
+  @override
+  String get validationPasswordTooShort =>
+      'Password must be at least 8 characters.';
+
+  @override
+  String get authDuplicateEmailError =>
+      'That email address is already registered. Try another email or sign in.';
+
+  @override
+  String get authDuplicateUsernameError =>
+      'That username is already taken. Choose a different username.';
+
+  @override
+  String get authDuplicateAccountError =>
+      'An account with that email or username already exists.';
+
+  @override
+  String get authRegisterValidationError =>
+      'Check your username, email, and password and try again.';
+
+  @override
+  String get authRegisterUnexpectedError =>
+      'Could not create your account right now. Please try again.';
+
+  @override
+  String registerSuccessMessage(String username) {
+    return 'Account created! Welcome, $username.';
+  }
+
+  @override
   String get sessionExpiredTitle => 'Session expired';
 
   @override

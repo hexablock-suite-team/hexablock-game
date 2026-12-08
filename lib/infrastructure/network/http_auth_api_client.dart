@@ -6,7 +6,7 @@ import 'package:hexa/application/application.dart';
 import 'package:http/http.dart' as http;
 
 /// REST + JWT HTTP implementation of [IAuthApiClient] using `package:http`
-/// (`UC-013`, `RF-003`, `ADR-0012`).
+/// (`UC-012`, `UC-013`, `RF-002`, `RF-003`, `ADR-0012`).
 ///
 /// Pure Dart (zero `package:flutter` imports) so contract tests in
 /// `test/contracts/` execute directly under `dart test`.
@@ -29,11 +29,35 @@ final class HttpAuthApiClient implements IAuthApiClient {
     required String identifier,
     required String password,
   }) async {
-    final uri = _resolveEndpoint('/auth/login');
     final requestDto = LoginRequestDto(
       identifier: identifier,
       password: password,
     );
+    return _postAuth(endpointPath: '/auth/login', payload: requestDto.toJson());
+  }
+
+  @override
+  Future<AuthSession> register({
+    required String username,
+    required String email,
+    required String password,
+  }) async {
+    final requestDto = RegisterRequestDto(
+      username: username,
+      email: email,
+      password: password,
+    );
+    return _postAuth(
+      endpointPath: '/auth/register',
+      payload: requestDto.toJson(),
+    );
+  }
+
+  Future<AuthSession> _postAuth({
+    required String endpointPath,
+    required Map<String, Object?> payload,
+  }) async {
+    final uri = _resolveEndpoint(endpointPath);
 
     final http.Response response;
     try {
@@ -44,7 +68,7 @@ final class HttpAuthApiClient implements IAuthApiClient {
               'Content-Type': 'application/json',
               'Accept': 'application/json',
             },
-            body: jsonEncode(requestDto.toJson()),
+            body: jsonEncode(payload),
           )
           .timeout(_timeout);
     } on AuthSyncException {

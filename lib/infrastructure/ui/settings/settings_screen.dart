@@ -5,6 +5,7 @@ import 'package:hexa/adapters/adapters.dart';
 import 'package:hexa/application/application.dart';
 import 'package:hexa/infrastructure/di/providers.dart';
 import 'package:hexa/infrastructure/ui/auth/login_screen.dart';
+import 'package:hexa/infrastructure/ui/auth/register_screen.dart';
 import 'package:hexa/infrastructure/ui/widgets/hexa_app_bar.dart';
 import 'package:hexa/infrastructure/ui/widgets/session_expired_banner.dart';
 import 'package:hexa/l10n/app_localizations.dart';
@@ -232,6 +233,23 @@ final class _AccountSettingsCard extends ConsumerWidget {
                     },
                     icon: const Icon(Icons.login_rounded, size: 18),
                     label: Text(l10n.signInAction),
+                  ),
+                  OutlinedButton.icon(
+                    key: const Key('settings_create_account_button'),
+                    onPressed: () {
+                      unawaited(
+                        ref
+                            .read(audioServiceProvider)
+                            .playSafely(SoundCue.uiTap),
+                      );
+                      Navigator.of(context).push<void>(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const RegisterScreen(),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+                    label: Text(l10n.createAccountAction),
                   ),
                 ],
               ),

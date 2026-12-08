@@ -592,6 +592,83 @@
   "@homeIdentityAccountTooltip": {
     "description": "Accessibility tooltip for tapping Home's player identity block while signed in."
   },
+  "createAccountTitle": "Create account",
+  "@createAccountTitle": {
+    "description": "Screen title for the Create Account registration screen."
+  },
+  "createAccountSubtitle": "Create an account to back up your progress and play across devices.",
+  "@createAccountSubtitle": {
+    "description": "Introductory subtitle shown above the Create Account registration form."
+  },
+  "usernameLabel": "Username",
+  "@usernameLabel": {
+    "description": "Input field label for the player's public username on Create Account."
+  },
+  "usernameHint": "PlayerOne",
+  "@usernameHint": {
+    "description": "Placeholder hint for the username field on Create Account."
+  },
+  "emailLabel": "Email",
+  "@emailLabel": {
+    "description": "Input field label for the player's email address on Create Account."
+  },
+  "emailHint": "you@example.com",
+  "@emailHint": {
+    "description": "Placeholder hint for the email field on Create Account."
+  },
+  "passwordRegisterHelper": "At least 8 characters",
+  "@passwordRegisterHelper": {
+    "description": "Helper hint explaining the minimum password length on Create Account."
+  },
+  "alreadyHaveAccountPrompt": "Already have an account?",
+  "@alreadyHaveAccountPrompt": {
+    "description": "Prompt shown next to the Sign In link on the Create Account screen."
+  },
+  "validationUsernameRequired": "Enter a username.",
+  "@validationUsernameRequired": {
+    "description": "Validation error shown when the username field is empty on Create Account."
+  },
+  "validationEmailRequired": "Enter your email address.",
+  "@validationEmailRequired": {
+    "description": "Validation error shown when the email field is empty on Create Account."
+  },
+  "validationEmailInvalid": "Enter a valid email address.",
+  "@validationEmailInvalid": {
+    "description": "Validation error shown when the email field does not match a valid email format."
+  },
+  "validationPasswordTooShort": "Password must be at least 8 characters.",
+  "@validationPasswordTooShort": {
+    "description": "Validation error shown when the registration password is shorter than 8 characters."
+  },
+  "authDuplicateEmailError": "That email address is already registered. Try another email or sign in.",
+  "@authDuplicateEmailError": {
+    "description": "Localized conflict message shown on HTTP 409 when the email is already registered."
+  },
+  "authDuplicateUsernameError": "That username is already taken. Choose a different username.",
+  "@authDuplicateUsernameError": {
+    "description": "Localized conflict message shown on HTTP 409 when the username is already taken."
+  },
+  "authDuplicateAccountError": "An account with that email or username already exists.",
+  "@authDuplicateAccountError": {
+    "description": "Localized conflict message shown on HTTP 409 when the server does not specify which field conflicted."
+  },
+  "authRegisterValidationError": "Check your username, email, and password and try again.",
+  "@authRegisterValidationError": {
+    "description": "Localized validation notice shown when the server rejects registration input with HTTP 400."
+  },
+  "authRegisterUnexpectedError": "Could not create your account right now. Please try again.",
+  "@authRegisterUnexpectedError": {
+    "description": "Generic fallback error message for unexpected account registration failures."
+  },
+  "registerSuccessMessage": "Account created! Welcome, {username}.",
+  "@registerSuccessMessage": {
+    "description": "Confirmation message shown after successfully creating a new account.",
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
   "sessionExpiredTitle": "Session expired",
   "@sessionExpiredTitle": {
     "description": "Heading of the prompt shown when the user's authentication session expires."

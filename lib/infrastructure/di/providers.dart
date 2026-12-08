@@ -177,11 +177,29 @@ final loginUseCaseProvider = Provider<LoginUseCase>((ref) {
   );
 });
 
+/// Generic use case creating a new **Account**, persisting its initial
+/// [AuthSession], and migrating local Guest **Progress** (`UC-012`, `RF-002`,
+/// `BR-G3`, `BR-G5`, `ADR-0012`).
+final registerUseCaseProvider = Provider<RegisterUseCase>((ref) {
+  return RegisterUseCase(
+    authApiClient: ref.watch(authApiClientProvider),
+    authSessionRepository: ref.watch(authSessionRepositoryProvider),
+    profileProgressStore: ref.watch(profileProgressStoreProvider),
+  );
+});
+
 /// Screen-scoped Riverpod 3.x adapter bridging the Flutter-free
 /// [LoginViewModel] (`UC-013`, `ADR-0003`, `ADR-0012`).
 final loginControllerProvider =
     NotifierProvider.autoDispose<LoginNotifier, LoginViewState>(
       LoginNotifier.new,
+    );
+
+/// Screen-scoped Riverpod 3.x adapter bridging the Flutter-free
+/// [RegisterViewModel] (`UC-012`, `ADR-0003`, `ADR-0012`).
+final registerControllerProvider =
+    NotifierProvider.autoDispose<RegisterNotifier, RegisterViewState>(
+      RegisterNotifier.new,
     );
 
 /// App-lifetime Riverpod 3.x adapter bridging the Flutter-free [AuthViewModel]
@@ -542,6 +560,48 @@ final class LoginNotifier extends Notifier<LoginViewState> {
   bool checkAlreadyAuthenticated() => _viewModel.checkAlreadyAuthenticated();
 
   /// Validates inputs and attempts sign-in.
+  Future<bool> submit() => _viewModel.submit();
+}
+
+final class RegisterNotifier extends Notifier<RegisterViewState> {
+  late RegisterViewModel _viewModel;
+
+  @override
+  RegisterViewState build() {
+    _viewModel = RegisterViewModel(
+      registerUseCase: ref.watch(registerUseCaseProvider),
+      onAuthenticated: (session) {
+        ref
+            .read(authControllerProvider.notifier)
+            .setAuthenticatedSession(session);
+      },
+    );
+
+    void onStateChanged(RegisterViewState next) {
+      if (ref.mounted) {
+        state = next;
+      }
+    }
+
+    _viewModel.addListener(onStateChanged);
+    ref.onDispose(() {
+      _viewModel.removeListener(onStateChanged);
+      _viewModel.dispose();
+    });
+
+    return _viewModel.state;
+  }
+
+  /// Updates the username input value.
+  void setUsername(String value) => _viewModel.setUsername(value);
+
+  /// Updates the email input value.
+  void setEmail(String value) => _viewModel.setEmail(value);
+
+  /// Updates the password input value.
+  void setPassword(String value) => _viewModel.setPassword(value);
+
+  /// Validates inputs and attempts account registration.
   Future<bool> submit() => _viewModel.submit();
 }
 

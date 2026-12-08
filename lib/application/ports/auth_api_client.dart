@@ -20,4 +20,20 @@ abstract interface class IAuthApiClient {
     required String identifier,
     required String password,
   });
+
+  /// Creates a new **Account** with [username], [email], and [password] and
+  /// returns its initial [AuthSession] (`UC-012`, `RF-002`).
+  ///
+  /// Throws:
+  /// - [ApiValidationException] on HTTP `400` / `422`.
+  /// - [DuplicateAccountException] on HTTP `409` preserving the conflicted
+  ///   field when provided (`UC-012 E2`, `AC-012-2`).
+  /// - [NetworkUnavailableException] when offline, unreachable, unconfigured,
+  ///   or when the backend returns a transient server error (`UC-012 E3`,
+  ///   `BR-G1`).
+  Future<AuthSession> register({
+    required String username,
+    required String email,
+    required String password,
+  });
 }

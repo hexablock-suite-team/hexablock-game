@@ -17,4 +17,15 @@ final class UnconfiguredAuthApiClient implements IAuthApiClient {
       'Backend API_BASE_URL is not configured',
     );
   }
+
+  @override
+  Future<AuthSession> register({
+    required String username,
+    required String email,
+    required String password,
+  }) async {
+    throw const NetworkUnavailableException(
+      'Backend API_BASE_URL is not configured',
+    );
+  }
 }

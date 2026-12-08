@@ -14,14 +14,31 @@ final class FakeAuthApiClient implements IAuthApiClient {
   })?
   onLogin;
 
+  Object? registerError;
+  Completer<void>? registerGate;
+  Future<AuthSession> Function({
+    required String username,
+    required String email,
+    required String password,
+  })?
+  onRegister;
+
   final List<String> recordedIdentifiers = <String>[];
   int loginCallCount = 0;
+
+  final List<String> recordedRegisterUsernames = <String>[];
+  final List<String> recordedRegisterEmails = <String>[];
+  final List<String> recordedRegisterPasswords = <String>[];
+  int registerCallCount = 0;
 
   FakeAuthApiClient({
     this.nextSession,
     this.loginError,
     this.loginGate,
     this.onLogin,
+    this.registerError,
+    this.registerGate,
+    this.onRegister,
   });
 
   @override
@@ -49,6 +66,38 @@ final class FakeAuthApiClient implements IAuthApiClient {
     final session = nextSession;
     if (session == null) {
       throw const InvalidCredentialsException();
+    }
+    return session;
+  }
+
+  @override
+  Future<AuthSession> register({
+    required String username,
+    required String email,
+    required String password,
+  }) async {
+    registerCallCount += 1;
+    recordedRegisterUsernames.add(username);
+    recordedRegisterEmails.add(email);
+    recordedRegisterPasswords.add(password);
+
+    final gate = registerGate;
+    if (gate != null && !gate.isCompleted) {
+      await gate.future;
+    }
+
+    if (registerError != null) {
+      throw registerError!;
+    }
+
+    final handler = onRegister;
+    if (handler != null) {
+      return handler(username: username, email: email, password: password);
+    }
+
+    final session = nextSession;
+    if (session == null) {
+      throw const NetworkUnavailableException();
     }
     return session;
   }
