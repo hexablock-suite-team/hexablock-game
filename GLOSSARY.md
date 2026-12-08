@@ -86,6 +86,20 @@ _Avoid_: LevelProgress, LevelScore
 A player's cumulative, monotonic record for a **GameVariant** — best score and per-level **LevelRecord** entries — that never degrades on retry or synchronization.
 _Avoid_: SaveData, Stats, Profile
 
+### Accounts & Sync
+
+**Account**:
+A registered player or administrator identity (username, email, and role) used for cloud synchronization and global leaderboards.
+_Avoid_: User, PlayerAccount
+
+**AuthSession**:
+An active authenticated session binding an **Account** to the device until sign-out or expiration.
+_Avoid_: Session, LoginSession, Token
+
+**Profile**:
+A local storage scope isolating **Progress** and **SavedSession** records on the device — either Guest or a specific **Account** — so one **Account**'s data never leaks into another.
+_Avoid_: Workspace, Tenant, Namespace
+
 ### Hexa Lines
 
 **Tray**:
