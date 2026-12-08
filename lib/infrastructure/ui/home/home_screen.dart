@@ -29,6 +29,9 @@ final class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final state = ref.watch(homeControllerProvider);
+    final activeUsername = ref.watch(
+      authControllerProvider.select((auth) => auth.activeUsername),
+    );
     final uiRegistry = ref.watch(variantUiRegistryProvider);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
@@ -94,7 +97,8 @@ final class HomeScreen extends ConsumerWidget {
                               child: _PlayerIdentityBlock(
                                 key: const Key('home_player_identity'),
                                 roleLabel: l10n.playerRoleLabel,
-                                playerName: l10n.guestNameLabel,
+                                playerName:
+                                    activeUsername ?? l10n.guestNameLabel,
                               ),
                             ),
                             const SizedBox(width: 12),

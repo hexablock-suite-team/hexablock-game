@@ -4,12 +4,14 @@ import 'package:hexa/application/application.dart';
 import 'package:hexa/domain/domain.dart';
 import 'package:hexa/infrastructure/app.dart';
 import 'package:hexa/infrastructure/di/providers.dart';
+import 'package:hexa/infrastructure/persistence/in_memory_progress_repository.dart';
+import 'package:hexa/infrastructure/persistence/in_memory_saved_session_repository.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../fakes/fake_audio_service.dart';
+import '../fakes/fake_auth_session_repository.dart';
 import '../fakes/fake_preferences_repository.dart';
 import '../fakes/fake_progress_repository.dart';
-import '../fakes/fake_saved_session_repository.dart';
 import '../fakes/in_memory_level_document_source.dart';
 
 /// Thin Widget Robot for driving and asserting the Home screen (`ADR-0004`).
@@ -19,7 +21,9 @@ final class HomeRobot {
   const HomeRobot(this.tester);
 
   Future<void> pumpApp({
-    required FakeProgressRepository progressRepository,
+    FakeProgressRepository? progressRepository,
+    IProfileProgressStore? profileProgressStore,
+    IAuthSessionRepository? authSessionRepository,
     ISavedSessionRepository? savedSessionRepository,
     IPreferencesRepository? preferencesRepository,
     IAudioService? audioService,
@@ -41,10 +45,25 @@ final class HomeRobot {
             titleScreenDismissedProvider.overrideWith(
               () => TitleScreenDismissedNotifier(initialValue: true),
             ),
-          progressRepositoryProvider.overrideWithValue(progressRepository),
-          savedSessionRepositoryProvider.overrideWithValue(
-            savedSessionRepository ?? FakeSavedSessionRepository(),
+          authSessionRepositoryProvider.overrideWithValue(
+            authSessionRepository ?? FakeAuthSessionRepository(),
           ),
+          profileProgressStoreProvider.overrideWithValue(
+            profileProgressStore ?? InMemoryProgressRepository(),
+          ),
+          if (progressRepository != null)
+            progressRepositoryProvider.overrideWithValue(progressRepository),
+          if (savedSessionRepository != null)
+            savedSessionRepositoryProvider.overrideWithValue(
+              savedSessionRepository,
+            )
+          else
+            savedSessionRepositoryProvider.overrideWith(
+              (ref) => InMemorySavedSessionRepository(
+                activeProfileId: () =>
+                    ref.read(authControllerProvider).activeProfileId,
+              ),
+            ),
           preferencesRepositoryProvider.overrideWithValue(
             preferencesRepository ?? FakePreferencesRepository(),
           ),

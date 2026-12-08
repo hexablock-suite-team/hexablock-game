@@ -20,12 +20,18 @@ final class SettingsRobot {
     IPreferencesRepository? preferencesRepository,
     IAudioService? audioService,
     FakeProgressRepository? progressRepository,
+    IProfileProgressStore? profileProgressStore,
+    IAuthSessionRepository? authSessionRepository,
     Locale? locale,
     ThemeMode? themeMode,
     bool settle = true,
   }) async {
     await home.pumpApp(
-      progressRepository: progressRepository ?? FakeProgressRepository(),
+      progressRepository:
+          progressRepository ??
+          (profileProgressStore == null ? FakeProgressRepository() : null),
+      profileProgressStore: profileProgressStore,
+      authSessionRepository: authSessionRepository,
       preferencesRepository:
           preferencesRepository ?? FakePreferencesRepository(),
       audioService: audioService ?? FakeAudioService(),

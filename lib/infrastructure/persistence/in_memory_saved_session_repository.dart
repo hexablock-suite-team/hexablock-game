@@ -1,20 +1,30 @@
-import 'package:hexa/application/ports/saved_session_repository.dart';
+import 'package:hexa/application/application.dart';
 import 'package:hexa/domain/domain.dart';
 
-/// In-memory [ISavedSessionRepository] storing typed [SavedSession] snapshots
-/// keyed by `gameId` until persistent session storage is wired (`UC-003 A1`).
+/// Volatile multi-**Profile** in-memory [ISavedSessionRepository] storing typed
+/// [SavedSession] snapshots keyed by `(profileId, gameId)` (`UC-003 A1`,
+/// `ADR-0001`, `ADR-0012`).
 final class InMemorySavedSessionRepository implements ISavedSessionRepository {
-  final Map<String, SavedSession<Object?>> _store;
+  final Map<String, Map<String, SavedSession<Object?>>> _byProfile =
+      <String, Map<String, SavedSession<Object?>>>{};
+  final String Function() _activeProfileId;
 
   InMemorySavedSessionRepository({
     Map<String, SavedSession<Object?>>? initial,
-  }) : _store = Map<String, SavedSession<Object?>>.of(
-         initial ?? const <String, SavedSession<Object?>>{},
-       );
+    String Function()? activeProfileId,
+  }) : _activeProfileId = activeProfileId ?? _defaultProfileId {
+    if (initial != null && initial.isNotEmpty) {
+      _byProfile[ProfileIds.guest] = Map<String, SavedSession<Object?>>.of(
+        initial,
+      );
+    }
+  }
+
+  static String _defaultProfileId() => ProfileIds.guest;
 
   @override
   Future<SavedSession<TState>?> load<TState>(String gameId) async {
-    final stored = _store[gameId];
+    final stored = _byProfile[_activeProfileId()]?[gameId];
     if (stored == null) return null;
     if (stored is SavedSession<TState>) {
       return stored;
@@ -40,15 +50,19 @@ final class InMemorySavedSessionRepository implements ISavedSessionRepository {
 
   @override
   Future<bool> hasSavedSession(String gameId) async =>
-      _store.containsKey(gameId);
+      _byProfile[_activeProfileId()]?.containsKey(gameId) ?? false;
 
   @override
   Future<void> save<TState>(SavedSession<TState> savedSession) async {
-    _store[savedSession.gameId] = savedSession;
+    _byProfile
+        .putIfAbsent(
+          _activeProfileId(),
+          () => <String, SavedSession<Object?>>{},
+        )[savedSession.gameId] = savedSession;
   }
 
   @override
   Future<void> delete(String gameId) async {
-    _store.remove(gameId);
+    _byProfile[_activeProfileId()]?.remove(gameId);
   }
 }

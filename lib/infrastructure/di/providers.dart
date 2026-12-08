@@ -13,9 +13,11 @@ import '../audio/audioplayers_audio_service.dart';
 import '../audio/sound_asset_registry.dart';
 import '../levels/bundled_level_document_source.dart';
 import '../persistence/app_database.dart';
+import '../persistence/in_memory_auth_session_repository.dart';
 import '../persistence/in_memory_preferences_repository.dart';
 import '../persistence/in_memory_progress_repository.dart';
 import '../persistence/in_memory_saved_session_repository.dart';
+import '../persistence/sqlite_auth_session_repository.dart';
 import '../persistence/sqlite_preferences_repository.dart';
 import '../persistence/sqlite_progress_repository.dart';
 import '../persistence/sqlite_saved_session_repository.dart';
@@ -83,26 +85,69 @@ final sessionStateCodecRegistryProvider = Provider<SessionStateCodecRegistry>((
     ..register(const HexaMergeSessionStateCodec());
 });
 
-/// Root persistence port for player [Progress]. Uses SQLite on mobile/desktop
-/// and falls back to volatile memory on Flutter Web (`ADR-0001`, `ADR-0009`).
-/// Override in tests.
-final progressRepositoryProvider = Provider<IProgressRepository>((ref) {
+/// Root persistence port for the device's single active [AuthSession]
+/// (`UC-015`, `ADR-0012`). Uses SQLite on mobile/desktop and falls back to
+/// volatile memory on Flutter Web (`ADR-0001`). Override in tests.
+final authSessionRepositoryProvider = Provider<IAuthSessionRepository>((ref) {
   if (kIsWeb) {
-    return InMemoryProgressRepository();
+    return InMemoryAuthSessionRepository();
   }
-  return SqliteProgressRepository(database: ref.watch(appDatabaseProvider));
+  return SqliteAuthSessionRepository(database: ref.watch(appDatabaseProvider));
 });
 
-/// Root persistence port for mid-session [SavedSession]s (`UC-003 A1`). Uses
-/// SQLite on mobile/desktop and falls back to volatile memory on Flutter Web
-/// (`ADR-0001`, `ADR-0009`). Override in tests.
-final savedSessionRepositoryProvider = Provider<ISavedSessionRepository>((ref) {
+/// Generic use case restoring any persisted [AuthSession] on app startup
+/// (`UC-015`, `ADR-0012`).
+final restoreAuthSessionUseCaseProvider = Provider<RestoreAuthSessionUseCase>((
+  ref,
+) {
+  return RestoreAuthSessionUseCase(
+    authSessionRepository: ref.watch(authSessionRepositoryProvider),
+  );
+});
+
+/// App-lifetime Riverpod 3.x adapter bridging the Flutter-free [AuthViewModel]
+/// (`ADR-0003`, `ADR-0012`, `UC-015`).
+final authControllerProvider = NotifierProvider<AuthNotifier, AuthViewState>(
+  AuthNotifier.new,
+);
+
+/// Multi-**Profile** persistence store for [Progress] used by authentication
+/// and cloud-sync use cases (`ADR-0012`, `BR-G5`). Uses SQLite on
+/// mobile/desktop and falls back to volatile memory on Flutter Web. Override in
+/// tests.
+final profileProgressStoreProvider = Provider<IProfileProgressStore>((ref) {
+  String activeProfileId() => ref.read(authControllerProvider).activeProfileId;
   if (kIsWeb) {
-    return InMemorySavedSessionRepository();
+    return InMemoryProgressRepository(activeProfileId: activeProfileId);
+  }
+  return SqliteProgressRepository(
+    database: ref.watch(appDatabaseProvider),
+    activeProfileId: activeProfileId,
+  );
+});
+
+/// Root persistence port for player [Progress], dynamically scoped to the
+/// active **Profile** (`account.id` when signed in, `'guest'` otherwise)
+/// (`ADR-0001`, `ADR-0009`, `ADR-0012`). Override in tests.
+final progressRepositoryProvider = Provider<IProgressRepository>((ref) {
+  return ProfileScopedProgressRepository(
+    store: ref.watch(profileProgressStoreProvider),
+    activeProfileId: () => ref.read(authControllerProvider).activeProfileId,
+  );
+});
+
+/// Root persistence port for mid-session [SavedSession]s (`UC-003 A1`),
+/// dynamically scoped to the active **Profile** (`ADR-0001`, `ADR-0009`,
+/// `ADR-0012`). Override in tests.
+final savedSessionRepositoryProvider = Provider<ISavedSessionRepository>((ref) {
+  String activeProfileId() => ref.read(authControllerProvider).activeProfileId;
+  if (kIsWeb) {
+    return InMemorySavedSessionRepository(activeProfileId: activeProfileId);
   }
   return SqliteSavedSessionRepository(
     database: ref.watch(appDatabaseProvider),
     codecs: ref.watch(sessionStateCodecRegistryProvider),
+    activeProfileId: activeProfileId,
   );
 });
 
@@ -282,6 +327,50 @@ final class TitleScreenDismissedNotifier extends Notifier<bool> {
   }
 }
 
+final class AuthNotifier extends Notifier<AuthViewState> {
+  late AuthViewModel _viewModel;
+
+  @override
+  AuthViewState build() {
+    _viewModel = AuthViewModel(
+      restoreAuthSessionUseCase: ref.watch(restoreAuthSessionUseCaseProvider),
+    );
+
+    void onStateChanged(AuthViewState next) {
+      if (ref.mounted) {
+        state = next;
+      }
+    }
+
+    _viewModel.addListener(onStateChanged);
+    ref.onDispose(() {
+      _viewModel.removeListener(onStateChanged);
+      _viewModel.dispose();
+    });
+
+    unawaited(Future<void>.microtask(_viewModel.restore));
+    return _viewModel.state;
+  }
+
+  /// Restores any persisted [AuthSession] from storage.
+  Future<void> restore() => _viewModel.restore();
+
+  /// Sets [session] as the active authenticated session.
+  void setAuthenticatedSession(AuthSession session) {
+    _viewModel.setAuthenticatedSession(session);
+  }
+
+  /// Clears the active session and returns to Guest mode.
+  void clearSession({bool sessionExpired = false}) {
+    _viewModel.clearSession(sessionExpired: sessionExpired);
+  }
+
+  /// Clears the session-expired notification flag after UI acknowledgement.
+  void acknowledgeSessionExpired() {
+    _viewModel.acknowledgeSessionExpired();
+  }
+}
+
 final class SettingsNotifier extends Notifier<SettingsViewState> {
   late SettingsViewModel _viewModel;
 
@@ -354,6 +443,14 @@ final class HomeNotifier extends Notifier<HomeViewState> {
     }
 
     _viewModel.addListener(onStateChanged);
+    ref.listen<String>(
+      authControllerProvider.select((state) => state.activeProfileId),
+      (previous, next) {
+        if (previous != next) {
+          unawaited(_viewModel.load());
+        }
+      },
+    );
     ref.onDispose(() {
       _viewModel.removeListener(onStateChanged);
       _viewModel.dispose();
@@ -401,6 +498,14 @@ final class LevelListNotifier extends Notifier<LevelListViewState> {
     }
 
     _viewModel.addListener(onStateChanged);
+    ref.listen<String>(
+      authControllerProvider.select((state) => state.activeProfileId),
+      (previous, next) {
+        if (previous != next) {
+          unawaited(_viewModel.load());
+        }
+      },
+    );
     ref.onDispose(() {
       _viewModel.removeListener(onStateChanged);
       _viewModel.dispose();

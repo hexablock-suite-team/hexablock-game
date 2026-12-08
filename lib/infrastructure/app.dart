@@ -18,6 +18,9 @@ final class MainApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Trigger startup AuthSession restoration (UC-015) eagerly without blocking
+    // TitleScreen rendering.
+    ref.watch(authControllerProvider);
     final settingsState = ref.watch(settingsControllerProvider);
     final effectiveThemeMode =
         themeMode ?? _toFlutterThemeMode(settingsState.preferences.theme);
