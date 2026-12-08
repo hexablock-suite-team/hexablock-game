@@ -14,6 +14,8 @@ export 'network/account_dto.dart';
 export 'network/auth_api_error_mapper.dart';
 export 'network/auth_response_dto.dart';
 export 'network/login_request_dto.dart';
+export 'network/progress_list_response_dto.dart';
+export 'network/progress_sync_mapper.dart';
 export 'persistence/auth_session_row_mapper.dart';
 export 'persistence/hexa_lines_session_state_codec.dart';
 export 'persistence/hexa_merge_session_state_codec.dart';
