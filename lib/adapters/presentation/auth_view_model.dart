@@ -14,14 +14,19 @@ final class AuthViewModel {
   final IUseCase<NoParams, RestoreAuthSessionOutput> _restoreAuthSessionUseCase;
   final IUseCase<NoParams, SyncProgressOutput>? _syncProgressUseCase;
   final IProfileProgressStore? _profileProgressStore;
+  final Future<SyncProgressOutput?> Function()? _onSessionRestored;
+  final Future<SyncProgressOutput?> Function()? _onSyncRequested;
   final List<AuthStateListener> _listeners = <AuthStateListener>[];
   AuthViewState _state = AuthViewState.initial();
   int _mutationEpoch = 0;
+  int _pendingCountEpoch = 0;
 
   AuthViewModel({
     required this._restoreAuthSessionUseCase,
     this._syncProgressUseCase,
     this._profileProgressStore,
+    this._onSessionRestored,
+    this._onSyncRequested,
   });
 
   AuthViewState get state => _state;
@@ -78,6 +83,9 @@ final class AuthViewModel {
         progressSyncRevision: _state.progressSyncRevision,
       ),
     );
+    if (restoredSession != null && _onSessionRestored != null) {
+      unawaited(_onSessionRestored());
+    }
     return _state;
   }
 
@@ -85,6 +93,7 @@ final class AuthViewModel {
   /// **Profile** to `session.account.id` and refreshing pending sync count.
   void setAuthenticatedSession(AuthSession session) {
     _mutationEpoch += 1;
+    _pendingCountEpoch += 1;
     _setState(
       AuthViewState(
         session: session,
@@ -104,6 +113,7 @@ final class AuthViewModel {
   /// Guest (`'guest'`).
   void clearSession({bool sessionExpired = false}) {
     _mutationEpoch += 1;
+    _pendingCountEpoch += 1;
     _setState(
       AuthViewState(
         session: null,
@@ -134,10 +144,10 @@ final class AuthViewModel {
     if (store == null || session == null) {
       return;
     }
-    final epochAtStart = _mutationEpoch;
+    final epochAtStart = _pendingCountEpoch;
     try {
       final pending = await store.getPendingSync(session.account.id);
-      if (_mutationEpoch != epochAtStart || !_state.isAuthenticated) {
+      if (_pendingCountEpoch != epochAtStart || !_state.isAuthenticated) {
         return;
       }
       _setState(_state.copyWith(pendingSyncCount: pending.length));
@@ -151,22 +161,33 @@ final class AuthViewModel {
   /// and `progressSyncRevision` when local records change.
   ///
   /// Returns `null` when playing as Guest, when already syncing, when no sync
-  /// use case is configured, or when the session expires (`UC-014 A2`).
+  /// coordinator/use case is configured, or when the session expires
+  /// (`UC-014 A2`).
   Future<SyncProgressOutput?> syncProgress() async {
+    if (!_state.isAuthenticated || _state.isSyncing) {
+      return null;
+    }
+
+    final onSyncRequested = _onSyncRequested;
+    if (onSyncRequested != null) {
+      return onSyncRequested();
+    }
+
     final useCase = _syncProgressUseCase;
-    if (useCase == null || !_state.isAuthenticated || _state.isSyncing) {
+    if (useCase == null) {
       return null;
     }
 
     final epochAtStart = _mutationEpoch;
-    _setState(_state.copyWith(syncStatus: AuthSyncStatus.syncing));
+    final profileId = _state.activeProfileId;
+    markSyncStarted(profileId);
 
     try {
       final output = await useCase(const NoParams());
       if (_mutationEpoch != epochAtStart) {
         return output;
       }
-      recordSyncResult(output);
+      recordSyncResult(output, profileId: profileId);
       return output;
     } on SessionExpiredException {
       if (_state.isAuthenticated || !_state.sessionExpired) {
@@ -174,24 +195,35 @@ final class AuthViewModel {
       }
       return null;
     } on Object {
-      if (_mutationEpoch == epochAtStart && _state.isAuthenticated) {
-        _setState(
-          _state.copyWith(
-            syncStatus: AuthSyncStatus.offline,
-            isSyncReachable: false,
-          ),
-        );
+      if (_mutationEpoch == epochAtStart) {
+        markSyncFailed(profileId);
       }
       return null;
     }
   }
 
+  /// Marks an in-flight cloud sync pass for [profileId], ignoring stale
+  /// callbacks if the active **Profile** has already changed.
+  void markSyncStarted(String profileId) {
+    if (!_state.isAuthenticated || _state.activeProfileId != profileId) {
+      return;
+    }
+    _setState(_state.copyWith(syncStatus: AuthSyncStatus.syncing));
+  }
+
   /// Applies a completed [SyncProgressOutput] to [state], bumping
   /// [AuthViewState.progressSyncRevision] whenever local **Progress** changed.
-  void recordSyncResult(SyncProgressOutput output) {
+  ///
+  /// When [profileId] is supplied, ignores stale completions from a different
+  /// **Profile**.
+  void recordSyncResult(SyncProgressOutput output, {String? profileId}) {
     if (!_state.isAuthenticated) {
       return;
     }
+    if (profileId != null && _state.activeProfileId != profileId) {
+      return;
+    }
+    _pendingCountEpoch += 1;
     final isSynced = output.status == SyncProgressStatus.synced;
     _setState(
       _state.copyWith(
@@ -201,6 +233,20 @@ final class AuthViewModel {
         progressSyncRevision: output.didUpdateLocalProgress
             ? _state.progressSyncRevision + 1
             : _state.progressSyncRevision,
+      ),
+    );
+  }
+
+  /// Records an unexpected non-auth sync failure for [profileId] so the UI
+  /// exits `syncing` cleanly back to `offline`.
+  void markSyncFailed(String profileId) {
+    if (!_state.isAuthenticated || _state.activeProfileId != profileId) {
+      return;
+    }
+    _setState(
+      _state.copyWith(
+        syncStatus: AuthSyncStatus.offline,
+        isSyncReachable: false,
       ),
     );
   }

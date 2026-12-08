@@ -375,5 +375,92 @@ void main() {
         );
       },
     );
+
+    test(
+      'should_trigger_background_sync_after_valid_restore_and_ignore_stale_profile_sync_callbacks_when_profile_changes',
+      () async {
+        // Given — Persisted session for Alice with remote cloud progress and SyncCoordinator wired
+        final session = AuthSession(
+          accessToken: 'jwt-alice',
+          account: aliceAccount,
+          expiresAt: fixedNow.add(const Duration(hours: 2)),
+        );
+        final sessionRepo = FakeAuthSessionRepository(initial: session);
+        final store = FakeProfileProgressStore();
+        final syncApi = FakeProgressSyncApiClient(
+          initialRemote: <String, Progress>{
+            'hexa_lines': Progress.highScore('hexa_lines', 4100),
+          },
+        );
+        late final AuthViewModel viewModel;
+        late final SyncCoordinator coordinator;
+        coordinator = SyncCoordinator(
+          syncProgressUseCase:
+              AuthenticatedUseCaseDecorator<NoParams, SyncProgressOutput>(
+                inner: SyncProgressUseCase(
+                  authSessionRepository: sessionRepo,
+                  profileProgressStore: store,
+                  progressSyncApiClient: syncApi,
+                ),
+                authSessionRepository: sessionRepo,
+                onSessionExpired: () =>
+                    viewModel.clearSession(sessionExpired: true),
+                nowUtc: () => fixedNow,
+              ),
+          authSessionRepository: sessionRepo,
+          profileProgressStore: store,
+          onSyncStarted: (profileId) => viewModel.markSyncStarted(profileId),
+          onSyncCompleted: (profileId, output) =>
+              viewModel.recordSyncResult(output, profileId: profileId),
+          onSyncFailed: (profileId) => viewModel.markSyncFailed(profileId),
+        );
+        addTearDown(coordinator.dispose);
+
+        viewModel = AuthViewModel(
+          restoreAuthSessionUseCase: RestoreAuthSessionUseCase(
+            authSessionRepository: sessionRepo,
+            nowUtc: () => fixedNow,
+          ),
+          profileProgressStore: store,
+          onSessionRestored: coordinator.onSessionRestored,
+          onSyncRequested: coordinator.syncNow,
+        );
+
+        // When — Restore runs on startup
+        await viewModel.restore();
+        await Future<void>.delayed(Duration.zero);
+        await Future<void>.delayed(Duration.zero);
+
+        // Then — Startup background sync restored cloud progress and flipped Online
+        expect(viewModel.state.isAuthenticated, isTrue);
+        expect(viewModel.state.isOnline, isTrue);
+        expect(viewModel.state.syncStatus, equals(AuthSyncStatus.synced));
+        expect(viewModel.state.progressSyncRevision, equals(1));
+        expect(
+          store.snapshotForProfile('acc_alice')['hexa_lines']?.bestScore,
+          equals(4100),
+        );
+
+        // When — Stale callback arrives for a different profileId after switching to Bob
+        viewModel.setAuthenticatedSession(
+          const AuthSession(accessToken: 'jwt-bob', account: bobAccount),
+        );
+        viewModel.markSyncStarted('acc_alice');
+        viewModel.recordSyncResult(
+          const SyncProgressOutput(
+            status: SyncProgressStatus.synced,
+            updatedLocalCount: 1,
+          ),
+          profileId: 'acc_alice',
+        );
+        viewModel.markSyncFailed('acc_alice');
+
+        // Then — Bob's state is completely unaffected by Alice's stale callbacks
+        expect(viewModel.state.activeProfileId, equals('acc_bob'));
+        expect(viewModel.state.syncStatus, equals(AuthSyncStatus.idle));
+        expect(viewModel.state.isOnline, isFalse);
+        expect(viewModel.state.progressSyncRevision, equals(1));
+      },
+    );
   });
 }

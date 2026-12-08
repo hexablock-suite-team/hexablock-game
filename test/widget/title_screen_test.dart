@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../_support/fakes/fake_audio_service.dart';
 import '../_support/fakes/fake_auth_session_repository.dart';
+import '../_support/fakes/fake_connectivity_monitor.dart';
 import '../_support/fakes/fake_preferences_repository.dart';
 import '../_support/fakes/fake_progress_repository.dart';
 import '../_support/fakes/fake_saved_session_repository.dart';
@@ -247,6 +248,11 @@ void main() {
                 authSessionRepositoryProvider.overrideWithValue(
                   FakeAuthSessionRepository(),
                 ),
+                connectivityMonitorProvider.overrideWith((ref) {
+                  final monitor = FakeConnectivityMonitor();
+                  ref.onDispose(monitor.dispose);
+                  return monitor;
+                }),
                 profileProgressStoreProvider.overrideWithValue(
                   InMemoryProgressRepository(),
                 ),
@@ -320,6 +326,11 @@ void main() {
                 authSessionRepositoryProvider.overrideWithValue(
                   FakeAuthSessionRepository(),
                 ),
+                connectivityMonitorProvider.overrideWith((ref) {
+                  final monitor = FakeConnectivityMonitor();
+                  ref.onDispose(monitor.dispose);
+                  return monitor;
+                }),
                 profileProgressStoreProvider.overrideWithValue(
                   InMemoryProgressRepository(),
                 ),

@@ -21,6 +21,7 @@ final class AuthRobot {
   Future<void> pumpApp({
     IAuthApiClient? authApiClient,
     IProgressSyncApiClient? progressSyncApiClient,
+    IConnectivityMonitor? connectivityMonitor,
     IAuthSessionRepository? authSessionRepository,
     IProfileProgressStore? profileProgressStore,
     IPreferencesRepository? preferencesRepository,
@@ -32,6 +33,7 @@ final class AuthRobot {
     await home.pumpApp(
       authApiClient: authApiClient,
       progressSyncApiClient: progressSyncApiClient,
+      connectivityMonitor: connectivityMonitor,
       authSessionRepository: authSessionRepository,
       profileProgressStore: profileProgressStore,
       preferencesRepository: preferencesRepository,

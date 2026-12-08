@@ -24,6 +24,7 @@ final class SettingsRobot {
     IAuthSessionRepository? authSessionRepository,
     IAuthApiClient? authApiClient,
     IProgressSyncApiClient? progressSyncApiClient,
+    IConnectivityMonitor? connectivityMonitor,
     Locale? locale,
     ThemeMode? themeMode,
     bool settle = true,
@@ -36,6 +37,7 @@ final class SettingsRobot {
       authSessionRepository: authSessionRepository,
       authApiClient: authApiClient,
       progressSyncApiClient: progressSyncApiClient,
+      connectivityMonitor: connectivityMonitor,
       preferencesRepository:
           preferencesRepository ?? FakePreferencesRepository(),
       audioService: audioService ?? FakeAudioService(),

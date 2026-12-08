@@ -15,6 +15,7 @@ import '../levels/bundled_level_document_source.dart';
 import '../network/api_config.dart';
 import '../network/http_auth_api_client.dart';
 import '../network/http_progress_sync_api_client.dart';
+import '../network/manual_connectivity_monitor.dart';
 import '../network/unconfigured_auth_api_client.dart';
 import '../network/unconfigured_progress_sync_api_client.dart';
 import '../persistence/app_database.dart';
@@ -135,6 +136,18 @@ final progressSyncApiClientProvider = Provider<IProgressSyncApiClient>((ref) {
   return client;
 });
 
+/// Pure-Dart device connectivity monitor port (`UC-016 E1`, `AC-016-3`,
+/// `ADR-0001`, `ADR-0012`). Defaults to [ManualConnectivityMonitor] with zero
+/// native platform plugins; override in tests or swap with a platform adapter
+/// later without changing application logic.
+final connectivityMonitorProvider = Provider<IConnectivityMonitor>((ref) {
+  final monitor = ManualConnectivityMonitor();
+  ref.onDispose(() {
+    unawaited(monitor.dispose());
+  });
+  return monitor;
+});
+
 /// Cloud **Progress** synchronization use case wrapped in the library-free AOP
 /// [AuthenticatedUseCaseDecorator] (`UC-016`, `RNF-08`, `UC-014 A2`,
 /// `UC-016 E2`, `ADR-0012`).
@@ -156,6 +169,32 @@ final syncProgressUseCaseProvider =
         },
       );
     });
+
+/// App-lifetime coordinator serializing and coalescing automatic and manual
+/// cloud **Progress** sync triggers across registration, sign-in, gameplay
+/// results, startup, foreground resume, and connectivity regain (`UC-012`,
+/// `UC-013`, `UC-015`, `UC-016`, `AC-016-3`, `ADR-0012`).
+final syncCoordinatorProvider = Provider<SyncCoordinator>((ref) {
+  final coordinator = SyncCoordinator(
+    syncProgressUseCase: ref.watch(syncProgressUseCaseProvider),
+    authSessionRepository: ref.watch(authSessionRepositoryProvider),
+    profileProgressStore: ref.watch(profileProgressStoreProvider),
+    connectivityMonitor: ref.watch(connectivityMonitorProvider),
+    onSyncStarted: (profileId) {
+      ref.read(authControllerProvider.notifier).markSyncStarted(profileId);
+    },
+    onSyncCompleted: (profileId, output) {
+      ref
+          .read(authControllerProvider.notifier)
+          .recordSyncResult(output, profileId: profileId);
+    },
+    onSyncFailed: (profileId) {
+      ref.read(authControllerProvider.notifier).markSyncFailed(profileId);
+    },
+  );
+  ref.onDispose(coordinator.dispose);
+  return coordinator;
+});
 
 /// Generic use case restoring any persisted [AuthSession] on app startup
 /// (`UC-015`, `ADR-0012`).
@@ -314,14 +353,21 @@ final persistSessionUseCaseProvider = Provider<PersistSessionUseCase>((ref) {
 });
 
 /// Generic single-responsibility use case recording terminal [Progress]
-/// monotonically (`BR-G3`, `ADR-0008`).
-final recordGameResultUseCaseProvider = Provider<RecordGameResultUseCase>((
-  ref,
-) {
-  return RecordGameResultUseCase(
-    progressRepository: ref.watch(progressRepositoryProvider),
-  );
-});
+/// monotonically (`BR-G3`, `ADR-0008`), wrapped with [PostResultSyncDecorator]
+/// so signed-in completions and abandon-with-new-record events trigger a
+/// non-blocking background cloud sync (`UC-004`, `UC-009`, `UC-016`,
+/// `ADR-0012`).
+final recordGameResultUseCaseProvider =
+    Provider<IUseCase<RecordGameResultInput, RecordGameResultOutput>>((ref) {
+      final inner = RecordGameResultUseCase(
+        progressRepository: ref.watch(progressRepositoryProvider),
+      );
+      return PostResultSyncDecorator(
+        inner: inner,
+        onGameResultRecorded: () =>
+            ref.read(syncCoordinatorProvider).onGameResultRecorded(),
+      );
+    });
 
 /// Root persistence port for device-global [AppPreferences] (`UC-015`, `UC-018`,
 /// `ADR-0010`). Uses SQLite on mobile/desktop and falls back to volatile
@@ -431,12 +477,12 @@ final class AuthNotifier extends Notifier<AuthViewState> {
   AuthViewState build() {
     _viewModel = AuthViewModel(
       restoreAuthSessionUseCase: ref.watch(restoreAuthSessionUseCaseProvider),
-      syncProgressUseCase: _LazyUseCase<NoParams, SyncProgressOutput>(
-        () => ref.read(syncProgressUseCaseProvider),
-      ),
       profileProgressStore: _LazyProfileProgressStore(
         () => ref.read(profileProgressStoreProvider),
       ),
+      onSessionRestored: () =>
+          ref.read(syncCoordinatorProvider).onSessionRestored(),
+      onSyncRequested: () => ref.read(syncCoordinatorProvider).syncNow(),
     );
 
     void onStateChanged(AuthViewState next) {
@@ -477,18 +523,23 @@ final class AuthNotifier extends Notifier<AuthViewState> {
   Future<void> refreshPendingSyncCount() =>
       _viewModel.refreshPendingSyncCount();
 
+  /// Marks an in-flight cloud sync pass for [profileId].
+  void markSyncStarted(String profileId) {
+    _viewModel.markSyncStarted(profileId);
+  }
+
+  /// Applies a completed [SyncProgressOutput] for [profileId].
+  void recordSyncResult(SyncProgressOutput output, {String? profileId}) {
+    _viewModel.recordSyncResult(output, profileId: profileId);
+  }
+
+  /// Records an unexpected non-auth sync failure for [profileId].
+  void markSyncFailed(String profileId) {
+    _viewModel.markSyncFailed(profileId);
+  }
+
   /// Runs manual or reactive cloud **Progress** synchronization (`UC-016`).
   Future<SyncProgressOutput?> syncProgress() => _viewModel.syncProgress();
-}
-
-final class _LazyUseCase<TInput, TOutput>
-    implements IUseCase<TInput, TOutput> {
-  final IUseCase<TInput, TOutput> Function() _resolve;
-
-  const _LazyUseCase(this._resolve);
-
-  @override
-  Future<TOutput> call(TInput input) => _resolve()(input);
 }
 
 final class _LazyProfileProgressStore implements IProfileProgressStore {
@@ -531,6 +582,7 @@ final class LoginNotifier extends Notifier<LoginViewState> {
         ref
             .read(authControllerProvider.notifier)
             .setAuthenticatedSession(session);
+        unawaited(ref.read(syncCoordinatorProvider).onLoggedIn());
       },
       hasActiveSession: () => ref.read(authControllerProvider).isAuthenticated,
     );
@@ -574,6 +626,7 @@ final class RegisterNotifier extends Notifier<RegisterViewState> {
         ref
             .read(authControllerProvider.notifier)
             .setAuthenticatedSession(session);
+        unawaited(ref.read(syncCoordinatorProvider).onRegistered());
       },
     );
 

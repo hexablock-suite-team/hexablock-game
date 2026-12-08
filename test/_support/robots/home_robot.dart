@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../fakes/fake_audio_service.dart';
 import '../fakes/fake_auth_session_repository.dart';
+import '../fakes/fake_connectivity_monitor.dart';
 import '../fakes/fake_preferences_repository.dart';
 import '../fakes/fake_progress_repository.dart';
 import '../fakes/in_memory_level_document_source.dart';
@@ -26,6 +27,7 @@ final class HomeRobot {
     IAuthSessionRepository? authSessionRepository,
     IAuthApiClient? authApiClient,
     IProgressSyncApiClient? progressSyncApiClient,
+    IConnectivityMonitor? connectivityMonitor,
     ISavedSessionRepository? savedSessionRepository,
     IPreferencesRepository? preferencesRepository,
     IAudioService? audioService,
@@ -56,6 +58,14 @@ final class HomeRobot {
             progressSyncApiClientProvider.overrideWithValue(
               progressSyncApiClient,
             ),
+          if (connectivityMonitor != null)
+            connectivityMonitorProvider.overrideWithValue(connectivityMonitor)
+          else
+            connectivityMonitorProvider.overrideWith((ref) {
+              final monitor = FakeConnectivityMonitor();
+              ref.onDispose(monitor.dispose);
+              return monitor;
+            }),
           profileProgressStoreProvider.overrideWithValue(
             profileProgressStore ?? InMemoryProgressRepository(),
           ),

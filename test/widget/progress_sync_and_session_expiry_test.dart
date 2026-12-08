@@ -55,7 +55,9 @@ void main() {
               },
             ),
           },
-          fetchGate: syncGate,
+          // Start offline so startup auto-sync completes non-blockingly as
+          // Offline, leaving local score 900 pending for manual Sync now.
+          fetchError: const NetworkUnavailableException(),
         );
         final robot = AuthRobot(tester);
         await robot.pumpApp(
@@ -65,7 +67,7 @@ void main() {
           locale: const Locale('en'),
         );
 
-        // Before sync — Home shows Offline and local score 900
+        // Before manual sync — Home shows Offline and local score 900
         expect(
           find.descendant(
             of: robot.home.connectionStatusPill,
@@ -81,16 +83,18 @@ void main() {
           findsOneWidget,
         );
 
-        // When — Open Settings, observe pending status, and tap Sync now
+        // When — Open Settings, observe offline-pending status, bring backend online with gate, and tap Sync now
         await robot.settings.openFromHome();
         expect(
           find.descendant(
             of: robot.settings.syncStatus,
-            matching: find.text('Unsynced progress pending'),
+            matching: find.text('Offline — unsynced progress pending'),
           ),
           findsOneWidget,
         );
 
+        syncApi.fetchError = null;
+        syncApi.fetchGate = syncGate;
         await robot.settings.tapSyncNow(settle: false);
         await tester.pump();
 
@@ -220,7 +224,8 @@ void main() {
           pendingSync: true,
         );
         final syncApi = FakeProgressSyncApiClient(
-          fetchError: const SessionExpiredException(),
+          // Start offline so startup auto-sync leaves session active until manual sync hits 401.
+          fetchError: const NetworkUnavailableException(),
         );
         final robot = AuthRobot(tester);
         await robot.pumpApp(
@@ -230,8 +235,9 @@ void main() {
           locale: const Locale('en'),
         );
 
-        // When — Trigger manual sync in Settings -> HTTP 401 intercepted by AOP decorator
+        // When — Token expires before manual sync in Settings -> HTTP 401 intercepted by AOP decorator
         await robot.settings.openFromHome();
+        syncApi.fetchError = const SessionExpiredException();
         await robot.settings.tapSyncNow();
 
         // Then — AuthSession cleared, local Alice progress preserved, prompt visible in Settings
