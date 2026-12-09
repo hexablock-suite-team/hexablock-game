@@ -2,7 +2,7 @@
 
 **Repository:** hexablock-game — HexaBlock Suite Game (Flutter client)
 **Course:** Desarrollo de Software NRC 15671
-**Last updated:** 2026-12-06
+**Last updated:** 2026-12-08
 
 ---
 
@@ -37,6 +37,7 @@
 | Antigravity             | Gemini 4 Neon (High) | Plan and implement infrastructure-only UI polish for endless score bars (`HudMetricColumn`, always-visible Hexa Lines streak & borderless tray, highlighted Hexa Merge target), Victory/Game Over/Pause modals (`GameModalCard`, centered metric cards, rounded-rectangle buttons, side-by-side Fit Retry/Levels), and consistent Home-aligned `HexaAppBar` margins across Settings, Level List, and Game screens. |
 | Antigravity             | Gemini 4 Neon (High) | Run `/grill-me` design interview and implement launch `TitleScreen` and `HomeEntryScreen` entry gate (animated radius-3 hex hero, light/dark theme and EN/ES persistence loading gate, dynamic variant strip, in-memory session dismissal, and widget tests). |
 | Antigravity             | Gemini 4 Neon (High) | Implement Issue #53 test-only refactor of pure-Dart suites (`ApplicationGameHarness`, `GameTestHarness` presets, aggregate/variant Object Mothers, `EngineScenario.staged`, ViewModel suite decomposition, containment event assertions, and two-axis code review fixes). |
+| Antigravity             | Gemini 4 Neon (High) | Implement Spec #54 (Tickets #55–#60) end-to-end: ADR-0012, SQLite v3 multi-Profile isolation, startup `AuthSession` restoration, REST + JWT auth and progress clients with JSON contract tests, `LoginScreen` and `RegisterScreen`, monotonic cloud `Progress` sync, library-free AOP `AuthenticatedUseCaseDecorator` and `PostResultSyncDecorator`, Sign Out with offline confirmation, `SyncCoordinator` automatic triggers, and two-axis code review fixes. |
 
 ---
 
@@ -580,3 +581,32 @@
 **Team modifications:** None.
 
 **Lessons learned:** Separating `ApplicationGameHarness` from `GameTestHarness` and keeping `SavedSession` helpers on `SessionMother` rather than domain variant mothers prevents test support helpers from accidentally introducing outward Clean Architecture dependencies across `test/domain/` and `test/application/`. Additionally, providing `startIsolatedGame()` avoids `StartGameUseCase`'s initial discard call from skewing `deleteCount` assertions in downstream use-case isolation tests.
+
+### Entry 028 — Authentication, Profile isolation, and cloud Progress sync (Spec #54, Tickets #55–#60)
+
+**Task:** Implement Spec #54 end-to-end across its six child tickets (#55–#60) on integration branch `feature/user-auth-sync`: SQLite v3 multi-**Profile** isolation and startup **AuthSession** restoration (#55), Sign In flow + REST auth client + Guest **Progress** migration (#56), Create Account flow with validation and duplicate handling (#57), monotonic cloud **Progress** synchronization + REST progress client + library-free AOP `AuthenticatedUseCaseDecorator` (#58), Sign Out with offline unsynced-progress confirmation (#59), and `SyncCoordinator` automatic background sync triggers with `IConnectivityMonitor` (#60), while leaving `lib/domain/` and `TitleScreen` completely untouched.
+
+**Session Prompts (paraphrase):** Run `/implement-spec #54` to execute the task graph for Spec #54 (#55–#60) using isolated worktree implementers, TDD, merger verification, and a two-axis (`Standards` + `Spec`) code review on `feature/user-auth-sync`.
+
+**Result obtained:**
+- **Architecture & Glossary (`docs/adr/0012-auth-profile-isolation-and-progress-sync.md`, `GLOSSARY.md`, `README.md`, `docs/EXTENSIBILITY.md`, `tool/check_architecture.py`):**
+  - Recorded `ADR-0012` and added `Account`, `AuthSession`, and `Profile` glossary definitions.
+  - Added `http: ^1.3.0` strictly to `lib/infrastructure/` and updated `tool/check_architecture.py` to forbid `package:http` in `lib/domain/`, `lib/application/`, and `lib/adapters/`. Verified `lib/domain/` remained 100% untouched.
+- **Application Layer (`lib/application/`):**
+  - Added pure-Dart auth models and validation (`Account`, `AccountRole`, `AuthSession`, `ProfileIds`, `CredentialValidator`, sealed `AuthSyncException` hierarchy), `GuestProgressMigrator`, and five pure-Dart ports (`IAuthApiClient`, `IProgressSyncApiClient`, `IAuthSessionRepository`, `IProfileProgressStore`, `IConnectivityMonitor`).
+  - Implemented `RestoreAuthSessionUseCase` (`UC-015`), `LoginUseCase` (`UC-013`), `RegisterUseCase` (`UC-012`), `SyncProgressUseCase` (`UC-016` with monotonic `Progress.merge` and re-read write-back safety), `LogoutUseCase` (`UC-014` with online pre-logout sync and `UC-014 A1` offline confirmation), library-free AOP `AuthenticatedUseCaseDecorator` (`RNF-08`, `UC-014 A2`, `UC-016 E2`), `PostResultSyncDecorator`, and coalescing `SyncCoordinator` covering registration, sign-in, startup, gameplay results, foreground resume, connectivity regain, manual sync, and pre-logout sync.
+- **Adapters Layer (`lib/adapters/`):**
+  - Bumped `PersistenceSchema.databaseVersion` from 2 to 3 (`progress.pending_sync` + `auth_session` table), added `AuthSessionRowMapper`, updated `ProgressRowMapper`, and added `ProfileScopedProgressRepository`.
+  - Added pure-Dart auth/sync DTOs and mappers (`LoginRequestDto`, `RegisterRequestDto`, `AuthResponseDto`, `AccountDto`, `ApiErrorEnvelope`, `AuthApiErrorMapper`, `ProgressListResponseDto`, `ProgressSyncMapper`, `ProgressSyncErrorMapper`) and Flutter-free ViewModels (`AuthViewModel`, `LoginViewModel`, `RegisterViewModel`).
+- **Infrastructure, UI & Localization (`lib/infrastructure/`, `lib/l10n/`):**
+  - Upgraded `AppDatabase` with idempotent v2 → v3 migration, added `SqliteAuthSessionRepository` / `InMemoryAuthSessionRepository`, extended `SqliteProgressRepository` / `InMemoryProgressRepository` with `IProfileProgressStore`, and dynamically scoped `IProgressRepository` and `ISavedSessionRepository` to the active **Profile**.
+  - Added pure-Dart `HttpAuthApiClient`, `HttpProgressSyncApiClient`, `HttpClientSupport`, unconfigured offline fallbacks gated by `--dart-define=API_BASE_URL`, and zero-plugin `ManualConnectivityMonitor`.
+  - Built localized EN/ES Material 3 `LoginScreen`, `RegisterScreen`, `AuthNoticeBanner`, and `SessionExpiredBanner`; updated `HomeScreen` (interactive player identity, dynamic `ConnectionStatusPill`, profile-reactive progress, session-expired banner), `SettingsScreen` (Account card with Sign In / Create Account / sync status / Sync now / Sign out + offline confirmation dialog), and `MainApp` (`AppLifecycleState.resumed` retry trigger and startup restore).
+- **Tests, Two-Axis Code Review & Verification:**
+  - Added JSON contract tests (`test/contracts/auth_login_contract_test.dart`, `auth_register_contract_test.dart`, `progress_sync_contract_test.dart`), pure-Dart sociable use-case/coordinator/ViewModel/persistence suites, and widget flow tests via `AuthRobot`, `HomeRobot`, `SettingsRobot`, and `GameRobot`.
+  - Applied all actionable two-axis `code-review` fixes: serialized pre-logout sync through `SyncCoordinator.asSyncUseCase()`, added dedicated localized `authLoginValidationError` for HTTP `400`/`422` login failures, aligned whitespace-only password rejection in `CredentialValidator.validateRegisterPassword`, removed unused `createAccountUnavailableMessage` ARB key, and deduplicated `HttpClientSupport`, `ProgressSyncMapper.parseValidatedProgressDto`, `SyncProgressUseCase._persistMergedProgress`, and `saveProgressWithPendingPolicy`. (Noted pre-existing `UC-009` abandon caller gap in `GameScreen` as outside Spec #54 scope; `PostResultSyncDecorator` is already wired on `RecordGameResultUseCase`.)
+  - Verified `python3 tool/check_architecture.py`, `flutter analyze --fatal-infos`, all pure-Dart suites (`dart test`), and all Flutter widget/infrastructure suites (`flutter test`) pass cleanly.
+
+**Team modifications:** None.
+
+**Lessons learned:** Running `test/contracts/` under pure-Dart `dart test` in CI requires keeping `lib/infrastructure/network/` completely free of `package:flutter` imports. Additionally, re-reading and monotonically merging local `Progress` right before persisting sync responses prevents in-flight network requests from overwriting newer local scores or prematurely clearing `pending_sync`, and routing pre-logout sync through `SyncCoordinator` ensures strict single-flight mutual exclusion across every lifecycle trigger.
