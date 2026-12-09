@@ -819,12 +819,6 @@ abstract class AppLocalizations {
   /// **'Create account'**
   String get createAccountAction;
 
-  /// Fallback notice shown if Create Account is tapped before registration flow is wired.
-  ///
-  /// In en, this message translates to:
-  /// **'Account registration is not available yet. You can continue playing as Guest.'**
-  String get createAccountUnavailableMessage;
-
   /// Validation error shown when the Sign In identifier field is empty.
   ///
   /// In en, this message translates to:
@@ -836,6 +830,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enter your password.'**
   String get validationPasswordRequired;
+
+  /// Validation error shown when the backend rejects a Sign In request with HTTP 400 or 422.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your email, username, and password and try again.'**
+  String get authLoginValidationError;
 
   /// Generic localized error shown on HTTP 401 without revealing whether the identifier exists.
   ///

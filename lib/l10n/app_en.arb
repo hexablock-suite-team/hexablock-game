@@ -544,10 +544,6 @@
   "@createAccountAction": {
     "description": "Button label navigating from Sign In to account registration."
   },
-  "createAccountUnavailableMessage": "Account registration is not available yet. You can continue playing as Guest.",
-  "@createAccountUnavailableMessage": {
-    "description": "Fallback notice shown if Create Account is tapped before registration flow is wired."
-  },
   "validationIdentifierRequired": "Enter your email or username.",
   "@validationIdentifierRequired": {
     "description": "Validation error shown when the Sign In identifier field is empty."
@@ -555,6 +551,10 @@
   "validationPasswordRequired": "Enter your password.",
   "@validationPasswordRequired": {
     "description": "Validation error shown when the password field is empty."
+  },
+  "authLoginValidationError": "Check your email, username, and password and try again.",
+  "@authLoginValidationError": {
+    "description": "Validation error shown when the backend rejects a Sign In request with HTTP 400 or 422."
   },
   "authInvalidCredentialsError": "Invalid credentials. Check your email, username, or password and try again.",
   "@authInvalidCredentialsError": {

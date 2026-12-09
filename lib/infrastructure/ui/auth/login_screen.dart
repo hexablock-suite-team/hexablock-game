@@ -105,7 +105,7 @@ final class _LoginScreenState extends ConsumerState<LoginScreen> {
     final failureBannerText = switch (state.failureKind) {
       LoginFailureKind.invalidCredentials => l10n.authInvalidCredentialsError,
       LoginFailureKind.networkUnavailable => l10n.authNetworkUnavailableMessage,
-      LoginFailureKind.validationError => l10n.validationIdentifierRequired,
+      LoginFailureKind.validationError => l10n.authLoginValidationError,
       LoginFailureKind.unexpected => l10n.authUnexpectedError,
       null => null,
     };

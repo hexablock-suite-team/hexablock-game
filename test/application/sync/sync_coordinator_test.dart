@@ -559,5 +559,117 @@ void main() {
         );
       },
     );
+
+    test(
+      'should_serialize_pre_logout_sync_with_in_flight_background_sync_when_using_coordinated_use_case',
+      () async {
+        // Given — Background sync is already in flight when pre-logout sync starts
+        final sessionRepo = FakeAuthSessionRepository(initial: aliceSession);
+        final store = FakeProfileProgressStore(
+          initialByProfile: <String, Map<String, Progress>>{
+            'acc_alice': <String, Progress>{
+              'hexa_lines': Progress.highScore('hexa_lines', 900),
+            },
+          },
+          initialPendingSync: <String, Set<String>>{
+            'acc_alice': <String>{'hexa_lines'},
+          },
+        );
+        final firstPassGate = Completer<void>();
+        final syncApi = FakeProgressSyncApiClient(fetchGate: firstPassGate);
+        final tracker =
+            _ConcurrencyTrackingUseCase<NoParams, SyncProgressOutput>(
+              SyncProgressUseCase(
+                authSessionRepository: sessionRepo,
+                profileProgressStore: store,
+                progressSyncApiClient: syncApi,
+              ),
+            );
+        final coordinator = SyncCoordinator(
+          syncProgressUseCase: tracker,
+          authSessionRepository: sessionRepo,
+          profileProgressStore: store,
+        );
+        addTearDown(coordinator.dispose);
+
+        final logoutUseCase = LogoutUseCase(
+          authSessionRepository: sessionRepo,
+          profileProgressStore: store,
+          syncProgressUseCase: coordinator.asSyncUseCase(),
+        );
+
+        // When — Start a background sync, then request logout while it is active
+        final backgroundFuture = coordinator.onAppResumed();
+        await Future<void>.delayed(Duration.zero);
+        expect(coordinator.isSyncing, isTrue);
+
+        final logoutFuture = logoutUseCase(const LogoutInput());
+        await Future<void>.delayed(Duration.zero);
+
+        // Pre-logout sync must not overlap with the active background sync pass
+        expect(tracker.maxConcurrent, equals(1));
+
+        firstPassGate.complete();
+        await backgroundFuture;
+        final logoutResult = await logoutFuture;
+
+        // Then — Zero concurrent executions, synced cleanly, session cleared
+        expect(tracker.maxConcurrent, equals(1));
+        expect(logoutResult.isSignedOut, isTrue);
+        expect(logoutResult.syncedBeforeLogout, isTrue);
+        expect(sessionRepo.current, isNull);
+        expect(syncApi.remoteSnapshot['hexa_lines']?.bestScore, equals(900));
+      },
+    );
+
+    test(
+      'should_propagate_session_expired_through_coordinated_use_case_when_pre_logout_sync_hits_401',
+      () async {
+        // Given
+        final sessionRepo = FakeAuthSessionRepository(initial: aliceSession);
+        final store = FakeProfileProgressStore(
+          initialByProfile: <String, Map<String, Progress>>{
+            'acc_alice': <String, Progress>{
+              'hexa_lines': Progress.highScore('hexa_lines', 700),
+            },
+          },
+          initialPendingSync: <String, Set<String>>{
+            'acc_alice': <String>{'hexa_lines'},
+          },
+        );
+        final syncApi = FakeProgressSyncApiClient(
+          fetchError: const SessionExpiredException(),
+        );
+        final decoratedSync =
+            AuthenticatedUseCaseDecorator<NoParams, SyncProgressOutput>(
+              inner: SyncProgressUseCase(
+                authSessionRepository: sessionRepo,
+                profileProgressStore: store,
+                progressSyncApiClient: syncApi,
+              ),
+              authSessionRepository: sessionRepo,
+              nowUtc: () => fixedNow,
+            );
+        final coordinator = SyncCoordinator(
+          syncProgressUseCase: decoratedSync,
+          authSessionRepository: sessionRepo,
+          profileProgressStore: store,
+        );
+        addTearDown(coordinator.dispose);
+        final logoutUseCase = LogoutUseCase(
+          authSessionRepository: sessionRepo,
+          profileProgressStore: store,
+          syncProgressUseCase: coordinator.asSyncUseCase(),
+        );
+
+        // When
+        final result = await logoutUseCase(const LogoutInput());
+
+        // Then
+        expect(result.isSignedOut, isTrue);
+        expect(result.sessionExpired, isTrue);
+        expect(sessionRepo.current, isNull);
+      },
+    );
   });
 }

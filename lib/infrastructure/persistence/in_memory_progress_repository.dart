@@ -42,16 +42,12 @@ final class InMemoryProgressRepository
   @override
   Future<void> save(Progress progress) async {
     final profileId = _activeProfileId();
-    if (profileId == ProfileIds.guest) {
-      await saveForProfile(profileId, progress, pendingSync: false);
-      return;
-    }
-
-    final existing = _byProfile[profileId]?[progress.gameId];
-    if (existing == progress) {
-      return;
-    }
-    await saveForProfile(profileId, progress, pendingSync: true);
+    await saveProgressWithPendingPolicy(
+      store: this,
+      profileId: profileId,
+      progress: progress,
+      loadExisting: () async => _byProfile[profileId]?[progress.gameId],
+    );
   }
 
   @override

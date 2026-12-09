@@ -1,9 +1,10 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:hexa/adapters/adapters.dart';
 import 'package:hexa/application/application.dart';
 import 'package:http/http.dart' as http;
+
+import 'http_client_support.dart';
 
 /// REST + JWT HTTP implementation of [IAuthApiClient] using `package:http`
 /// (`UC-012`, `UC-013`, `RF-002`, `RF-003`, `ADR-0012`).
@@ -20,7 +21,7 @@ final class HttpAuthApiClient implements IAuthApiClient {
     required Uri baseUrl,
     http.Client? client,
     this._timeout = const Duration(seconds: 15),
-  }) : _baseUrl = _stripTrailingSlash(baseUrl),
+  }) : _baseUrl = HttpClientSupport.stripTrailingSlash(baseUrl),
        _client = client ?? http.Client(),
        _ownsClient = client == null;
 
@@ -57,25 +58,18 @@ final class HttpAuthApiClient implements IAuthApiClient {
     required String endpointPath,
     required Map<String, Object?> payload,
   }) async {
-    final uri = _resolveEndpoint(endpointPath);
-
-    final http.Response response;
-    try {
-      response = await _client
-          .post(
-            uri,
-            headers: const <String, String>{
-              'Content-Type': 'application/json',
-              'Accept': 'application/json',
-            },
-            body: jsonEncode(payload),
-          )
-          .timeout(_timeout);
-    } on AuthSyncException {
-      rethrow;
-    } on Object {
-      throw const NetworkUnavailableException();
-    }
+    final uri = HttpClientSupport.resolveEndpoint(_baseUrl, endpointPath);
+    final response = await HttpClientSupport.send(
+      () => _client.post(
+        uri,
+        headers: const <String, String>{
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: jsonEncode(payload),
+      ),
+      timeout: _timeout,
+    );
 
     if (response.statusCode == 200 || response.statusCode == 201) {
       try {
@@ -106,20 +100,5 @@ final class HttpAuthApiClient implements IAuthApiClient {
     if (_ownsClient) {
       _client.close();
     }
-  }
-
-  Uri _resolveEndpoint(String endpointPath) {
-    final cleanEndpoint = endpointPath.startsWith('/')
-        ? endpointPath
-        : '/$endpointPath';
-    final basePath = _baseUrl.path;
-    return _baseUrl.replace(path: '$basePath$cleanEndpoint');
-  }
-
-  static Uri _stripTrailingSlash(Uri uri) {
-    if (!uri.path.endsWith('/')) {
-      return uri;
-    }
-    return uri.replace(path: uri.path.substring(0, uri.path.length - 1));
   }
 }

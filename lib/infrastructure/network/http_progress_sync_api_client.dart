@@ -1,10 +1,11 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:hexa/adapters/adapters.dart';
 import 'package:hexa/application/application.dart';
 import 'package:hexa/domain/domain.dart';
 import 'package:http/http.dart' as http;
+
+import 'http_client_support.dart';
 
 /// REST + JWT HTTP implementation of [IProgressSyncApiClient] using
 /// `package:http` (`UC-016`, `RF-011`, `RNF-07`, `ADR-0012`).
@@ -23,7 +24,7 @@ final class HttpProgressSyncApiClient implements IProgressSyncApiClient {
     http.Client? client,
     this._timeout = const Duration(seconds: 15),
     this._mapper = const ProgressSyncMapper(),
-  }) : _baseUrl = _stripTrailingSlash(baseUrl),
+  }) : _baseUrl = HttpClientSupport.stripTrailingSlash(baseUrl),
        _client = client ?? http.Client(),
        _ownsClient = client == null;
 
@@ -31,23 +32,17 @@ final class HttpProgressSyncApiClient implements IProgressSyncApiClient {
   Future<Map<String, Progress>> fetchProgress({
     required String accessToken,
   }) async {
-    final uri = _resolveEndpoint('/progress');
-    final http.Response response;
-    try {
-      response = await _client
-          .get(
-            uri,
-            headers: <String, String>{
-              'Authorization': 'Bearer $accessToken',
-              'Accept': 'application/json',
-            },
-          )
-          .timeout(_timeout);
-    } on AuthSyncException {
-      rethrow;
-    } on Object {
-      throw const NetworkUnavailableException();
-    }
+    final uri = HttpClientSupport.resolveEndpoint(_baseUrl, '/progress');
+    final response = await HttpClientSupport.send(
+      () => _client.get(
+        uri,
+        headers: <String, String>{
+          'Authorization': 'Bearer $accessToken',
+          'Accept': 'application/json',
+        },
+      ),
+      timeout: _timeout,
+    );
 
     if (response.statusCode == 200) {
       try {
@@ -70,26 +65,20 @@ final class HttpProgressSyncApiClient implements IProgressSyncApiClient {
     required String accessToken,
     required Progress progress,
   }) async {
-    final uri = _resolveEndpoint('/progress');
+    final uri = HttpClientSupport.resolveEndpoint(_baseUrl, '/progress');
     final payload = _mapper.encodeUpsertRequest(progress);
-    final http.Response response;
-    try {
-      response = await _client
-          .put(
-            uri,
-            headers: <String, String>{
-              'Authorization': 'Bearer $accessToken',
-              'Content-Type': 'application/json',
-              'Accept': 'application/json',
-            },
-            body: jsonEncode(payload),
-          )
-          .timeout(_timeout);
-    } on AuthSyncException {
-      rethrow;
-    } on Object {
-      throw const NetworkUnavailableException();
-    }
+    final response = await HttpClientSupport.send(
+      () => _client.put(
+        uri,
+        headers: <String, String>{
+          'Authorization': 'Bearer $accessToken',
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: jsonEncode(payload),
+      ),
+      timeout: _timeout,
+    );
 
     if (response.statusCode == 200 || response.statusCode == 201) {
       try {
@@ -112,20 +101,5 @@ final class HttpProgressSyncApiClient implements IProgressSyncApiClient {
     if (_ownsClient) {
       _client.close();
     }
-  }
-
-  Uri _resolveEndpoint(String endpointPath) {
-    final cleanEndpoint = endpointPath.startsWith('/')
-        ? endpointPath
-        : '/$endpointPath';
-    final basePath = _baseUrl.path;
-    return _baseUrl.replace(path: '$basePath$cleanEndpoint');
-  }
-
-  static Uri _stripTrailingSlash(Uri uri) {
-    if (!uri.path.endsWith('/')) {
-      return uri;
-    }
-    return uri.replace(path: uri.path.substring(0, uri.path.length - 1));
   }
 }

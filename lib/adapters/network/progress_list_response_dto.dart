@@ -1,4 +1,5 @@
 import '../persistence/progress_dto.dart';
+import 'progress_sync_mapper.dart';
 
 /// Response DTO for `GET /progress` (`{ items: [ ProgressDto, ... ] }`)
 /// (`UC-016`, `RF-011`, `ADR-0012`).
@@ -25,23 +26,8 @@ final class ProgressListResponseDto {
         for (final entry in rawItem.entries)
           if (entry.key is String) entry.key as String: entry.value,
       };
-      parsed.add(_parseValidatedProgressDto(itemMap));
+      parsed.add(ProgressSyncMapper.parseValidatedProgressDto(itemMap));
     }
     return ProgressListResponseDto(items: parsed);
-  }
-
-  static ProgressDto _parseValidatedProgressDto(Map<String, Object?> json) {
-    final rawGameId = json['gameId'];
-    if (rawGameId is! String || rawGameId.trim().isEmpty) {
-      throw const FormatException('Missing or empty gameId in ProgressDto');
-    }
-    if (json['bestScore'] is! num) {
-      throw const FormatException('Missing or invalid bestScore in ProgressDto');
-    }
-    try {
-      return ProgressDto.fromJson(json);
-    } on TypeError catch (error) {
-      throw FormatException('Malformed ProgressDto: $error');
-    }
   }
 }

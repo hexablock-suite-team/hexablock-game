@@ -144,6 +144,10 @@ void main() {
           equals(PasswordValidationError.empty),
         );
         expect(
+          CredentialValidator.validateRegisterPassword('        '),
+          equals(PasswordValidationError.empty),
+        );
+        expect(
           CredentialValidator.validateRegisterPassword('1234567'),
           equals(PasswordValidationError.tooShort),
         );

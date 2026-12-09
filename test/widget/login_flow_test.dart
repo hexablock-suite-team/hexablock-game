@@ -432,6 +432,30 @@ void main() {
     );
 
     testWidgets(
+      'should_show_dedicated_login_validation_error_when_backend_returns_400',
+      (tester) async {
+        // Given
+        final api = FakeAuthApiClient(
+          loginError: const ApiValidationException(message: 'Invalid payload'),
+        );
+        final robot = AuthRobot(tester);
+        await robot.pumpApp(authApiClient: api);
+
+        // When
+        await robot.openLoginFromHome();
+        await robot.signIn(identifier: 'AliceHex', password: 'password123');
+
+        // Then
+        expect(robot.loginErrorBanner, findsOneWidget);
+        expect(
+          find.text('Check your email, username, and password and try again.'),
+          findsOneWidget,
+        );
+        expect(find.text('Enter your email or username.'), findsNothing);
+      },
+    );
+
+    testWidgets(
       'should_render_login_screen_without_overflow_when_viewport_is_compact_landscape',
       (tester) async {
         // Given

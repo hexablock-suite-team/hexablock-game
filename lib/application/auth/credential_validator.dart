@@ -39,7 +39,7 @@ abstract final class CredentialValidator {
   }
 
   static PasswordValidationError? validateRegisterPassword(String password) {
-    if (password.isEmpty) {
+    if (password.trim().isEmpty) {
       return PasswordValidationError.empty;
     }
     if (password.length < minPasswordLength) {

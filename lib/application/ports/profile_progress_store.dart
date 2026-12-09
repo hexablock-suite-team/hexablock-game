@@ -1,5 +1,7 @@
 import 'package:hexa/domain/domain.dart';
 
+import '../auth/profile_ids.dart';
+
 /// Explicit multi-**Profile** [Progress] persistence port consumed exclusively
 /// by authentication and cloud-sync use cases (`ADR-0012`, `BR-G5`, `UC-016`).
 ///
@@ -29,4 +31,27 @@ abstract interface class IProfileProgressStore {
   /// Clears the `pending_sync` flag for `(profileId, gameId)` after confirmed
   /// cloud synchronization.
   Future<void> markSynced(String profileId, String gameId);
+}
+
+/// Shared write policy for active-**Profile** [IProgressRepository.save]
+/// implementations (`ADR-0012`, `UC-016`).
+///
+/// Guest writes stay clean (`pendingSync = false`). Authenticated writes mark
+/// `pendingSync = true` only when the persisted [Progress] actually changed.
+Future<void> saveProgressWithPendingPolicy({
+  required IProfileProgressStore store,
+  required String profileId,
+  required Progress progress,
+  required Future<Progress?> Function() loadExisting,
+}) async {
+  if (profileId == ProfileIds.guest) {
+    await store.saveForProfile(profileId, progress, pendingSync: false);
+    return;
+  }
+
+  final existing = await loadExisting();
+  if (existing == progress) {
+    return;
+  }
+  await store.saveForProfile(profileId, progress, pendingSync: true);
 }

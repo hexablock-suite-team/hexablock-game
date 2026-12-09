@@ -46,15 +46,21 @@ final class ProgressSyncMapper {
   /// Throws [FormatException] when the response body is malformed.
   Progress decodeUpsertResponse(String body) {
     final map = _decodeJsonObject(body);
-    final rawGameId = map['gameId'];
+    return _progressMapper.toDomain(parseValidatedProgressDto(map));
+  }
+
+  /// Validates mandatory `gameId` / `bestScore` fields and parses [json] into
+  /// [ProgressDto], throwing [FormatException] when malformed.
+  static ProgressDto parseValidatedProgressDto(Map<String, Object?> json) {
+    final rawGameId = json['gameId'];
     if (rawGameId is! String || rawGameId.trim().isEmpty) {
       throw const FormatException('Missing or empty gameId in ProgressDto');
     }
-    if (map['bestScore'] is! num) {
+    if (json['bestScore'] is! num) {
       throw const FormatException('Missing or invalid bestScore in ProgressDto');
     }
     try {
-      return _progressMapper.toDomain(ProgressDto.fromJson(map));
+      return ProgressDto.fromJson(json);
     } on TypeError catch (error) {
       throw FormatException('Malformed ProgressDto: $error');
     }

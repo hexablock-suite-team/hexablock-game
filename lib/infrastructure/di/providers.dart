@@ -233,7 +233,7 @@ final logoutUseCaseProvider = Provider<LogoutUseCase>((ref) {
   return LogoutUseCase(
     authSessionRepository: ref.watch(authSessionRepositoryProvider),
     profileProgressStore: ref.watch(profileProgressStoreProvider),
-    syncProgressUseCase: ref.watch(syncProgressUseCaseProvider),
+    syncProgressUseCase: ref.watch(syncCoordinatorProvider).asSyncUseCase(),
   );
 });
 

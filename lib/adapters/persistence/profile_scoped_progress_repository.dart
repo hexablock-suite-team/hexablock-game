@@ -32,15 +32,12 @@ final class ProfileScopedProgressRepository implements IProgressRepository {
   @override
   Future<void> save(Progress progress) async {
     final profileId = _activeProfileId();
-    if (profileId == ProfileIds.guest) {
-      await _store.saveForProfile(profileId, progress, pendingSync: false);
-      return;
-    }
-
-    final existing = (await _store.getAllForProfile(profileId))[progress.gameId];
-    if (existing == progress) {
-      return;
-    }
-    await _store.saveForProfile(profileId, progress, pendingSync: true);
+    await saveProgressWithPendingPolicy(
+      store: _store,
+      profileId: profileId,
+      progress: progress,
+      loadExisting: () async =>
+          (await _store.getAllForProfile(profileId))[progress.gameId],
+    );
   }
 }

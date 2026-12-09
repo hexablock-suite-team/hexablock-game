@@ -408,14 +408,14 @@ class AppLocalizationsEs extends AppLocalizations {
   String get createAccountAction => 'Crear cuenta';
 
   @override
-  String get createAccountUnavailableMessage =>
-      'El registro de cuentas aún no está disponible. Puedes seguir jugando como invitado.';
-
-  @override
   String get validationIdentifierRequired => 'Ingresa tu correo o usuario.';
 
   @override
   String get validationPasswordRequired => 'Ingresa tu contraseña.';
+
+  @override
+  String get authLoginValidationError =>
+      'Revisa tu correo, usuario y contraseña e inténtalo de nuevo.';
 
   @override
   String get authInvalidCredentialsError =>

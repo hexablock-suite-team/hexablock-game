@@ -7,9 +7,27 @@ import '../ports/profile_progress_store.dart';
 import '../use_cases/sync_progress_use_case.dart';
 import '../use_cases/use_case.dart';
 
+final class _SyncPassOutcome {
+  final SyncProgressOutput? output;
+  final bool sessionExpired;
+
+  const _SyncPassOutcome({this.output, this.sessionExpired = false});
+}
+
+final class _CoordinatedSyncUseCase
+    implements IUseCase<NoParams, SyncProgressOutput> {
+  final SyncCoordinator _coordinator;
+
+  const _CoordinatedSyncUseCase(this._coordinator);
+
+  @override
+  Future<SyncProgressOutput> call(NoParams input) =>
+      _coordinator.syncForLogout();
+}
+
 /// Pure-Dart coordinator serializing and coalescing automatic and manual cloud
 /// **Progress** sync triggers across the app lifecycle (`UC-012`, `UC-013`,
-/// `UC-015`, `UC-016`, `AC-016-3`, `BR-G3`, `BR-016-3`, `ADR-0012`).
+/// `UC-014`, `UC-015`, `UC-016`, `AC-016-3`, `BR-G3`, `BR-016-3`, `ADR-0012`).
 ///
 /// Concurrency guarantee:
 /// - At most one sync pass executes at any instant (mutual exclusion), so
@@ -33,8 +51,8 @@ final class SyncCoordinator {
   final void Function(String profileId)? _onSyncFailed;
 
   StreamSubscription<bool>? _connectivitySubscription;
-  Completer<SyncProgressOutput?>? _activeCompleter;
-  Completer<SyncProgressOutput?>? _queuedCompleter;
+  Completer<_SyncPassOutcome>? _activeCompleter;
+  Completer<_SyncPassOutcome>? _queuedCompleter;
   bool _queuedOnlyIfPending = true;
   bool _disposed = false;
 
@@ -91,6 +109,23 @@ final class SyncCoordinator {
   /// safely with any active background pass.
   Future<SyncProgressOutput?> syncNow() => _scheduleSync(onlyIfPending: false);
 
+  /// Runs a serialized pre-logout sync pass (`UC-014`, `AC-014-1`), rethrowing
+  /// [SessionExpiredException] when the session expired during the pass so
+  /// [LogoutUseCase] can complete local sign-out with `sessionExpired = true`.
+  Future<SyncProgressOutput> syncForLogout() async {
+    final outcome = await _scheduleOutcome(onlyIfPending: false);
+    if (outcome.sessionExpired) {
+      throw const SessionExpiredException();
+    }
+    return outcome.output ??
+        const SyncProgressOutput(status: SyncProgressStatus.offline);
+  }
+
+  /// Exposes this coordinator as an [IUseCase] for callers such as
+  /// [LogoutUseCase] that require mutual exclusion with background triggers.
+  IUseCase<NoParams, SyncProgressOutput> asSyncUseCase() =>
+      _CoordinatedSyncUseCase(this);
+
   /// Cancels connectivity listeners and prevents future follow-up passes.
   void dispose() {
     if (_disposed) {
@@ -103,7 +138,7 @@ final class SyncCoordinator {
     _queuedCompleter = null;
     _queuedOnlyIfPending = true;
     if (queued != null && !queued.isCompleted) {
-      queued.complete(null);
+      queued.complete(const _SyncPassOutcome());
     }
   }
 
@@ -114,14 +149,21 @@ final class SyncCoordinator {
     unawaited(onConnectivityRegained());
   }
 
-  Future<SyncProgressOutput?> _scheduleSync({required bool onlyIfPending}) {
+  Future<SyncProgressOutput?> _scheduleSync({
+    required bool onlyIfPending,
+  }) async {
+    final outcome = await _scheduleOutcome(onlyIfPending: onlyIfPending);
+    return outcome.output;
+  }
+
+  Future<_SyncPassOutcome> _scheduleOutcome({required bool onlyIfPending}) {
     if (_disposed) {
-      return Future<SyncProgressOutput?>.value(null);
+      return Future<_SyncPassOutcome>.value(const _SyncPassOutcome());
     }
 
     if (_activeCompleter != null) {
       if (_queuedCompleter == null) {
-        _queuedCompleter = Completer<SyncProgressOutput?>();
+        _queuedCompleter = Completer<_SyncPassOutcome>();
         _queuedOnlyIfPending = onlyIfPending;
       } else if (!onlyIfPending) {
         _queuedOnlyIfPending = false;
@@ -129,14 +171,14 @@ final class SyncCoordinator {
       return _queuedCompleter!.future;
     }
 
-    final completer = Completer<SyncProgressOutput?>();
+    final completer = Completer<_SyncPassOutcome>();
     _activeCompleter = completer;
     unawaited(_runLoop(completer, onlyIfPending: onlyIfPending));
     return completer.future;
   }
 
   Future<void> _runLoop(
-    Completer<SyncProgressOutput?> initialCompleter, {
+    Completer<_SyncPassOutcome> initialCompleter, {
     required bool onlyIfPending,
   }) async {
     var currentCompleter = initialCompleter;
@@ -155,7 +197,9 @@ final class SyncCoordinator {
       }
 
       if (!currentCompleter.isCompleted) {
-        currentCompleter.complete(result);
+        currentCompleter.complete(
+          _SyncPassOutcome(output: result, sessionExpired: sessionExpired),
+        );
       }
 
       final nextCompleter = _queuedCompleter;
@@ -171,7 +215,9 @@ final class SyncCoordinator {
       if (_disposed || sessionExpired) {
         _activeCompleter = null;
         if (!nextCompleter.isCompleted) {
-          nextCompleter.complete(null);
+          nextCompleter.complete(
+            _SyncPassOutcome(sessionExpired: sessionExpired),
+          );
         }
         return;
       }
