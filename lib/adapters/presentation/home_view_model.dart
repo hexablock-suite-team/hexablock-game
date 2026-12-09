@@ -10,6 +10,7 @@ final class HomeViewModel {
   final LoadHomeUseCase _loadHomeUseCase;
   final List<HomeStateListener> _listeners = <HomeStateListener>[];
   HomeViewState _state = HomeViewState.initial();
+  int _loadEpoch = 0;
 
   HomeViewModel({required this._loadHomeUseCase});
 
@@ -28,9 +29,16 @@ final class HomeViewModel {
   }
 
   /// Loads registered variants and local progress summaries into [state].
+  ///
+  /// Guards against stale responses when concurrent loads overlap (e.g. during
+  /// startup **AuthSession** restoration or **Profile** switches).
   Future<HomeViewState> load() async {
+    final epoch = ++_loadEpoch;
     _setState(_state.copyWith(isLoading: true));
     final summary = await _loadHomeUseCase(const NoParams());
+    if (epoch != _loadEpoch) {
+      return _state;
+    }
     final nextState = HomeViewState(
       variants: summary.variants.map(
         (item) => VariantSummaryView(

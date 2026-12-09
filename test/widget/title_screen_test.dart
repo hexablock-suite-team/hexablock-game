@@ -6,12 +6,15 @@ import 'package:hexa/application/application.dart';
 import 'package:hexa/domain/domain.dart';
 import 'package:hexa/infrastructure/app.dart';
 import 'package:hexa/infrastructure/di/providers.dart';
+import 'package:hexa/infrastructure/persistence/in_memory_progress_repository.dart';
 import 'package:hexa/infrastructure/ui/home/home_screen.dart';
 import 'package:hexa/infrastructure/ui/home/title_screen.dart';
 import 'package:hexa/infrastructure/ui/theme/app_theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../_support/fakes/fake_audio_service.dart';
+import '../_support/fakes/fake_auth_session_repository.dart';
+import '../_support/fakes/fake_connectivity_monitor.dart';
 import '../_support/fakes/fake_preferences_repository.dart';
 import '../_support/fakes/fake_progress_repository.dart';
 import '../_support/fakes/fake_saved_session_repository.dart';
@@ -208,6 +211,8 @@ void main() {
         expect(find.byType(HomeScreen), findsOneWidget);
 
         await robot.tapSettings();
+        await tester.ensureVisible(find.text('Light'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Light'));
         await tester.pumpAndSettle();
         await tester.ensureVisible(find.text('Español'));
@@ -240,6 +245,17 @@ void main() {
             ProviderScope(
               key: scopeKey,
               overrides: [
+                authSessionRepositoryProvider.overrideWithValue(
+                  FakeAuthSessionRepository(),
+                ),
+                connectivityMonitorProvider.overrideWith((ref) {
+                  final monitor = FakeConnectivityMonitor();
+                  ref.onDispose(monitor.dispose);
+                  return monitor;
+                }),
+                profileProgressStoreProvider.overrideWithValue(
+                  InMemoryProgressRepository(),
+                ),
                 progressRepositoryProvider.overrideWithValue(progressRepo),
                 savedSessionRepositoryProvider.overrideWithValue(
                   FakeSavedSessionRepository(),
@@ -307,6 +323,17 @@ void main() {
             data: const MediaQueryData(disableAnimations: true),
             child: ProviderScope(
               overrides: [
+                authSessionRepositoryProvider.overrideWithValue(
+                  FakeAuthSessionRepository(),
+                ),
+                connectivityMonitorProvider.overrideWith((ref) {
+                  final monitor = FakeConnectivityMonitor();
+                  ref.onDispose(monitor.dispose);
+                  return monitor;
+                }),
+                profileProgressStoreProvider.overrideWithValue(
+                  InMemoryProgressRepository(),
+                ),
                 progressRepositoryProvider.overrideWithValue(
                   FakeProgressRepository(),
                 ),

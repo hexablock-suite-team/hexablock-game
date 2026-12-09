@@ -11,6 +11,9 @@ import 'package:test/test.dart';
 import '../_support/fakes/fake_clock.dart';
 import '../_support/fakes/fake_seed_generator.dart';
 import '../_support/fakes/in_memory_level_document_source.dart';
+import '../_support/mothers/hexa_merge_mother.dart';
+import '../_support/mothers/progress_mother.dart';
+import '../_support/mothers/session_mother.dart';
 
 /// In-memory row-backed [IProgressRepository] exercising the real
 /// [ProgressRowMapper] serialization/deserialization boundary without booting
@@ -385,26 +388,17 @@ void main() {
           savedSessionRepository: sessionRepo,
         );
 
-        final started = await startUseCase(StartGameInput(factory: factory));
-        started.runningGame.engine.restore(
-          GameSession<MergeState<Tile>>(
-            state: MergeState<Tile>(
-              board: HexBoard<Tile>.hexagon(
-                radius: 1,
-                cells: <Coord, Tile>{
-                  const Coord(-1, 0): Tile(2),
-                  const Coord(0, 0): Tile(2),
-                },
-              ),
-              target: Tile(4),
-            ),
-            score: const Score(100),
-            status: GameStatus.playing,
+        await sessionRepo.save<MergeState<Tile>>(
+          SessionMother.hexaMerge(
+            board: HexaMergeMother.mergeablePairBoard(radius: 1, value: 2),
+            target: Tile(4),
+            score: 100,
             moveCount: 2,
+            seed: 303,
           ),
         );
-        await persistSession(
-          PersistSessionInput.checkpoint(started.runningGame),
+        final started = await startUseCase(
+          StartGameInput(factory: factory, resume: true),
         );
 
         // When — Winning slide reaches Target Tile(4)
@@ -501,11 +495,11 @@ void main() {
         expect(
           stored.levelRecords['level_01'],
           equals(
-            const LevelRecord(
+            ProgressMother.levelRecord(
               stars: 3,
               bestScore: 550,
               bestMoves: 5,
-              bestElapsed: Duration(seconds: 25),
+              bestElapsed: const Duration(seconds: 25),
             ),
           ),
         );
@@ -554,17 +548,13 @@ void main() {
       'should_safely_ignore_save_and_return_empty_when_variant_has_no_registered_codec',
       () async {
         // Given — Unregistered future variant `hexa_fit`
-        const unsaved = SavedSession<String>(
+        final unsaved = SessionMother.savedSession<String>(
           gameId: 'hexa_fit',
+          state: 'placeholder',
           seed: 7,
-          snapshot: GameSnapshot<String>(
-            session: GameSession<String>(
-              state: 'placeholder',
-              score: Score(10),
-              status: GameStatus.playing,
-              moveCount: 1,
-            ),
-          ),
+          score: const Score(10),
+          moveCount: 1,
+          includeRng: false,
         );
 
         // When
@@ -737,11 +727,11 @@ void main() {
         expect(
           stored!.levelRecords['hexa_fit_01'],
           equals(
-            const LevelRecord(
+            ProgressMother.levelRecord(
               stars: 3,
               bestScore: 8,
               bestMoves: 3,
-              bestElapsed: Duration(seconds: 20),
+              bestElapsed: const Duration(seconds: 20),
             ),
           ),
         );

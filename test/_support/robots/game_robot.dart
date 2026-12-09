@@ -5,12 +5,18 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hexa/application/ports/audio_service.dart';
+import 'package:hexa/application/ports/auth_api_client.dart';
+import 'package:hexa/application/ports/auth_session_repository.dart';
+import 'package:hexa/application/ports/connectivity_monitor.dart';
 import 'package:hexa/application/ports/preferences_repository.dart';
+import 'package:hexa/application/ports/profile_progress_store.dart';
+import 'package:hexa/application/ports/progress_sync_api_client.dart';
 import 'package:hexa/application/ports/saved_session_repository.dart';
 import 'package:hexa/application/ports/seed_generator.dart';
 import 'package:hexa/domain/domain.dart';
 import 'package:hexa/infrastructure/app.dart';
 import 'package:hexa/infrastructure/di/providers.dart';
+import 'package:hexa/infrastructure/persistence/in_memory_progress_repository.dart';
 import 'package:hexa/infrastructure/ui/game/game_screen.dart';
 import 'package:hexa/infrastructure/ui/game/variant_ui_registry.dart';
 import 'package:hexa/infrastructure/ui/widgets/hex_board.dart';
@@ -19,6 +25,8 @@ import 'package:hexa/infrastructure/ui/widgets/hex_piece_preview.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../fakes/fake_audio_service.dart';
+import '../fakes/fake_auth_session_repository.dart';
+import '../fakes/fake_connectivity_monitor.dart';
 import '../fakes/fake_preferences_repository.dart';
 import '../fakes/fake_progress_repository.dart';
 import '../fakes/fake_saved_session_repository.dart';
@@ -34,7 +42,12 @@ final class GameRobot {
   GameRobot(this.tester) : home = HomeRobot(tester);
 
   Future<void> pumpApp({
-    required FakeProgressRepository progressRepository,
+    FakeProgressRepository? progressRepository,
+    IProfileProgressStore? profileProgressStore,
+    IAuthSessionRepository? authSessionRepository,
+    IAuthApiClient? authApiClient,
+    IProgressSyncApiClient? progressSyncApiClient,
+    IConnectivityMonitor? connectivityMonitor,
     ISavedSessionRepository? savedSessionRepository,
     IPreferencesRepository? preferencesRepository,
     IAudioService? audioService,
@@ -50,7 +63,28 @@ final class GameRobot {
           titleScreenDismissedProvider.overrideWith(
             () => TitleScreenDismissedNotifier(initialValue: true),
           ),
-          progressRepositoryProvider.overrideWithValue(progressRepository),
+          authSessionRepositoryProvider.overrideWithValue(
+            authSessionRepository ?? FakeAuthSessionRepository(),
+          ),
+          if (authApiClient != null)
+            authApiClientProvider.overrideWithValue(authApiClient),
+          if (progressSyncApiClient != null)
+            progressSyncApiClientProvider.overrideWithValue(
+              progressSyncApiClient,
+            ),
+          if (connectivityMonitor != null)
+            connectivityMonitorProvider.overrideWithValue(connectivityMonitor)
+          else
+            connectivityMonitorProvider.overrideWith((ref) {
+              final monitor = FakeConnectivityMonitor();
+              ref.onDispose(monitor.dispose);
+              return monitor;
+            }),
+          profileProgressStoreProvider.overrideWithValue(
+            profileProgressStore ?? InMemoryProgressRepository(),
+          ),
+          if (progressRepository != null)
+            progressRepositoryProvider.overrideWithValue(progressRepository),
           savedSessionRepositoryProvider.overrideWithValue(
             savedSessionRepository ?? FakeSavedSessionRepository(),
           ),

@@ -2,8 +2,9 @@ import 'dart:convert';
 
 import 'package:hexa/adapters/persistence/progress_dto.dart';
 import 'package:hexa/adapters/persistence/progress_mapper.dart';
-import 'package:hexa/domain/domain.dart';
 import 'package:test/test.dart';
+
+import '../../_support/mothers/progress_mother.dart';
 
 void main() {
   group('ProgressMapper', () {
@@ -11,7 +12,7 @@ void main() {
 
     test('should_round_trip_empty_progress_when_serialized_to_json_map', () {
       // Given
-      final progress = Progress.empty('hexa_lines');
+      final progress = ProgressMother.empty(gameId: 'hexa_lines');
 
       // When
       final json = mapper.toJson(progress);
@@ -30,7 +31,10 @@ void main() {
       'should_round_trip_endless_high_score_when_serialized_to_json_map',
       () {
         // Given
-        final progress = Progress.highScore('hexa_lines', 4250);
+        final progress = ProgressMother.highScore(
+          gameId: 'hexa_lines',
+          bestScore: 4250,
+        );
 
         // When
         final dto = mapper.toDto(progress);
@@ -50,21 +54,21 @@ void main() {
       'should_round_trip_multi_level_progress_when_serialized_through_json',
       () {
         // Given
-        final progress = Progress(
+        final progress = ProgressMother.withLevels(
           gameId: 'hexa_fit',
           bestScore: 980,
-          levelRecords: const <String, LevelRecord>{
-            'level_01': LevelRecord(
+          levelRecords: {
+            'level_01': ProgressMother.levelRecord(
               stars: 3,
               bestScore: 500,
               bestMoves: 6,
-              bestElapsed: Duration(seconds: 24, milliseconds: 350),
+              bestElapsed: const Duration(seconds: 24, milliseconds: 350),
             ),
-            'level_02': LevelRecord(
+            'level_02': ProgressMother.levelRecord(
               stars: 2,
               bestScore: 480,
               bestMoves: 9,
-              bestElapsed: Duration(minutes: 1, seconds: 5),
+              bestElapsed: const Duration(minutes: 1, seconds: 5),
             ),
           },
         );
@@ -97,7 +101,10 @@ void main() {
       final restored = mapper.fromJson(rawJson);
 
       // Then
-      expect(restored, equals(Progress.highScore('hexa_lines', 120)));
+      expect(
+        restored,
+        equals(ProgressMother.highScore(gameId: 'hexa_lines', bestScore: 120)),
+      );
     });
   });
 }

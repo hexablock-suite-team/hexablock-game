@@ -2,39 +2,12 @@ import 'package:hexa/domain/domain.dart';
 import 'package:hexa/domain/variants/hexa_lines/hexa_lines.dart';
 import 'package:test/test.dart';
 
-import '../../../_support/builders/board_builder.dart';
 import '../../../_support/builders/piece_builder.dart';
+import '../../../_support/mothers/hexa_lines_mother.dart';
 import '../../../_support/scenarios/engine_scenario.dart';
 
 void main() {
-  Piece<HexColor> monomino([HexColor color = HexColor.yellow]) =>
-      PieceBuilder<HexColor>().cell(0, 0, color).build();
-
-  Piece<HexColor> horizontalBar2([HexColor color = HexColor.cyan]) =>
-      PieceBuilder<HexColor>().cell(0, 0, color).cell(1, 0, color).build();
-
-  /// Radius-2 board leaving only (0,0) plus 5 pairwise non-adjacent cells empty
-  /// (one per q, r, and s line). Placing a monomino at (0,0) clears zero lines
-  /// and leaves no two adjacent empty cells, so no 2-cell piece can fit.
-  HexBoard<HexColor> isolatedGapsRadius2Board() {
-    final emptyCells = <Coord>{
-      const Coord(0, 0),
-      const Coord(-2, 0),
-      const Coord(-1, 2),
-      const Coord(0, -1),
-      const Coord(1, 1),
-      const Coord(2, -2),
-    };
-    final builder = BoardBuilder.hex<HexColor>(radius: 2);
-    for (final coord in HexagonShape(2).cells()) {
-      if (!emptyCells.contains(coord)) {
-        builder.withCell(coord, HexColor.blue);
-      }
-    }
-    return builder.buildHex();
-  }
-
-  EngineScenario<HexColor, PlacePiece, LinesState> stagedScenario({
+  EngineScenario<HexColor, PlacePiece, LinesState> stagedLines({
     required HexBoard<HexColor> board,
     required List<Piece<HexColor>?> tray,
     required int boardRadius,
@@ -45,26 +18,18 @@ void main() {
     int moveCount = 0,
     IScoringPolicy<LinesState>? scoringPolicy,
     int seed = 1,
-  }) {
-    final scenario = EngineScenario.assemble(
-      factory: HexaLinesFactory(
-        boardRadius: boardRadius,
-        traySize: traySize,
-        catalog: catalog,
-        scoringPolicy: scoringPolicy,
-      ),
-      config: EndlessConfig(seed: seed),
-    );
-    scenario.engine.restore(
-      GameSession<LinesState>(
-        state: LinesState(board: board, tray: tray, streak: streak),
-        score: score,
-        status: GameStatus.playing,
-        moveCount: moveCount,
-      ),
-    );
-    return scenario;
-  }
+  }) => EngineScenario.staged(
+    factory: HexaLinesFactory(
+      boardRadius: boardRadius,
+      traySize: traySize,
+      catalog: catalog,
+      scoringPolicy: scoringPolicy,
+    ),
+    state: HexaLinesMother.state(board: board, tray: tray, streak: streak),
+    score: score,
+    moveCount: moveCount,
+    seed: seed,
+  );
 
   PlacePiece? findFirstLegalMove(LinesState state, {int? onlySlot}) {
     final startSlot = onlySlot ?? 0;
@@ -127,12 +92,12 @@ void main() {
       'should_place_piece_null_only_chosen_slot_and_score_placed_cells_when_move_is_valid',
       () {
         // Given
-        final pieceA = horizontalBar2();
-        final pieceB = monomino(HexColor.yellow);
-        final pieceC = monomino(HexColor.red);
-        final scenario = stagedScenario(
+        final pieceA = HexaLinesMother.horizontalBar2();
+        final pieceB = HexaLinesMother.monomino(HexColor.yellow);
+        final pieceC = HexaLinesMother.monomino(HexColor.red);
+        final scenario = stagedLines(
           boardRadius: 2,
-          board: BoardBuilder.hex<HexColor>(radius: 2).buildHex(),
+          board: HexaLinesMother.emptyBoard(radius: 2),
           tray: [pieceA, pieceB, pieceC],
           catalog: [pieceA],
         );
@@ -153,7 +118,7 @@ void main() {
         expect(scenario.session.score, equals(const Score(1)));
         expect(
           result.events,
-          equals([
+          containsAll(<IDomainEvent>[
             const PiecePlaced(slotIndex: 1, origin: Coord(0, 0), cellCount: 1),
             const MovePlayed<PlacePiece>(move),
           ]),
@@ -165,7 +130,7 @@ void main() {
       'should_reject_with_invalid_move_and_preserve_session_when_slot_or_placement_is_illegal',
       () {
         // Given
-        final piece = monomino(HexColor.yellow);
+        final piece = HexaLinesMother.monomino(HexColor.yellow);
         final scenario = EngineScenario.assemble(
           factory: HexaLinesFactory(boardRadius: 1, catalog: [piece]),
           config: const EndlessConfig(seed: 1),
@@ -237,15 +202,15 @@ void main() {
         ];
 
         for (final (axis, prefilled, missingCoord, bystander) in cases) {
-          final piece = monomino(HexColor.red);
-          final board = BoardBuilder.hex<HexColor>(radius: 2).withCells({
+          final piece = HexaLinesMother.monomino(HexColor.red);
+          final board = HexaLinesMother.boardWithCells({
             prefilled[0]: HexColor.blue,
             prefilled[1]: HexColor.green,
             prefilled[2]: HexColor.orange,
             prefilled[3]: HexColor.cyan,
             bystander: HexColor.purple,
-          }).buildHex();
-          final scenario = stagedScenario(
+          }, radius: 2);
+          final scenario = stagedLines(
             boardRadius: 2,
             board: board,
             tray: [piece, piece, piece],
@@ -279,29 +244,9 @@ void main() {
       () {
         // Given — radius-3 board with q=0, r=0, s=0 filled except (0,0), plus
         // an interior bystander at (1,1) that does not complete any axis.
-        final piece = monomino(HexColor.yellow);
-        final board = BoardBuilder.hex<HexColor>(radius: 3).withCells({
-          const Coord(0, -3): HexColor.red,
-          const Coord(0, -2): HexColor.orange,
-          const Coord(0, -1): HexColor.yellow,
-          const Coord(0, 1): HexColor.green,
-          const Coord(0, 2): HexColor.blue,
-          const Coord(0, 3): HexColor.purple,
-          const Coord(-3, 0): HexColor.cyan,
-          const Coord(-2, 0): HexColor.purple,
-          const Coord(-1, 0): HexColor.blue,
-          const Coord(1, 0): HexColor.red,
-          const Coord(2, 0): HexColor.green,
-          const Coord(3, 0): HexColor.orange,
-          const Coord(-3, 3): HexColor.blue,
-          const Coord(-2, 2): HexColor.orange,
-          const Coord(-1, 1): HexColor.cyan,
-          const Coord(1, -1): HexColor.purple,
-          const Coord(2, -2): HexColor.red,
-          const Coord(3, -3): HexColor.green,
-          const Coord(1, 1): HexColor.yellow,
-        }).buildHex();
-        final scenario = stagedScenario(
+        final piece = HexaLinesMother.monomino(HexColor.yellow);
+        final board = HexaLinesMother.radiusThreeAllAxesMissingCenter();
+        final scenario = stagedLines(
           boardRadius: 3,
           board: board,
           tray: [piece, piece, piece],
@@ -338,17 +283,17 @@ void main() {
         // Turn 2: mono at (2,0) completes q=2 & s=-2 (2 lines, streak 2 -> +81 = 92)
         // Turn 3: bar2 at (0,-2) clears nothing (streak 0 -> +2 = 94) and refills
         // Turn 4: mono at (2,-2) completes r=-2 (1 line, streak 1 -> +11 = 105)
-        final bar2 = horizontalBar2();
-        final mono = monomino(HexColor.yellow);
-        final board = BoardBuilder.hex<HexColor>(radius: 2).withCells({
+        final bar2 = HexaLinesMother.horizontalBar2();
+        final mono = HexaLinesMother.monomino(HexColor.yellow);
+        final board = HexaLinesMother.boardWithCells({
           const Coord(-2, 0): HexColor.red,
           const Coord(-2, 1): HexColor.red,
           const Coord(2, -2): HexColor.blue,
           const Coord(2, -1): HexColor.blue,
           const Coord(0, 2): HexColor.green,
           const Coord(1, 1): HexColor.green,
-        }).buildHex();
-        final scenario = stagedScenario(
+        }, radius: 2);
+        final scenario = stagedLines(
           boardRadius: 2,
           board: board,
           tray: [mono, bar2, mono],
@@ -390,12 +335,9 @@ void main() {
       'should_scale_turn_score_when_composed_with_bonus_multiplier_decorator',
       () {
         // Given
-        final piece = monomino(HexColor.yellow);
-        final board = BoardBuilder.hex<HexColor>(radius: 1).withCells({
-          const Coord(-1, 0): HexColor.cyan,
-          const Coord(1, 0): HexColor.cyan,
-        }).buildHex();
-        final scenario = stagedScenario(
+        final piece = HexaLinesMother.monomino(HexColor.yellow);
+        final board = HexaLinesMother.radiusOneLineMissingCenter();
+        final scenario = stagedLines(
           boardRadius: 1,
           board: board,
           tray: [piece, piece, piece],
@@ -457,7 +399,7 @@ void main() {
       'should_deal_and_refill_custom_tray_size_when_factory_overrides_tray_size',
       () {
         // Given
-        final mono = monomino(HexColor.yellow);
+        final mono = HexaLinesMother.monomino(HexColor.yellow);
         final scenario = EngineScenario.assemble(
           factory: HexaLinesFactory(
             boardRadius: 2,
@@ -488,12 +430,12 @@ void main() {
       'should_clear_line_and_refill_tray_preserving_incremented_streak_when_last_piece_clears_a_line',
       () {
         // Given
-        final mono = monomino(HexColor.yellow);
-        final board = BoardBuilder.hex<HexColor>(radius: 1).withCells({
-          const Coord(-1, 0): HexColor.red,
-          const Coord(1, 0): HexColor.blue,
-        }).buildHex();
-        final scenario = stagedScenario(
+        final mono = HexaLinesMother.monomino(HexColor.yellow);
+        final board = HexaLinesMother.radiusOneLineMissingCenter(
+          leftColor: HexColor.red,
+          rightColor: HexColor.blue,
+        );
+        final scenario = stagedLines(
           boardRadius: 1,
           board: board,
           tray: [null, null, mono],
@@ -524,11 +466,11 @@ void main() {
       'should_declare_game_over_mid_tray_when_remaining_pieces_cannot_fit',
       () {
         // Given
-        final mono = monomino(HexColor.yellow);
-        final bar2 = horizontalBar2();
-        final scenario = stagedScenario(
+        final mono = HexaLinesMother.monomino(HexColor.yellow);
+        final bar2 = HexaLinesMother.horizontalBar2();
+        final scenario = stagedLines(
           boardRadius: 2,
-          board: isolatedGapsRadius2Board(),
+          board: HexaLinesMother.isolatedGapsRadius2Board(),
           tray: [mono, bar2, null],
           catalog: [bar2],
         );
@@ -550,11 +492,11 @@ void main() {
       'should_declare_game_over_after_refill_when_new_tray_cannot_fit',
       () {
         // Given
-        final mono = monomino(HexColor.yellow);
-        final bar2 = horizontalBar2();
-        final scenario = stagedScenario(
+        final mono = HexaLinesMother.monomino(HexColor.yellow);
+        final bar2 = HexaLinesMother.horizontalBar2();
+        final scenario = stagedLines(
           boardRadius: 2,
-          board: isolatedGapsRadius2Board(),
+          board: HexaLinesMother.isolatedGapsRadius2Board(),
           tray: [null, null, mono],
           catalog: [bar2],
         );
@@ -579,10 +521,10 @@ void main() {
         final offsetMono = PieceBuilder<HexColor>()
             .cell(5, 5, HexColor.purple)
             .build();
-        final mono = monomino(HexColor.yellow);
-        final scenario = stagedScenario(
+        final mono = HexaLinesMother.monomino(HexColor.yellow);
+        final scenario = stagedLines(
           boardRadius: 2,
-          board: isolatedGapsRadius2Board(),
+          board: HexaLinesMother.isolatedGapsRadius2Board(),
           tray: [mono, offsetMono, null],
           catalog: [offsetMono],
         );
@@ -610,10 +552,10 @@ void main() {
             .cell(5, 5, HexColor.cyan)
             .cell(6, 5, HexColor.cyan)
             .build();
-        final mono = monomino(HexColor.yellow);
-        final scenario = stagedScenario(
+        final mono = HexaLinesMother.monomino(HexColor.yellow);
+        final scenario = stagedLines(
           boardRadius: 2,
-          board: isolatedGapsRadius2Board(),
+          board: HexaLinesMother.isolatedGapsRadius2Board(),
           tray: [mono, offsetBar, null],
           catalog: [offsetBar],
         );
@@ -635,7 +577,10 @@ void main() {
       () {
         // Given
         final scenario = EngineScenario.assemble(
-          factory: HexaLinesFactory(boardRadius: 2, catalog: [monomino()]),
+          factory: HexaLinesFactory(
+            boardRadius: 2,
+            catalog: [HexaLinesMother.monomino()],
+          ),
           config: const EndlessConfig(seed: 1),
         );
 

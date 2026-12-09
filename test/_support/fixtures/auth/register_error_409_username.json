@@ -1,0 +1,6 @@
+{
+  "statusCode": 409,
+  "error": "Conflict",
+  "message": "Username already taken",
+  "field": "username"
+}

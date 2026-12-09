@@ -372,4 +372,191 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get titleFooterTagline => 'Tu próximo puzle empieza aquí';
+
+  @override
+  String get signInTitle => 'Iniciar sesión';
+
+  @override
+  String get signInSubtitle =>
+      'Inicia sesión para respaldar y unificar tu progreso entre dispositivos.';
+
+  @override
+  String get identifierLabel => 'Correo o usuario';
+
+  @override
+  String get identifierHint => 'tu@correo.com o JugadorUno';
+
+  @override
+  String get passwordLabel => 'Contraseña';
+
+  @override
+  String get showPasswordTooltip => 'Mostrar contraseña';
+
+  @override
+  String get hidePasswordTooltip => 'Ocultar contraseña';
+
+  @override
+  String get signInAction => 'Iniciar sesión';
+
+  @override
+  String get continueAsGuestAction => 'Continuar como invitado';
+
+  @override
+  String get noAccountPrompt => '¿No tienes una cuenta?';
+
+  @override
+  String get createAccountAction => 'Crear cuenta';
+
+  @override
+  String get validationIdentifierRequired => 'Ingresa tu correo o usuario.';
+
+  @override
+  String get validationPasswordRequired => 'Ingresa tu contraseña.';
+
+  @override
+  String get authLoginValidationError =>
+      'Revisa tu correo, usuario y contraseña e inténtalo de nuevo.';
+
+  @override
+  String get authInvalidCredentialsError =>
+      'Credenciales inválidas. Verifica tu correo, usuario o contraseña e inténtalo de nuevo.';
+
+  @override
+  String get authNetworkUnavailableMessage =>
+      'No se pudo conectar con el servidor. Puedes continuar como invitado sin perder tu progreso local.';
+
+  @override
+  String get authUnexpectedError =>
+      'No se pudo iniciar sesión en este momento. Inténtalo de nuevo.';
+
+  @override
+  String get authBackTooltip => 'Volver';
+
+  @override
+  String get settingsAccountTitle => 'Cuenta';
+
+  @override
+  String get settingsAccountGuestTitle => 'Jugando como invitado';
+
+  @override
+  String get settingsAccountGuestDescription =>
+      'Inicia sesión para vincular tu progreso a tu cuenta.';
+
+  @override
+  String get homeIdentitySignInTooltip => 'Iniciar sesión';
+
+  @override
+  String get homeIdentityAccountTooltip => 'Ajustes de cuenta';
+
+  @override
+  String get createAccountTitle => 'Crear cuenta';
+
+  @override
+  String get createAccountSubtitle =>
+      'Crea una cuenta para respaldar tu progreso y jugar entre dispositivos.';
+
+  @override
+  String get usernameLabel => 'Usuario';
+
+  @override
+  String get usernameHint => 'JugadorUno';
+
+  @override
+  String get emailLabel => 'Correo electrónico';
+
+  @override
+  String get emailHint => 'tu@correo.com';
+
+  @override
+  String get passwordRegisterHelper => 'Mínimo 8 caracteres';
+
+  @override
+  String get alreadyHaveAccountPrompt => '¿Ya tienes una cuenta?';
+
+  @override
+  String get validationUsernameRequired => 'Ingresa un nombre de usuario.';
+
+  @override
+  String get validationEmailRequired => 'Ingresa tu correo electrónico.';
+
+  @override
+  String get validationEmailInvalid => 'Ingresa un correo electrónico válido.';
+
+  @override
+  String get validationPasswordTooShort =>
+      'La contraseña debe tener al menos 8 caracteres.';
+
+  @override
+  String get authDuplicateEmailError =>
+      'Ese correo electrónico ya está registrado. Prueba con otro correo o inicia sesión.';
+
+  @override
+  String get authDuplicateUsernameError =>
+      'Ese nombre de usuario ya está en uso. Elige otro nombre de usuario.';
+
+  @override
+  String get authDuplicateAccountError =>
+      'Ya existe una cuenta con ese correo o nombre de usuario.';
+
+  @override
+  String get authRegisterValidationError =>
+      'Revisa tu usuario, correo y contraseña e inténtalo de nuevo.';
+
+  @override
+  String get authRegisterUnexpectedError =>
+      'No se pudo crear tu cuenta en este momento. Inténtalo de nuevo.';
+
+  @override
+  String registerSuccessMessage(String username) {
+    return '¡Cuenta creada! Bienvenido, $username.';
+  }
+
+  @override
+  String get sessionExpiredTitle => 'Sesión expirada';
+
+  @override
+  String get sessionExpiredMessage =>
+      'Tu sesión expiró. Tu progreso local está a salvo: inicia sesión de nuevo para seguir sincronizando.';
+
+  @override
+  String get dismissAction => 'Descartar';
+
+  @override
+  String get syncNowAction => 'Sincronizar ahora';
+
+  @override
+  String get syncStatusSynced => 'Progreso sincronizado';
+
+  @override
+  String get syncStatusSyncing => 'Sincronizando progreso...';
+
+  @override
+  String get syncStatusPending => 'Progreso pendiente de sincronizar';
+
+  @override
+  String get syncStatusOfflinePending =>
+      'Sin conexión — progreso pendiente de sincronizar';
+
+  @override
+  String get syncStatusOffline =>
+      'Sin conexión — no se pudo conectar con el servidor';
+
+  @override
+  String get syncStatusNotSynced => 'Listo para sincronizar';
+
+  @override
+  String get signOutAction => 'Cerrar sesión';
+
+  @override
+  String get signOutUnsyncedTitle => 'Progreso sin sincronizar';
+
+  @override
+  String get signOutUnsyncedMessage =>
+      'Tienes progreso sin sincronizar que no se pudo subir sin conexión. ¿Cerrar sesión de todas formas? El progreso local de tu cuenta permanecerá en este dispositivo hasta que vuelvas a iniciar sesión.';
+
+  @override
+  String get cancelAction => 'Cancelar';
+
+  @override
+  String get signOutAnywayAction => 'Cerrar sesión igualmente';
 }

@@ -10,6 +10,9 @@ import 'package:hexa/domain/variants/hexa_lines/hexa_lines.dart';
 import 'package:hexa/domain/variants/hexa_merge/hexa_merge.dart';
 import 'package:test/test.dart';
 
+import '../../_support/mothers/hexa_lines_mother.dart';
+import '../../_support/mothers/session_mother.dart';
+
 final class _UnsupportedRandomSnapshot extends RandomSnapshot {
   const _UnsupportedRandomSnapshot();
 }
@@ -27,40 +30,20 @@ void main() {
       mapper = SavedSessionMapper(codecs: codecs);
     });
 
-    SavedSession<LinesState> buildLinesSession() {
-      final rng = SeededRandom(4242);
-      for (var i = 0; i < 6; i++) {
-        rng.nextInt(100);
-      }
-      final state = LinesState(
-        board: HexBoard<HexColor>.hexagon(
-          radius: 4,
+    SavedSession<LinesState> buildLinesSession() => SessionMother.hexaLines(
+          boardRadius: 4,
           cells: <Coord, HexColor>{const Coord(0, 0): HexColor.green},
-        ),
-        tray: <Piece<HexColor>?>[
-          Piece<HexColor>(<Coord, HexColor>{const Coord(0, 0): HexColor.red}),
-          null,
-          Piece<HexColor>(<Coord, HexColor>{
-            const Coord(0, 0): HexColor.blue,
-            const Coord(1, 0): HexColor.blue,
-          }),
-        ],
-        streak: 2,
-      );
-      return SavedSession<LinesState>(
-        gameId: HexaLinesFactory.defaultGameId,
-        seed: 4242,
-        snapshot: GameSnapshot<LinesState>(
-          session: GameSession<LinesState>(
-            state: state,
-            score: const Score(340),
-            status: GameStatus.playing,
-            moveCount: 7,
-          ),
-          rng: rng.snapshot(),
-        ),
-      );
-    }
+          tray: <Piece<HexColor>?>[
+            HexaLinesMother.monomino(HexColor.red),
+            null,
+            HexaLinesMother.horizontalBar2(HexColor.blue),
+          ],
+          streak: 2,
+          seed: 4242,
+          score: 340,
+          moveCount: 7,
+          rngSteps: 6,
+        );
 
     test(
       'should_round_trip_saved_session_with_seeded_random_snapshot_when_mapped_to_row',
@@ -100,27 +83,16 @@ void main() {
       'should_round_trip_saved_session_with_null_rng_when_mapped_to_row',
       () {
         // Given
-        final saved = SavedSession<MergeState<Tile>>(
-          gameId: HexaMergeFactory.defaultGameId,
+        final saved = SessionMother.hexaMerge(
+          boardRadius: 2,
+          cells: <Coord, Tile>{
+            const Coord(0, 0): Tile(8),
+            const Coord(0, -1): Tile(16),
+          },
           seed: 99,
-          snapshot: GameSnapshot<MergeState<Tile>>(
-            session: GameSession<MergeState<Tile>>(
-              state: MergeState<Tile>(
-                board: HexBoard<Tile>.hexagon(
-                  radius: 2,
-                  cells: <Coord, Tile>{
-                    const Coord(0, 0): Tile(8),
-                    const Coord(0, -1): Tile(16),
-                  },
-                ),
-                target: Tile(2048),
-              ),
-              score: const Score(128),
-              status: GameStatus.playing,
-              moveCount: 4,
-            ),
-            rng: null,
-          ),
+          score: 128,
+          moveCount: 4,
+          includeRng: false,
         );
 
         // When
@@ -247,25 +219,21 @@ void main() {
       () {
         // Given
         final validLines = buildLinesSession();
-        const unregisteredSession = SavedSession<String>(
+        final unregisteredSession = SessionMother.savedSession<String>(
           gameId: 'unregistered_variant',
+          state: 'state',
           seed: 1,
-          snapshot: GameSnapshot<String>(
-            session: GameSession<String>(
-              state: 'state',
-              score: Score.zero,
-              status: GameStatus.playing,
-              moveCount: 1,
-            ),
-          ),
+          moveCount: 1,
+          includeRng: false,
         );
-        final unsupportedRngSession = SavedSession<LinesState>(
+        final unsupportedRngSession = SessionMother.savedSession<LinesState>(
           gameId: validLines.gameId,
+          state: validLines.snapshot.session.state,
           seed: validLines.seed,
-          snapshot: GameSnapshot<LinesState>(
-            session: validLines.snapshot.session,
-            rng: const _UnsupportedRandomSnapshot(),
-          ),
+          score: validLines.snapshot.session.score,
+          status: validLines.snapshot.session.status,
+          moveCount: validLines.snapshot.session.moveCount,
+          rng: const _UnsupportedRandomSnapshot(),
         );
 
         // When / Then

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hexa/application/application.dart';
 import 'package:hexa/infrastructure/di/providers.dart';
@@ -7,8 +9,10 @@ import 'package:hexa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Root Flutter application widget configuring Material 3 themes, English and
-/// Spanish localization, and the launch entry flow ([TitleScreen] -> [HomeScreen]).
-final class MainApp extends ConsumerWidget {
+/// Spanish localization, lifecycle-driven background cloud sync retries
+/// (`UC-015`, `UC-016 E1`), and the launch entry flow
+/// ([TitleScreen] -> [HomeScreen]).
+final class MainApp extends ConsumerStatefulWidget {
   static const Locale fallbackLocale = Locale('en');
 
   final Locale? locale;
@@ -17,29 +21,7 @@ final class MainApp extends ConsumerWidget {
   const MainApp({super.key, this.locale, this.themeMode});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final settingsState = ref.watch(settingsControllerProvider);
-    final effectiveThemeMode =
-        themeMode ?? _toFlutterThemeMode(settingsState.preferences.theme);
-    final effectiveLocale =
-        locale ?? _toFlutterLocale(settingsState.preferences.locale);
-
-    return MaterialApp(
-      onGenerateTitle: (context) => AppLocalizations.of(context)!.appTitle,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
-      themeMode: effectiveThemeMode,
-      locale: effectiveLocale,
-      localeListResolutionCallback: resolveLocaleList,
-      localeResolutionCallback: resolveSingleLocale,
-      localizationsDelegates: const [
-        AppLocalizations.delegate,
-        ...GlobalMaterialLocalizations.delegates,
-      ],
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: const HomeEntryScreen(),
-    );
-  }
+  ConsumerState<MainApp> createState() => _MainAppState();
 
   /// Resolves the device's preferred locale list against [supportedLocales],
   /// falling back to English (`en`) when no preferred locale is supported
@@ -89,6 +71,57 @@ final class MainApp extends ConsumerWidget {
       }
     }
     return null;
+  }
+}
+
+final class _MainAppState extends ConsumerState<MainApp>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(ref.read(syncCoordinatorProvider).onAppResumed());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Trigger startup AuthSession restoration (UC-015) and bind connectivity
+    // monitoring eagerly without blocking TitleScreen rendering.
+    ref.watch(authControllerProvider);
+    ref.watch(syncCoordinatorProvider);
+    final settingsState = ref.watch(settingsControllerProvider);
+    final effectiveThemeMode =
+        widget.themeMode ?? _toFlutterThemeMode(settingsState.preferences.theme);
+    final effectiveLocale =
+        widget.locale ?? _toFlutterLocale(settingsState.preferences.locale);
+
+    return MaterialApp(
+      onGenerateTitle: (context) => AppLocalizations.of(context)!.appTitle,
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      themeMode: effectiveThemeMode,
+      locale: effectiveLocale,
+      localeListResolutionCallback: MainApp.resolveLocaleList,
+      localeResolutionCallback: MainApp.resolveSingleLocale,
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: const HomeEntryScreen(),
+    );
   }
 
   ThemeMode _toFlutterThemeMode(ThemePreference preference) {
