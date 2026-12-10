@@ -1,0 +1,9 @@
+{
+  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.admin.signature",
+  "account": {
+    "id": "acc_admin_01",
+    "username": "HexAdmin",
+    "email": "admin@example.com",
+    "role": "ADMIN"
+  }
+}

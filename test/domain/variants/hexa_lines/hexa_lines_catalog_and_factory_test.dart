@@ -7,13 +7,13 @@ import '../../../_support/builders/board_builder.dart';
 void main() {
   group('defaultHexaLinesCatalog', () {
     test(
-      'should_expose_29_unmodifiable_1_to_5_cell_pieces_anchored_at_origin_when_inspected',
+      'should_expose_13_unmodifiable_1_to_5_cell_pieces_anchored_at_origin_when_inspected',
       () {
         // Given / When
         final catalog = defaultHexaLinesCatalog;
 
         // Then
-        expect(catalog, hasLength(29));
+        expect(catalog, hasLength(13));
         expect(() => catalog.add(catalog.first), throwsUnsupportedError);
         for (final piece in catalog) {
           expect(piece.cellCount, inInclusiveRange(1, 5));
@@ -27,11 +27,23 @@ void main() {
     );
 
     test(
-      'should_contain_only_connected_and_translation_distinct_polyhexes_when_validated',
+      'should_contain_only_connected_and_rotation_distinct_polyhexes_when_validated',
       () {
         // Given
         const topology = HexTopology();
-        final canonicalShapes = <String>{};
+        final canonicalRotationClasses = <String>{};
+
+        String translationSignature(Iterable<Coord> coords) {
+          final sorted = coords.toList()
+            ..sort((a, b) {
+              final byQ = a.q.compareTo(b.q);
+              return byQ != 0 ? byQ : a.r.compareTo(b.r);
+            });
+          final anchor = sorted.first;
+          return [
+            for (final c in sorted) '${c.q - anchor.q},${c.r - anchor.r}',
+          ].join(';');
+        }
 
         // When / Then
         for (final piece in defaultHexaLinesCatalog) {
@@ -49,18 +61,18 @@ void main() {
           }
           expect(visited, equals(coords));
 
-          final sorted = coords.toList()
-            ..sort((a, b) {
-              final byQ = a.q.compareTo(b.q);
-              return byQ != 0 ? byQ : a.r.compareTo(b.r);
-            });
-          final anchor = sorted.first;
-          final signature = [
-            for (final c in sorted) '${c.q - anchor.q},${c.r - anchor.r}',
-          ].join(';');
-          expect(canonicalShapes.add(signature), isTrue);
+          final rotationSignatures = [
+            for (var step = 0; step < topology.rotationSteps; step++)
+              translationSignature(
+                piece.rotate(step, topology).cells.keys,
+              ),
+          ]..sort();
+          expect(
+            canonicalRotationClasses.add(rotationSignatures.first),
+            isTrue,
+          );
         }
-        expect(canonicalShapes, hasLength(29));
+        expect(canonicalRotationClasses, hasLength(13));
       },
     );
   });

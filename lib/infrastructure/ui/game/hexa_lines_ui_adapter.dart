@@ -11,6 +11,7 @@ import 'package:hexa/infrastructure/ui/widgets/hex_board.dart';
 import 'package:hexa/infrastructure/ui/widgets/hex_geometry.dart';
 import 'package:hexa/infrastructure/ui/widgets/hex_piece_preview.dart';
 import 'package:hexa/infrastructure/ui/widgets/hud_metric_column.dart';
+import 'package:hexa/infrastructure/ui/widgets/piece_rotate_bar.dart';
 import 'package:hexa/infrastructure/ui/widgets/variant_hex_emblem.dart';
 import 'package:hexa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,7 +21,7 @@ import 'variant_ui_adapter.dart';
 /// Strongly-typed session controller bridging the generic [GameViewModel] for
 /// `hexa_lines` to the shared [GameScreen] shell (`ADR-0008`).
 final class HexaLinesSessionController implements IGameSessionController {
-  final GameViewModel<HexColor, PlacePiece, LinesState, HexaLinesBoardView>
+  final GameViewModel<HexColor, LinesMove, LinesState, HexaLinesBoardView>
   viewModel;
   final IAudioService? audioService;
   final Map<
@@ -92,6 +93,14 @@ final class HexaLinesSessionController implements IGameSessionController {
   Future<void> submitPlacePiece(int slotIndex, Coord origin) async {
     await viewModel.submitMove(
       PlacePiece(slotIndex: slotIndex, origin: origin),
+    );
+  }
+
+  /// Submits a [RotatePiece] move for [slotIndex] by [steps] × 60° (positive =
+  /// clockwise).
+  Future<void> rotatePiece(int slotIndex, int steps) async {
+    await viewModel.submitMove(
+      RotatePiece(slotIndex: slotIndex, steps: steps),
     );
   }
 
@@ -196,14 +205,14 @@ final class HexaLinesUiAdapter extends IVariantUiAdapter {
     final persistSessionUseCase = ref.read(persistSessionUseCaseProvider);
     final audioService = ref.read(audioServiceProvider);
     final startGameUseCase =
-        createStartGameUseCase<HexColor, PlacePiece, LinesState>(ref);
+        createStartGameUseCase<HexColor, LinesMove, LinesState>(ref);
     final submitMoveUseCase =
-        SubmitMoveUseCase<HexColor, PlacePiece, LinesState>(
+        SubmitMoveUseCase<HexColor, LinesMove, LinesState>(
           recordGameResultUseCase: ref.read(recordGameResultUseCaseProvider),
           persistSessionUseCase: persistSessionUseCase,
         );
     final viewModel =
-        GameViewModel<HexColor, PlacePiece, LinesState, HexaLinesBoardView>(
+        GameViewModel<HexColor, LinesMove, LinesState, HexaLinesBoardView>(
           gameId: _factory.gameId,
           factory: _factory,
           startGameUseCase: startGameUseCase,
@@ -483,12 +492,18 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea>
     widget.controller.completeResolution();
   }
 
+  bool get _isInputLocked =>
+      widget.state.isResolving ||
+      widget.state.isPaused ||
+      widget.state.isLoading ||
+      widget.state.status != GameStatus.playing;
+
   void _playCue(SoundCue cue) {
     unawaited(widget.audioService?.playSafely(cue));
   }
 
   void _onTraySlotTap(int index) {
-    if (widget.state.isResolving || widget.state.isPaused) {
+    if (_isInputLocked) {
       return;
     }
     if (index < 0 || index >= widget.boardView.tray.length) {
@@ -497,17 +512,26 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea>
     if (widget.boardView.tray[index] == null) {
       return;
     }
-    final willSelect = _selectedSlot != index;
-    setState(() {
-      _selectedSlot = willSelect ? index : null;
-    });
-    if (willSelect) {
+    if (_selectedSlot != index) {
+      setState(() {
+        _selectedSlot = index;
+      });
       _playCue(HexaLinesSoundCues.piecePickup);
+      return;
     }
+    unawaited(widget.controller.rotatePiece(index, 1));
+  }
+
+  void _rotateSelected(int steps) {
+    final selected = _selectedSlot;
+    if (_isInputLocked || selected == null) {
+      return;
+    }
+    unawaited(widget.controller.rotatePiece(selected, steps));
   }
 
   void _onTrayPanStart(int index, DragStartDetails details) {
-    if (widget.state.isResolving || widget.state.isPaused) {
+    if (_isInputLocked) {
       return;
     }
     if (index < 0 || index >= widget.boardView.tray.length) {
@@ -518,14 +542,14 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea>
     }
     setState(() {
       _cancelSnapBack();
-      _selectedSlot = null;
+      _selectedSlot = index;
       _updateDragState(index, details.globalPosition);
     });
     _playCue(HexaLinesSoundCues.piecePickup);
   }
 
   void _onTrayPanUpdate(int index, DragUpdateDetails details) {
-    if (widget.state.isResolving || widget.state.isPaused) {
+    if (_isInputLocked) {
       if (_draggingSlot != null) {
         setState(_resetDragFields);
       }
@@ -628,7 +652,7 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea>
   }
 
   void _onBoardCellTap(Coord coord) {
-    if (widget.state.isResolving || widget.state.isPaused) {
+    if (_isInputLocked) {
       return;
     }
     final slotIndex = _selectedSlot;
@@ -808,13 +832,20 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea>
               ),
             );
 
+            final canRotate =
+                !_isInputLocked &&
+                _selectedSlot != null &&
+                _selectedSlot! >= 0 &&
+                _selectedSlot! < boardView.tray.length &&
+                boardView.tray[_selectedSlot!] != null;
+
             final trayPanel = _HexaLinesTray(
               label: l10n.trayLabel,
               tray: boardView.tray,
               slotKeys: _traySlotKeys,
               selectedSlot: _selectedSlot,
               draggingSlot: _draggingSlot ?? _snapBackSlot,
-              isInputLocked: widget.state.isResolving || widget.state.isPaused,
+              isInputLocked: _isInputLocked,
               onSlotTap: _onTraySlotTap,
               onSlotPanStart: _onTrayPanStart,
               onSlotPanUpdate: _onTrayPanUpdate,
@@ -822,6 +853,17 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea>
               onSlotPanCancel: _onTrayPanCancel,
               palette: palette,
               vertical: isWide,
+            );
+
+            final rotateBar = PieceRotateBar(
+              rotateLeftKey: const Key('hexa_lines_rotate_ccw_button'),
+              rotateRightKey: const Key('hexa_lines_rotate_cw_button'),
+              rotateLeftLabel: l10n.rotateLeftAction,
+              rotateRightLabel: l10n.rotateRightAction,
+              rotateLeftTooltip: l10n.rotateCounterClockwiseTooltip,
+              rotateRightTooltip: l10n.rotateClockwiseTooltip,
+              onRotateLeft: canRotate ? () => _rotateSelected(-1) : null,
+              onRotateRight: canRotate ? () => _rotateSelected(1) : null,
             );
 
             if (isWide) {
@@ -833,7 +875,7 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea>
                     Expanded(flex: 3, child: boardWidget),
                     const SizedBox(width: 20),
                     SizedBox(
-                      width: 260,
+                      width: 280,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -842,6 +884,8 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea>
                             const SizedBox(height: 12),
                           ],
                           Expanded(child: trayPanel),
+                          const SizedBox(height: 12),
+                          rotateBar,
                         ],
                       ),
                     ),
@@ -861,7 +905,9 @@ final class _HexaLinesPlayAreaState extends State<_HexaLinesPlayArea>
                     widget.actionBar!,
                   ],
                   const SizedBox(height: 10),
-                  SizedBox(height: 132, child: trayPanel),
+                  SizedBox(height: 112, child: trayPanel),
+                  const SizedBox(height: 10),
+                  rotateBar,
                 ],
               ),
             );

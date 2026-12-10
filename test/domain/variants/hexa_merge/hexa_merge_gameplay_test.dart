@@ -3,10 +3,11 @@ import 'package:hexa/domain/variants/hexa_merge/hexa_merge.dart';
 import 'package:test/test.dart';
 
 import '../../../_support/builders/board_builder.dart';
+import '../../../_support/mothers/hexa_merge_mother.dart';
 import '../../../_support/scenarios/engine_scenario.dart';
 
 void main() {
-  EngineScenario<Tile, Slide, MergeState<Tile>> stagedScenario({
+  EngineScenario<Tile, Slide, MergeState<Tile>> stagedMerge({
     required HexBoard<Tile> board,
     int boardRadius = 2,
     Tile? targetTile,
@@ -18,7 +19,7 @@ void main() {
     int seed = 1,
   }) {
     final target = targetTile ?? Tile(2048);
-    final scenario = EngineScenario.assemble(
+    return EngineScenario.staged(
       factory: HexaMergeFactory(
         boardRadius: boardRadius,
         targetTile: target,
@@ -26,17 +27,11 @@ void main() {
         undoLimit: undoLimit,
         scoringPolicy: scoringPolicy,
       ),
-      config: EndlessConfig(seed: seed),
+      state: HexaMergeMother.state(board: board, target: target),
+      score: score,
+      moveCount: moveCount,
+      seed: seed,
     );
-    scenario.engine.restore(
-      GameSession<MergeState<Tile>>(
-        state: MergeState<Tile>(board: board, target: target),
-        score: score,
-        status: GameStatus.playing,
-        moveCount: moveCount,
-      ),
-    );
-    return scenario;
   }
 
   group('Hexa Merge — session initialization & six-direction sliding', () {
@@ -114,10 +109,10 @@ void main() {
         for (final entry in expectedEdge.entries) {
           final direction = entry.key;
           final destination = entry.value;
-          final board = BoardBuilder.hex<Tile>(
-            radius: 2,
-          ).withCell(const Coord(0, 0), Tile(8)).buildHex();
-          final scenario = stagedScenario(board: board, seed: 11);
+          final board = HexaMergeMother.boardWithCells({
+            const Coord(0, 0): Tile(8),
+          });
+          final scenario = stagedMerge(board: board, seed: 11);
 
           // When
           final result = scenario.play(Slide(direction));
@@ -163,12 +158,12 @@ void main() {
       () {
         // Given — line r=0 has tiles at (-2,0)=2, (0,0)=4, (2,0)=8 with gaps at
         // (-1,0) and (1,0). Sliding East compacts to (0,0)=2, (1,0)=4, (2,0)=8.
-        final board = BoardBuilder.hex<Tile>(radius: 2).withCells({
+        final board = HexaMergeMother.boardWithCells({
           const Coord(-2, 0): Tile(2),
           const Coord(0, 0): Tile(4),
           const Coord(2, 0): Tile(8),
-        }).buildHex();
-        final scenario = stagedScenario(board: board, seed: 5);
+        });
+        final scenario = stagedMerge(board: board, seed: 5);
 
         // When
         final result = scenario.play(const Slide(HexDirection.e));
@@ -253,12 +248,12 @@ void main() {
         // Given — line r=0: (2,0)=2, (1,0)=2, (0,0)=4. Sliding East should merge
         // (2,0)+(1,0) into (2,0)=4 and slide (0,0)=4 to (1,0)=4 without chaining
         // into 8.
-        final board = BoardBuilder.hex<Tile>(radius: 2).withCells({
+        final board = HexaMergeMother.boardWithCells({
           const Coord(2, 0): Tile(2),
           const Coord(1, 0): Tile(2),
           const Coord(0, 0): Tile(4),
-        }).buildHex();
-        final scenario = stagedScenario(board: board, seed: 3);
+        });
+        final scenario = stagedMerge(board: board, seed: 3);
 
         // When
         final result = scenario.play(const Slide(HexDirection.e));
@@ -305,12 +300,12 @@ void main() {
       () {
         // Given — line r=0: (1,0)=2, (0,0)=2, (-1,0)=2 with leading edge (2,0)
         // empty, so both merged sources also shift into (2,0).
-        final board = BoardBuilder.hex<Tile>(radius: 2).withCells({
+        final board = HexaMergeMother.boardWithCells({
           const Coord(1, 0): Tile(2),
           const Coord(0, 0): Tile(2),
           const Coord(-1, 0): Tile(2),
-        }).buildHex();
-        final scenario = stagedScenario(board: board, seed: 8);
+        });
+        final scenario = stagedMerge(board: board, seed: 8);
 
         // When
         final result = scenario.play(const Slide(HexDirection.e));
@@ -362,13 +357,13 @@ void main() {
       () {
         // Given — line r=0: (-2,0)=2, (-1,0)=2, (0,0)=2, (1,0)=2. Sliding West
         // merges (-2,0)+(-1,0)->(-2,0)=4 and (0,0)+(1,0)->(-1,0)=4.
-        final board = BoardBuilder.hex<Tile>(radius: 2).withCells({
+        final board = HexaMergeMother.boardWithCells({
           const Coord(-2, 0): Tile(2),
           const Coord(-1, 0): Tile(2),
           const Coord(0, 0): Tile(2),
           const Coord(1, 0): Tile(2),
-        }).buildHex();
-        final scenario = stagedScenario(board: board, seed: 14);
+        });
+        final scenario = stagedMerge(board: board, seed: 14);
 
         // When
         final result = scenario.play(const Slide(HexDirection.w));
@@ -402,13 +397,13 @@ void main() {
       'should_resolve_simultaneous_multi_line_merges_and_sum_all_merged_values_when_sliding',
       () {
         // Given — two parallel r-lines: r=-1 has 4+4, r=1 has 8+8.
-        final board = BoardBuilder.hex<Tile>(radius: 2).withCells({
+        final board = HexaMergeMother.boardWithCells({
           const Coord(1, -1): Tile(4),
           const Coord(2, -1): Tile(4),
           const Coord(-2, 1): Tile(8),
           const Coord(-1, 1): Tile(8),
-        }).buildHex();
-        final scenario = stagedScenario(board: board, seed: 17);
+        });
+        final scenario = stagedMerge(board: board, seed: 17);
 
         // When
         final result = scenario.play(const Slide(HexDirection.e));
@@ -426,11 +421,11 @@ void main() {
       'should_scale_turn_score_when_composed_with_bonus_multiplier_decorator',
       () {
         // Given
-        final board = BoardBuilder.hex<Tile>(radius: 2).withCells({
+        final board = HexaMergeMother.boardWithCells({
           const Coord(1, 0): Tile(16),
           const Coord(2, 0): Tile(16),
-        }).buildHex();
-        final scenario = stagedScenario(
+        });
+        final scenario = stagedMerge(
           board: board,
           scoringPolicy: BonusMultiplierDecorator<MergeState<Tile>>(
             inner: const HexaMergeScoringPolicy(),
@@ -453,29 +448,20 @@ void main() {
       () {
         // Given — make one valid move first so undo history is populated, then
         // stage a board packed against the East edge with unequal tiles.
-        final scenario = stagedScenario(
-          board: BoardBuilder.hex<Tile>(radius: 2).withCells({
-            const Coord(0, 0): Tile(2),
-          }).buildHex(),
+        final scenario = stagedMerge(
+          board: HexaMergeMother.boardWithCells({const Coord(0, 0): Tile(2)}),
           seed: 4,
         );
         expect(scenario.play(const Slide(HexDirection.w)).accepted, isTrue);
         expect(scenario.undoable!.canUndo, isTrue);
 
         // Stage a board where East is a no-op: (2,0)=2, (1,0)=4.
-        scenario.engine.restore(
-          GameSession<MergeState<Tile>>(
-            state: MergeState<Tile>(
-              board: BoardBuilder.hex<Tile>(radius: 2).withCells({
-                const Coord(2, 0): Tile(2),
-                const Coord(1, 0): Tile(4),
-              }).buildHex(),
-              target: Tile(2048),
-            ),
-            score: const Score(12),
-            status: GameStatus.playing,
-            moveCount: 3,
+        scenario.stage(
+          state: HexaMergeMother.state(
+            cells: {const Coord(2, 0): Tile(2), const Coord(1, 0): Tile(4)},
           ),
+          score: const Score(12),
+          moveCount: 3,
         );
         final snapshotBefore = scenario.session;
         final eventsBefore = scenario.events.length;
@@ -547,11 +533,11 @@ void main() {
       'should_declare_victory_skip_spawn_and_lock_terminal_phase_when_merge_reaches_target_tile',
       () {
         // Given — target 2048; two 1024 tiles ready to merge East.
-        final board = BoardBuilder.hex<Tile>(radius: 2).withCells({
+        final board = HexaMergeMother.boardWithCells({
           const Coord(1, 0): Tile(1024),
           const Coord(2, 0): Tile(1024),
-        }).buildHex();
-        final scenario = stagedScenario(
+        });
+        final scenario = stagedMerge(
           board: board,
           targetTile: Tile(2048),
           seed: 9,
@@ -587,24 +573,15 @@ void main() {
       () {
         // Given — completely full, deadlocked radius-1 board containing Tile(16)
         // when target is Tile(8) (exceeds target and has zero legal slides).
-        final fullDeadlockedWithTarget = BoardBuilder.hex<Tile>(radius: 1)
-            .withCells({
-              const Coord(0, 0): Tile(16),
-              const Coord(1, 0): Tile(2),
-              const Coord(0, 1): Tile(4),
-              const Coord(-1, 1): Tile(8),
-              const Coord(-1, 0): Tile(32),
-              const Coord(0, -1): Tile(64),
-              const Coord(1, -1): Tile(128),
-            })
-            .buildHex();
+        final fullDeadlockedWithTarget =
+            HexaMergeMother.fullDeadlockedRadius1Board(highTile: 16);
         final rules = HexaMergeFactory(targetTile: Tile(8)).createRules(
           SeededRandom(1),
         );
 
         // When
         final status = rules.evaluate(
-          MergeState<Tile>(
+          HexaMergeMother.state(
             board: fullDeadlockedWithTarget,
             target: Tile(8),
           ),
@@ -620,17 +597,8 @@ void main() {
       () {
         // Given — full radius-1 board (7/7 cells) where only (0,0)=2 and (1,0)=2
         // are adjacent and equal.
-        final fullMergeable = BoardBuilder.hex<Tile>(radius: 1).withCells({
-          const Coord(0, 0): Tile(2),
-          const Coord(1, 0): Tile(2),
-          const Coord(0, 1): Tile(4),
-          const Coord(-1, 1): Tile(8),
-          const Coord(-1, 0): Tile(16),
-          const Coord(0, -1): Tile(32),
-          const Coord(1, -1): Tile(64),
-        }).buildHex();
-        final scenario = stagedScenario(
-          board: fullMergeable,
+        final scenario = stagedMerge(
+          board: HexaMergeMother.fullMergeableRadius1Board(),
           boardRadius: 1,
           fourSpawnPercent: 0,
           seed: 2,
@@ -657,16 +625,8 @@ void main() {
         // Sliding East shifts (-1,0)=4 to (0,0), leaving (-1,0) as the sole empty
         // cell; fourSpawnPercent=0 deterministically spawns Tile(2) at (-1,0),
         // yielding 7 distinct tiles {2,4,8,16,32,64,128} with zero legal moves.
-        final almostDeadlocked = BoardBuilder.hex<Tile>(radius: 1).withCells({
-          const Coord(1, 0): Tile(8),
-          const Coord(0, 1): Tile(16),
-          const Coord(-1, 1): Tile(32),
-          const Coord(-1, 0): Tile(4),
-          const Coord(0, -1): Tile(64),
-          const Coord(1, -1): Tile(128),
-        }).buildHex();
-        final scenario = stagedScenario(
-          board: almostDeadlocked,
+        final scenario = stagedMerge(
+          board: HexaMergeMother.almostDeadlockedRadius1Board(),
           boardRadius: 1,
           fourSpawnPercent: 0,
           seed: 1,
@@ -694,10 +654,8 @@ void main() {
       'should_evaluate_empty_board_as_lost_and_reject_all_slides_when_board_has_no_tiles',
       () {
         // Given
-        final emptyBoard = BoardBuilder.hex<Tile>(radius: 2).buildHex();
-        final emptyState = MergeState<Tile>(
-          board: emptyBoard,
-          target: Tile(2048),
+        final emptyState = HexaMergeMother.state(
+          board: HexaMergeMother.emptyBoard(radius: 2),
         );
         final rules = HexaMergeFactory().createRules(SeededRandom(1));
 
@@ -721,10 +679,8 @@ void main() {
       'should_reject_moves_and_undo_while_paused_and_accept_when_resumed',
       () {
         // Given
-        final scenario = stagedScenario(
-          board: BoardBuilder.hex<Tile>(radius: 2).withCells({
-            const Coord(0, 0): Tile(2),
-          }).buildHex(),
+        final scenario = stagedMerge(
+          board: HexaMergeMother.boardWithCells({const Coord(0, 0): Tile(2)}),
           seed: 12,
         );
         expect(scenario.play(const Slide(HexDirection.e)).accepted, isTrue);
@@ -752,11 +708,11 @@ void main() {
       'should_restore_prior_state_and_rng_snapshot_for_identical_replay_when_undo_is_called',
       () {
         // Given
-        final scenario = stagedScenario(
-          board: BoardBuilder.hex<Tile>(radius: 2).withCells({
+        final scenario = stagedMerge(
+          board: HexaMergeMother.boardWithCells({
             const Coord(1, 0): Tile(2),
             const Coord(2, 0): Tile(2),
-          }).buildHex(),
+          }),
           seed: 77,
         );
         final beforeTurn = scenario.session;
@@ -802,13 +758,10 @@ void main() {
       'should_enforce_undo_limit_of_one_when_two_consecutive_moves_are_played',
       () {
         // Given
-        final scenario = stagedScenario(
-          board: BoardBuilder.hex<Tile>(radius: 2).withCells({
-            const Coord(0, 0): Tile(2),
-          }).buildHex(),
+        final scenario = stagedMerge(
+          board: HexaMergeMother.boardWithCells({const Coord(0, 0): Tile(2)}),
           seed: 21,
         );
-
         // When — two consecutive valid moves followed by two undo attempts
         final firstMove = scenario.play(const Slide(HexDirection.e));
         final sessionAfterMove1 = scenario.session;
@@ -833,11 +786,11 @@ void main() {
       'should_restore_post_move_state_with_spawned_tile_when_redo_follows_undo',
       () {
         // Given — a slide that merges and spawns, then undone
-        final scenario = stagedScenario(
-          board: BoardBuilder.hex<Tile>(radius: 2).withCells({
+        final scenario = stagedMerge(
+          board: HexaMergeMother.boardWithCells({
             const Coord(1, 0): Tile(2),
             const Coord(2, 0): Tile(2),
-          }).buildHex(),
+          }),
           seed: 77,
         );
         scenario.play(const Slide(HexDirection.e));
@@ -862,10 +815,8 @@ void main() {
       'should_clear_redo_when_a_new_slide_is_played_after_undo',
       () {
         // Given
-        final scenario = stagedScenario(
-          board: BoardBuilder.hex<Tile>(radius: 2).withCells({
-            const Coord(0, 0): Tile(2),
-          }).buildHex(),
+        final scenario = stagedMerge(
+          board: HexaMergeMother.boardWithCells({const Coord(0, 0): Tile(2)}),
           seed: 21,
         );
         scenario.play(const Slide(HexDirection.e));

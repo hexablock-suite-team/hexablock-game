@@ -10,13 +10,14 @@ import '../../topology/line.dart';
 import '../../topology/piece.dart';
 import 'hex_color.dart';
 import 'hexa_lines_events.dart';
+import 'lines_move.dart';
 import 'lines_state.dart';
-import 'place_piece.dart';
 
-/// Rule strategy implementing Hexa Lines placement, simultaneous multi-axis
-/// line clearing, tray replenishment, and defeat evaluation.
+/// Rule strategy implementing Hexa Lines placement, 60-degree tray piece
+/// rotation, simultaneous multi-axis line clearing, tray replenishment, and
+/// rotation-aware defeat evaluation.
 final class HexaLinesRules
-    implements IGameRules<HexColor, PlacePiece, LinesState> {
+    implements IGameRules<HexColor, LinesMove, LinesState> {
   final IPieceSource<Piece<HexColor>> pieceSource;
   final int traySize;
 
@@ -31,7 +32,7 @@ final class HexaLinesRules
   }
 
   @override
-  ValidationResult validate(LinesState state, PlacePiece move) {
+  ValidationResult validate(LinesState state, LinesMove move) {
     if (move.slotIndex < 0 || move.slotIndex >= state.tray.length) {
       return const ValidationResult.rejected(Rejection.invalidMove);
     }
@@ -39,14 +40,26 @@ final class HexaLinesRules
     if (piece == null) {
       return const ValidationResult.rejected(Rejection.invalidMove);
     }
-    if (!state.board.canPlace(piece, move.origin)) {
-      return const ValidationResult.rejected(Rejection.invalidMove);
-    }
-    return const ValidationResult.valid();
+    return switch (move) {
+      PlacePiece() =>
+        state.board.canPlace(piece, move.origin)
+            ? const ValidationResult.valid()
+            : const ValidationResult.rejected(Rejection.invalidMove),
+      RotatePiece() =>
+        _normalisedSteps(state, move) == 0
+            ? const ValidationResult.rejected(Rejection.invalidMove)
+            : const ValidationResult.valid(),
+    };
   }
 
   @override
-  Transition<LinesState> apply(LinesState state, PlacePiece move) {
+  Transition<LinesState> apply(LinesState state, LinesMove move) =>
+      switch (move) {
+        PlacePiece() => _place(state, move),
+        RotatePiece() => _rotate(state, move),
+      };
+
+  Transition<LinesState> _place(LinesState state, PlacePiece move) {
     final piece = state.tray[move.slotIndex]!;
     final nextBoard = state.board.place(piece, move.origin);
     final nextTray = List<Piece<HexColor>?>.of(state.tray)
@@ -68,6 +81,40 @@ final class HexaLinesRules
       ],
     );
   }
+
+  Transition<LinesState> _rotate(LinesState state, RotatePiece move) {
+    final steps = _normalisedSteps(state, move);
+    final rotated = state.tray[move.slotIndex]!.rotate(
+      steps,
+      state.board.topology,
+    );
+    final nextTray = List<Piece<HexColor>?>.of(state.tray)
+      ..[move.slotIndex] = rotated;
+
+    return Transition<LinesState>(
+      state: LinesState(
+        board: state.board,
+        tray: nextTray,
+        streak: state.streak,
+      ),
+      events: [
+        PieceRotated(
+          slotIndex: move.slotIndex,
+          steps: _shortestSignedSteps(state, steps),
+        ),
+      ],
+    );
+  }
+
+  /// Maps normalised [steps] (`1..n-1`) to the equivalent signed turn of
+  /// smallest magnitude, e.g. `5 → -1`, `4 → -2`; a half turn stays positive.
+  static int _shortestSignedSteps(LinesState state, int steps) {
+    final full = state.board.topology.rotationSteps;
+    return steps * 2 > full ? steps - full : steps;
+  }
+
+  static int _normalisedSteps(LinesState state, RotatePiece move) =>
+      move.steps % state.board.topology.rotationSteps;
 
   @override
   Transition<LinesState>? resolveStep(LinesState state) {
@@ -120,14 +167,31 @@ final class HexaLinesRules
     ];
     for (final piece in state.tray) {
       if (piece == null) continue;
-      final referenceOffset = piece.cells.keys.first;
-      for (final emptyCoord in emptyCoords) {
-        if (state.board.canPlace(piece, emptyCoord - referenceOffset)) {
-          return GameStatus.playing;
-        }
+      if (_canPlaceAnyRotation(state.board, piece, emptyCoords)) {
+        return GameStatus.playing;
       }
     }
     return GameStatus.lost;
+  }
+
+  bool _canPlaceAnyRotation(
+    HexBoard<HexColor> board,
+    Piece<HexColor> piece,
+    List<Coord> emptyCoords,
+  ) {
+    final rotationSteps = board.topology.rotationSteps;
+    for (var steps = 0; steps < rotationSteps; steps++) {
+      final candidate = steps == 0
+          ? piece
+          : piece.rotate(steps, board.topology);
+      final referenceOffset = candidate.cells.keys.first;
+      for (final emptyCoord in emptyCoords) {
+        if (board.canPlace(candidate, emptyCoord - referenceOffset)) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   List<Line> _completedLines(HexBoard<HexColor> board) => [

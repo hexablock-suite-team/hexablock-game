@@ -24,6 +24,11 @@ final class FakeSavedSessionRepository implements ISavedSessionRepository {
   Map<String, SavedSession<Object?>> get snapshot =>
       Map<String, SavedSession<Object?>>.unmodifiable(_store);
 
+  /// Seeds an initial [savedSession] without incrementing [saveCount].
+  void seed(SavedSession<Object?> savedSession) {
+    _store[savedSession.gameId] = savedSession;
+  }
+
   @override
   Future<SavedSession<TState>?> load<TState>(String gameId) async {
     if (readError != null) {

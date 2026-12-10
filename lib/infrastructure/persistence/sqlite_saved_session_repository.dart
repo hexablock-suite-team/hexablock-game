@@ -7,8 +7,9 @@ import 'package:sqflite/sqflite.dart';
 import 'app_database.dart';
 
 /// Thin SQLite implementation of [ISavedSessionRepository] backed by
-/// [AppDatabase], [SavedSessionMapper], and [SessionStateCodecRegistry]
-/// (`C-002`, `UC-003 A1`, `UC-015 E1`, `ADR-0009`).
+/// [AppDatabase], [SavedSessionMapper], and [SessionStateCodecRegistry],
+/// dynamically scoped to the active **Profile** (`C-002`, `UC-003 A1`,
+/// `UC-015 E1`, `ADR-0009`, `ADR-0012`).
 ///
 /// Unregistered `gameId`s degrade safely (`save` is a no-op, `load` returns
 /// `null`, `hasSavedSession` returns `false`). Corrupt or schema-mismatched
@@ -17,16 +18,19 @@ import 'app_database.dart';
 final class SqliteSavedSessionRepository implements ISavedSessionRepository {
   final AppDatabase _database;
   final SavedSessionMapper _mapper;
-  final String _profileId;
+  final String Function() _activeProfileId;
   final DateTime Function() _nowUtc;
 
   SqliteSavedSessionRepository({
     required this._database,
     required SessionStateCodecRegistry codecs,
-    this._profileId = PersistenceSchema.defaultProfileId,
+    String Function()? activeProfileId,
     DateTime Function()? nowUtc,
   }) : _mapper = SavedSessionMapper(codecs: codecs),
+       _activeProfileId = activeProfileId ?? _defaultProfileId,
        _nowUtc = nowUtc ?? _defaultNowUtc;
+
+  static String _defaultProfileId() => PersistenceSchema.defaultProfileId;
 
   static DateTime _defaultNowUtc() => DateTime.now().toUtc();
 
@@ -42,7 +46,7 @@ final class SqliteSavedSessionRepository implements ISavedSessionRepository {
       where:
           '${SavedSessionsTable.colProfileId} = ? AND '
           '${SavedSessionsTable.colGameId} = ?',
-      whereArgs: <Object?>[_profileId, gameId],
+      whereArgs: <Object?>[_activeProfileId(), gameId],
       limit: 1,
     );
     return rows.isNotEmpty;
@@ -55,7 +59,7 @@ final class SqliteSavedSessionRepository implements ISavedSessionRepository {
     }
     final row = _mapper.toRow<TState>(
       savedSession,
-      profileId: _profileId,
+      profileId: _activeProfileId(),
       updatedAtMs: _nowUtc().millisecondsSinceEpoch,
     );
     final db = await _database.open();
@@ -77,7 +81,7 @@ final class SqliteSavedSessionRepository implements ISavedSessionRepository {
       where:
           '${SavedSessionsTable.colProfileId} = ? AND '
           '${SavedSessionsTable.colGameId} = ?',
-      whereArgs: <Object?>[_profileId, gameId],
+      whereArgs: <Object?>[_activeProfileId(), gameId],
       limit: 1,
     );
     if (rows.isEmpty) {
@@ -99,7 +103,7 @@ final class SqliteSavedSessionRepository implements ISavedSessionRepository {
       where:
           '${SavedSessionsTable.colProfileId} = ? AND '
           '${SavedSessionsTable.colGameId} = ?',
-      whereArgs: <Object?>[_profileId, gameId],
+      whereArgs: <Object?>[_activeProfileId(), gameId],
     );
   }
 }

@@ -7,6 +7,7 @@ import '../../_support/fakes/fake_level_catalog_repository.dart';
 import '../../_support/fakes/fake_progress_repository.dart';
 import '../../_support/fakes/in_memory_level_document_source.dart';
 import '../../_support/fixtures/fit_level_document.dart';
+import '../../_support/mothers/progress_mother.dart';
 
 const _game = 'level_game';
 
@@ -22,12 +23,7 @@ LevelListViewModel _viewModel({
   findLevel: FindLevelUseCase(catalogRepository: catalog),
 );
 
-LevelRecord _record(int stars) => LevelRecord(
-  stars: stars,
-  bestScore: 100,
-  bestMoves: 5,
-  bestElapsed: const Duration(seconds: 20),
-);
+LevelRecord _record(int stars) => ProgressMother.levelRecord(stars: stars);
 
 void main() {
   group('LevelListViewModel', () {
@@ -62,7 +58,7 @@ void main() {
         catalog: FakeLevelCatalogRepository.numbered(_game, 3),
         progress: FakeProgressRepository(
           initial: {
-            _game: Progress(
+            _game: ProgressMother.withLevels(
               gameId: _game,
               bestScore: 100,
               levelRecords: {'${_game}_1': _record(2)},
@@ -197,7 +193,7 @@ void main() {
         catalog: FakeLevelCatalogRepository.numbered(_game, 3),
         progress: FakeProgressRepository(
           initial: {
-            _game: Progress(
+            _game: ProgressMother.withLevels(
               gameId: _game,
               bestScore: 100,
               levelRecords: {'${_game}_2': _record(3)},

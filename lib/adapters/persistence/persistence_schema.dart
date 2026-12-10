@@ -1,10 +1,13 @@
-/// Centralized pure-Dart metadata for local SQLite persistence (`ADR-0009`).
+import 'package:hexa/application/auth/profile_ids.dart';
+
+/// Centralized pure-Dart metadata for local SQLite persistence (`ADR-0009`,
+/// `ADR-0012`).
 ///
 /// Shared between pure-Dart row mappers in `lib/adapters/persistence/` and the
 /// thin `sqflite` infrastructure layer in `lib/infrastructure/persistence/`.
 abstract final class PersistenceSchema {
   /// Relational SQLite schema version passed to `openDatabase`.
-  static const int databaseVersion = 2;
+  static const int databaseVersion = 3;
 
   /// Default SQLite database filename under the platform databases directory.
   static const String databaseFileName = 'hexablock.db';
@@ -13,7 +16,7 @@ abstract final class PersistenceSchema {
   static const int sessionPayloadSchemaVersion = 1;
 
   /// Default `profile_id` used for local guest play before account sync.
-  static const String defaultProfileId = 'guest';
+  static const String defaultProfileId = ProfileIds.guest;
 }
 
 /// Table and column constants for the `progress` SQLite table.
@@ -23,6 +26,7 @@ abstract final class ProgressTable {
   static const String colGameId = 'game_id';
   static const String colBestScore = 'best_score';
   static const String colUpdatedAt = 'updated_at';
+  static const String colPendingSync = 'pending_sync';
 }
 
 /// Table and column constants for the `level_records` SQLite table.
@@ -63,4 +67,18 @@ abstract final class AppPreferencesTable {
   static const String keyLocale = 'locale';
   static const String keySfxEnabled = 'sfx_enabled';
   static const String keySfxVolume = 'sfx_volume';
+}
+
+/// Table and column constants for the single-row `auth_session` SQLite table
+/// (`ADR-0012`, `UC-015`).
+abstract final class AuthSessionTable {
+  static const String tableName = 'auth_session';
+  static const int singletonId = 1;
+  static const String colId = 'id';
+  static const String colAccessToken = 'access_token';
+  static const String colExpiresAtMs = 'expires_at_ms';
+  static const String colAccountId = 'account_id';
+  static const String colUsername = 'username';
+  static const String colEmail = 'email';
+  static const String colRole = 'role';
 }

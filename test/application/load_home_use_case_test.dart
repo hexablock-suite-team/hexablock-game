@@ -8,6 +8,8 @@ import '../_support/fakes/fake_level_catalog_repository.dart';
 import '../_support/fakes/fake_progress_repository.dart';
 import '../_support/fakes/fake_saved_session_repository.dart';
 import '../_support/fakes/fake_state.dart';
+import '../_support/mothers/progress_mother.dart';
+import '../_support/mothers/session_mother.dart';
 
 final class _FakeVariant implements IGameVariant {
   @override
@@ -31,7 +33,10 @@ void main() {
           );
         final progressRepo = FakeProgressRepository(
           initial: <String, Progress>{
-            'fake_endless': Progress.highScore('fake_endless', 300),
+            'fake_endless': ProgressMother.highScore(
+              gameId: 'fake_endless',
+              bestScore: 300,
+            ),
           },
         );
         final IUseCase<NoParams, HomeSummary> useCase = LoadHomeUseCase(
@@ -67,19 +72,15 @@ void main() {
           ..register(
             const _FakeVariant(gameId: 'variant_fresh', mode: GameMode.endless),
           );
-        final savedSession = SavedSession<FakeState>(
+        final savedSession = SessionMother.savedSession<FakeState>(
           gameId: 'variant_saved',
-          seed: 42,
-          snapshot: GameSnapshot<FakeState>(
-            session: GameSession<FakeState>(
-              state: FakeState(
-                board: BoardBuilder.hex<FakeCell>(radius: 1).build(),
-              ),
-              score: const Score(10),
-              status: GameStatus.playing,
-              moveCount: 1,
-            ),
+          state: FakeState(
+            board: BoardBuilder.hex<FakeCell>(radius: 1).build(),
           ),
+          seed: 42,
+          score: const Score(10),
+          moveCount: 1,
+          includeRng: false,
         );
         final savedSessionRepo = FakeSavedSessionRepository(
           initial: <String, SavedSession<Object?>>{
@@ -151,7 +152,7 @@ void main() {
         ..register(
           const _FakeVariant(gameId: 'fake_levels', mode: GameMode.levels),
         );
-      LevelRecord record(int stars) => LevelRecord(
+      LevelRecord record(int stars) => ProgressMother.levelRecord(
         stars: stars,
         bestScore: 50,
         bestMoves: 4,
@@ -161,7 +162,7 @@ void main() {
         registry: registry,
         progressRepository: FakeProgressRepository(
           initial: <String, Progress>{
-            'fake_levels': Progress(
+            'fake_levels': ProgressMother.withLevels(
               gameId: 'fake_levels',
               bestScore: 50,
               levelRecords: {

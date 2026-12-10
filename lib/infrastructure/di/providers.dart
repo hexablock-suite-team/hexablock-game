@@ -12,10 +12,18 @@ import 'package:hexa/domain/variants/hexa_merge/hexa_merge.dart';
 import '../audio/audioplayers_audio_service.dart';
 import '../audio/sound_asset_registry.dart';
 import '../levels/bundled_level_document_source.dart';
+import '../network/api_config.dart';
+import '../network/http_auth_api_client.dart';
+import '../network/http_progress_sync_api_client.dart';
+import '../network/manual_connectivity_monitor.dart';
+import '../network/unconfigured_auth_api_client.dart';
+import '../network/unconfigured_progress_sync_api_client.dart';
 import '../persistence/app_database.dart';
+import '../persistence/in_memory_auth_session_repository.dart';
 import '../persistence/in_memory_preferences_repository.dart';
 import '../persistence/in_memory_progress_repository.dart';
 import '../persistence/in_memory_saved_session_repository.dart';
+import '../persistence/sqlite_auth_session_repository.dart';
 import '../persistence/sqlite_preferences_repository.dart';
 import '../persistence/sqlite_progress_repository.dart';
 import '../persistence/sqlite_saved_session_repository.dart';
@@ -83,26 +91,209 @@ final sessionStateCodecRegistryProvider = Provider<SessionStateCodecRegistry>((
     ..register(const HexaMergeSessionStateCodec());
 });
 
-/// Root persistence port for player [Progress]. Uses SQLite on mobile/desktop
-/// and falls back to volatile memory on Flutter Web (`ADR-0001`, `ADR-0009`).
-/// Override in tests.
-final progressRepositoryProvider = Provider<IProgressRepository>((ref) {
+/// Root persistence port for the device's single active [AuthSession]
+/// (`UC-015`, `ADR-0012`). Uses SQLite on mobile/desktop and falls back to
+/// volatile memory on Flutter Web (`ADR-0001`). Override in tests.
+final authSessionRepositoryProvider = Provider<IAuthSessionRepository>((ref) {
   if (kIsWeb) {
-    return InMemoryProgressRepository();
+    return InMemoryAuthSessionRepository();
   }
-  return SqliteProgressRepository(database: ref.watch(appDatabaseProvider));
+  return SqliteAuthSessionRepository(database: ref.watch(appDatabaseProvider));
 });
 
-/// Root persistence port for mid-session [SavedSession]s (`UC-003 A1`). Uses
-/// SQLite on mobile/desktop and falls back to volatile memory on Flutter Web
-/// (`ADR-0001`, `ADR-0009`). Override in tests.
-final savedSessionRepositoryProvider = Provider<ISavedSessionRepository>((ref) {
+/// Compile-time backend base URL supplied via `--dart-define=API_BASE_URL`
+/// (`ADR-0012`). Override in tests when exercising base-URL selection.
+final apiBaseUrlProvider = Provider<String>((ref) => apiBaseUrl);
+
+/// Outbound authentication API port (`UC-013`, `ADR-0012`).
+///
+/// Activates [HttpAuthApiClient] when `API_BASE_URL` is a valid HTTP(S) URL;
+/// otherwise falls back to [UnconfiguredAuthApiClient] so offline guest flows
+/// work safely without touching the network (`BR-G1`).
+final authApiClientProvider = Provider<IAuthApiClient>((ref) {
+  final parsedBaseUrl = parseApiBaseUrl(ref.watch(apiBaseUrlProvider));
+  if (parsedBaseUrl == null) {
+    return const UnconfiguredAuthApiClient();
+  }
+  final client = HttpAuthApiClient(baseUrl: parsedBaseUrl);
+  ref.onDispose(client.close);
+  return client;
+});
+
+/// Outbound cloud **Progress** synchronization API port (`UC-016`, `RF-011`,
+/// `ADR-0012`).
+///
+/// Activates [HttpProgressSyncApiClient] when `API_BASE_URL` is a valid
+/// HTTP(S) URL; otherwise falls back to [UnconfiguredProgressSyncApiClient] so
+/// offline play and pending-sync tracking stay safe (`BR-G1`).
+final progressSyncApiClientProvider = Provider<IProgressSyncApiClient>((ref) {
+  final parsedBaseUrl = parseApiBaseUrl(ref.watch(apiBaseUrlProvider));
+  if (parsedBaseUrl == null) {
+    return const UnconfiguredProgressSyncApiClient();
+  }
+  final client = HttpProgressSyncApiClient(baseUrl: parsedBaseUrl);
+  ref.onDispose(client.close);
+  return client;
+});
+
+/// Pure-Dart device connectivity monitor port (`UC-016 E1`, `AC-016-3`,
+/// `ADR-0001`, `ADR-0012`). Defaults to [ManualConnectivityMonitor] with zero
+/// native platform plugins; override in tests or swap with a platform adapter
+/// later without changing application logic.
+final connectivityMonitorProvider = Provider<IConnectivityMonitor>((ref) {
+  final monitor = ManualConnectivityMonitor();
+  ref.onDispose(() {
+    unawaited(monitor.dispose());
+  });
+  return monitor;
+});
+
+/// Cloud **Progress** synchronization use case wrapped in the library-free AOP
+/// [AuthenticatedUseCaseDecorator] (`UC-016`, `RNF-08`, `UC-014 A2`,
+/// `UC-016 E2`, `ADR-0012`).
+final syncProgressUseCaseProvider =
+    Provider<IUseCase<NoParams, SyncProgressOutput>>((ref) {
+      final authSessionRepository = ref.watch(authSessionRepositoryProvider);
+      final inner = SyncProgressUseCase(
+        authSessionRepository: authSessionRepository,
+        profileProgressStore: ref.watch(profileProgressStoreProvider),
+        progressSyncApiClient: ref.watch(progressSyncApiClientProvider),
+      );
+      return AuthenticatedUseCaseDecorator<NoParams, SyncProgressOutput>(
+        inner: inner,
+        authSessionRepository: authSessionRepository,
+        onSessionExpired: () {
+          ref
+              .read(authControllerProvider.notifier)
+              .clearSession(sessionExpired: true);
+        },
+      );
+    });
+
+/// App-lifetime coordinator serializing and coalescing automatic and manual
+/// cloud **Progress** sync triggers across registration, sign-in, gameplay
+/// results, startup, foreground resume, and connectivity regain (`UC-012`,
+/// `UC-013`, `UC-015`, `UC-016`, `AC-016-3`, `ADR-0012`).
+final syncCoordinatorProvider = Provider<SyncCoordinator>((ref) {
+  final coordinator = SyncCoordinator(
+    syncProgressUseCase: ref.watch(syncProgressUseCaseProvider),
+    authSessionRepository: ref.watch(authSessionRepositoryProvider),
+    profileProgressStore: ref.watch(profileProgressStoreProvider),
+    connectivityMonitor: ref.watch(connectivityMonitorProvider),
+    onSyncStarted: (profileId) {
+      ref.read(authControllerProvider.notifier).markSyncStarted(profileId);
+    },
+    onSyncCompleted: (profileId, output) {
+      ref
+          .read(authControllerProvider.notifier)
+          .recordSyncResult(output, profileId: profileId);
+    },
+    onSyncFailed: (profileId) {
+      ref.read(authControllerProvider.notifier).markSyncFailed(profileId);
+    },
+  );
+  ref.onDispose(coordinator.dispose);
+  return coordinator;
+});
+
+/// Generic use case restoring any persisted [AuthSession] on app startup
+/// (`UC-015`, `ADR-0012`).
+final restoreAuthSessionUseCaseProvider = Provider<RestoreAuthSessionUseCase>((
+  ref,
+) {
+  return RestoreAuthSessionUseCase(
+    authSessionRepository: ref.watch(authSessionRepositoryProvider),
+  );
+});
+
+/// Generic use case authenticating an existing **Account** and migrating local
+/// Guest **Progress** (`UC-013`, `BR-G3`, `BR-G5`, `ADR-0012`).
+final loginUseCaseProvider = Provider<LoginUseCase>((ref) {
+  return LoginUseCase(
+    authApiClient: ref.watch(authApiClientProvider),
+    authSessionRepository: ref.watch(authSessionRepositoryProvider),
+    profileProgressStore: ref.watch(profileProgressStoreProvider),
+  );
+});
+
+/// Generic use case creating a new **Account**, persisting its initial
+/// [AuthSession], and migrating local Guest **Progress** (`UC-012`, `RF-002`,
+/// `BR-G3`, `BR-G5`, `ADR-0012`).
+final registerUseCaseProvider = Provider<RegisterUseCase>((ref) {
+  return RegisterUseCase(
+    authApiClient: ref.watch(authApiClientProvider),
+    authSessionRepository: ref.watch(authSessionRepositoryProvider),
+    profileProgressStore: ref.watch(profileProgressStoreProvider),
+  );
+});
+
+/// Generic use case signing out the active **Account** with pre-logout cloud
+/// sync and offline unsynced confirmation (`UC-014`, `BR-G5`, `ADR-0012`).
+final logoutUseCaseProvider = Provider<LogoutUseCase>((ref) {
+  return LogoutUseCase(
+    authSessionRepository: ref.watch(authSessionRepositoryProvider),
+    profileProgressStore: ref.watch(profileProgressStoreProvider),
+    syncProgressUseCase: ref.watch(syncCoordinatorProvider).asSyncUseCase(),
+  );
+});
+
+/// Screen-scoped Riverpod 3.x adapter bridging the Flutter-free
+/// [LoginViewModel] (`UC-013`, `ADR-0003`, `ADR-0012`).
+final loginControllerProvider =
+    NotifierProvider.autoDispose<LoginNotifier, LoginViewState>(
+      LoginNotifier.new,
+    );
+
+/// Screen-scoped Riverpod 3.x adapter bridging the Flutter-free
+/// [RegisterViewModel] (`UC-012`, `ADR-0003`, `ADR-0012`).
+final registerControllerProvider =
+    NotifierProvider.autoDispose<RegisterNotifier, RegisterViewState>(
+      RegisterNotifier.new,
+    );
+
+/// App-lifetime Riverpod 3.x adapter bridging the Flutter-free [AuthViewModel]
+/// (`ADR-0003`, `ADR-0012`, `UC-015`).
+final authControllerProvider = NotifierProvider<AuthNotifier, AuthViewState>(
+  AuthNotifier.new,
+);
+
+/// Multi-**Profile** persistence store for [Progress] used by authentication
+/// and cloud-sync use cases (`ADR-0012`, `BR-G5`). Uses SQLite on
+/// mobile/desktop and falls back to volatile memory on Flutter Web. Override in
+/// tests.
+final profileProgressStoreProvider = Provider<IProfileProgressStore>((ref) {
+  String activeProfileId() => ref.read(authControllerProvider).activeProfileId;
   if (kIsWeb) {
-    return InMemorySavedSessionRepository();
+    return InMemoryProgressRepository(activeProfileId: activeProfileId);
+  }
+  return SqliteProgressRepository(
+    database: ref.watch(appDatabaseProvider),
+    activeProfileId: activeProfileId,
+  );
+});
+
+/// Root persistence port for player [Progress], dynamically scoped to the
+/// active **Profile** (`account.id` when signed in, `'guest'` otherwise)
+/// (`ADR-0001`, `ADR-0009`, `ADR-0012`). Override in tests.
+final progressRepositoryProvider = Provider<IProgressRepository>((ref) {
+  return ProfileScopedProgressRepository(
+    store: ref.watch(profileProgressStoreProvider),
+    activeProfileId: () => ref.read(authControllerProvider).activeProfileId,
+  );
+});
+
+/// Root persistence port for mid-session [SavedSession]s (`UC-003 A1`),
+/// dynamically scoped to the active **Profile** (`ADR-0001`, `ADR-0009`,
+/// `ADR-0012`). Override in tests.
+final savedSessionRepositoryProvider = Provider<ISavedSessionRepository>((ref) {
+  String activeProfileId() => ref.read(authControllerProvider).activeProfileId;
+  if (kIsWeb) {
+    return InMemorySavedSessionRepository(activeProfileId: activeProfileId);
   }
   return SqliteSavedSessionRepository(
     database: ref.watch(appDatabaseProvider),
     codecs: ref.watch(sessionStateCodecRegistryProvider),
+    activeProfileId: activeProfileId,
   );
 });
 
@@ -172,14 +363,21 @@ final persistSessionUseCaseProvider = Provider<PersistSessionUseCase>((ref) {
 });
 
 /// Generic single-responsibility use case recording terminal [Progress]
-/// monotonically (`BR-G3`, `ADR-0008`).
-final recordGameResultUseCaseProvider = Provider<RecordGameResultUseCase>((
-  ref,
-) {
-  return RecordGameResultUseCase(
-    progressRepository: ref.watch(progressRepositoryProvider),
-  );
-});
+/// monotonically (`BR-G3`, `ADR-0008`), wrapped with [PostResultSyncDecorator]
+/// so signed-in completions and abandon-with-new-record events trigger a
+/// non-blocking background cloud sync (`UC-004`, `UC-009`, `UC-016`,
+/// `ADR-0012`).
+final recordGameResultUseCaseProvider =
+    Provider<IUseCase<RecordGameResultInput, RecordGameResultOutput>>((ref) {
+      final inner = RecordGameResultUseCase(
+        progressRepository: ref.watch(progressRepositoryProvider),
+      );
+      return PostResultSyncDecorator(
+        inner: inner,
+        onGameResultRecorded: () =>
+            ref.read(syncCoordinatorProvider).onGameResultRecorded(),
+      );
+    });
 
 /// Root persistence port for device-global [AppPreferences] (`UC-015`, `UC-018`,
 /// `ADR-0010`). Uses SQLite on mobile/desktop and falls back to volatile
@@ -229,6 +427,7 @@ final soundAssetRegistryProvider = Provider<SoundAssetRegistry>((ref) {
     ..register(SoundCue.victory, 'audio/victory.wav')
     ..register(SoundCue.gameOver, 'audio/game_over.wav')
     ..register(HexaLinesSoundCues.piecePlace, 'audio/piece_place.wav')
+    ..register(HexaLinesSoundCues.pieceRotate, 'audio/fit_piece_rotate.wav')
     ..register(HexaLinesSoundCues.lineClear, 'audio/line_clear.wav')
     ..register(HexaLinesSoundCues.comboClear, 'audio/combo_clear.wav')
     ..register(HexaLinesSoundCues.piecePickup, 'audio/piece_pickup.wav')
@@ -280,6 +479,212 @@ final class TitleScreenDismissedNotifier extends Notifier<bool> {
   void dismiss() {
     state = true;
   }
+}
+
+final class AuthNotifier extends Notifier<AuthViewState> {
+  late AuthViewModel _viewModel;
+
+  @override
+  AuthViewState build() {
+    _viewModel = AuthViewModel(
+      restoreAuthSessionUseCase: ref.watch(restoreAuthSessionUseCaseProvider),
+      logoutUseCase: _LazyUseCase<LogoutInput, LogoutOutput>(
+        () => ref.read(logoutUseCaseProvider),
+      ),
+      profileProgressStore: _LazyProfileProgressStore(
+        () => ref.read(profileProgressStoreProvider),
+      ),
+      onSessionRestored: () =>
+          ref.read(syncCoordinatorProvider).onSessionRestored(),
+      onSyncRequested: () => ref.read(syncCoordinatorProvider).syncNow(),
+    );
+
+    void onStateChanged(AuthViewState next) {
+      if (ref.mounted) {
+        state = next;
+      }
+    }
+
+    _viewModel.addListener(onStateChanged);
+    ref.onDispose(() {
+      _viewModel.removeListener(onStateChanged);
+      _viewModel.dispose();
+    });
+
+    unawaited(Future<void>.microtask(_viewModel.restore));
+    return _viewModel.state;
+  }
+
+  /// Restores any persisted [AuthSession] from storage.
+  Future<void> restore() => _viewModel.restore();
+
+  /// Sets [session] as the active authenticated session.
+  void setAuthenticatedSession(AuthSession session) {
+    _viewModel.setAuthenticatedSession(session);
+  }
+
+  /// Clears the active session and returns to Guest mode.
+  void clearSession({bool sessionExpired = false}) {
+    _viewModel.clearSession(sessionExpired: sessionExpired);
+  }
+
+  /// Clears the session-expired notification flag after UI acknowledgement.
+  void acknowledgeSessionExpired() {
+    _viewModel.acknowledgeSessionExpired();
+  }
+
+  /// Refreshes the count of pending unsynced games for the signed-in account.
+  Future<void> refreshPendingSyncCount() =>
+      _viewModel.refreshPendingSyncCount();
+
+  /// Marks an in-flight cloud sync pass for [profileId].
+  void markSyncStarted(String profileId) {
+    _viewModel.markSyncStarted(profileId);
+  }
+
+  /// Applies a completed [SyncProgressOutput] for [profileId].
+  void recordSyncResult(SyncProgressOutput output, {String? profileId}) {
+    _viewModel.recordSyncResult(output, profileId: profileId);
+  }
+
+  /// Records an unexpected non-auth sync failure for [profileId].
+  void markSyncFailed(String profileId) {
+    _viewModel.markSyncFailed(profileId);
+  }
+
+  /// Runs manual or reactive cloud **Progress** synchronization (`UC-016`).
+  Future<SyncProgressOutput?> syncProgress() => _viewModel.syncProgress();
+
+  /// Signs out the active **Account**, syncing pending **Progress** first when
+  /// [force] is `false` (`UC-014`, `AC-014-1`, `UC-014 A1`).
+  Future<LogoutOutput?> logout({bool force = false}) =>
+      _viewModel.logout(force: force);
+}
+
+final class _LazyUseCase<TInput, TOutput>
+    implements IUseCase<TInput, TOutput> {
+  final IUseCase<TInput, TOutput> Function() _resolve;
+
+  const _LazyUseCase(this._resolve);
+
+  @override
+  Future<TOutput> call(TInput input) => _resolve()(input);
+}
+
+final class _LazyProfileProgressStore implements IProfileProgressStore {
+  final IProfileProgressStore Function() _resolve;
+
+  const _LazyProfileProgressStore(this._resolve);
+
+  @override
+  Future<Map<String, Progress>> getAllForProfile(String profileId) =>
+      _resolve().getAllForProfile(profileId);
+
+  @override
+  Future<void> saveForProfile(
+    String profileId,
+    Progress progress, {
+    required bool pendingSync,
+  }) => _resolve().saveForProfile(profileId, progress, pendingSync: pendingSync);
+
+  @override
+  Future<void> clearProfile(String profileId) =>
+      _resolve().clearProfile(profileId);
+
+  @override
+  Future<Map<String, Progress>> getPendingSync(String profileId) =>
+      _resolve().getPendingSync(profileId);
+
+  @override
+  Future<void> markSynced(String profileId, String gameId) =>
+      _resolve().markSynced(profileId, gameId);
+}
+
+final class LoginNotifier extends Notifier<LoginViewState> {
+  late LoginViewModel _viewModel;
+
+  @override
+  LoginViewState build() {
+    _viewModel = LoginViewModel(
+      loginUseCase: ref.watch(loginUseCaseProvider),
+      onAuthenticated: (session) {
+        ref
+            .read(authControllerProvider.notifier)
+            .setAuthenticatedSession(session);
+        unawaited(ref.read(syncCoordinatorProvider).onLoggedIn());
+      },
+      hasActiveSession: () => ref.read(authControllerProvider).isAuthenticated,
+    );
+
+    void onStateChanged(LoginViewState next) {
+      if (ref.mounted) {
+        state = next;
+      }
+    }
+
+    _viewModel.addListener(onStateChanged);
+    ref.onDispose(() {
+      _viewModel.removeListener(onStateChanged);
+      _viewModel.dispose();
+    });
+
+    return _viewModel.state;
+  }
+
+  /// Updates the email/username input value.
+  void setIdentifier(String value) => _viewModel.setIdentifier(value);
+
+  /// Updates the password input value.
+  void setPassword(String value) => _viewModel.setPassword(value);
+
+  /// Checks whether an active session already exists (`UC-013 A1`).
+  bool checkAlreadyAuthenticated() => _viewModel.checkAlreadyAuthenticated();
+
+  /// Validates inputs and attempts sign-in.
+  Future<bool> submit() => _viewModel.submit();
+}
+
+final class RegisterNotifier extends Notifier<RegisterViewState> {
+  late RegisterViewModel _viewModel;
+
+  @override
+  RegisterViewState build() {
+    _viewModel = RegisterViewModel(
+      registerUseCase: ref.watch(registerUseCaseProvider),
+      onAuthenticated: (session) {
+        ref
+            .read(authControllerProvider.notifier)
+            .setAuthenticatedSession(session);
+        unawaited(ref.read(syncCoordinatorProvider).onRegistered());
+      },
+    );
+
+    void onStateChanged(RegisterViewState next) {
+      if (ref.mounted) {
+        state = next;
+      }
+    }
+
+    _viewModel.addListener(onStateChanged);
+    ref.onDispose(() {
+      _viewModel.removeListener(onStateChanged);
+      _viewModel.dispose();
+    });
+
+    return _viewModel.state;
+  }
+
+  /// Updates the username input value.
+  void setUsername(String value) => _viewModel.setUsername(value);
+
+  /// Updates the email input value.
+  void setEmail(String value) => _viewModel.setEmail(value);
+
+  /// Updates the password input value.
+  void setPassword(String value) => _viewModel.setPassword(value);
+
+  /// Validates inputs and attempts account registration.
+  Future<bool> submit() => _viewModel.submit();
 }
 
 final class SettingsNotifier extends Notifier<SettingsViewState> {
@@ -354,6 +759,16 @@ final class HomeNotifier extends Notifier<HomeViewState> {
     }
 
     _viewModel.addListener(onStateChanged);
+    ref.listen<(String, int)>(
+      authControllerProvider.select(
+        (state) => (state.activeProfileId, state.progressSyncRevision),
+      ),
+      (previous, next) {
+        if (previous != next) {
+          unawaited(_viewModel.load());
+        }
+      },
+    );
     ref.onDispose(() {
       _viewModel.removeListener(onStateChanged);
       _viewModel.dispose();
@@ -401,6 +816,16 @@ final class LevelListNotifier extends Notifier<LevelListViewState> {
     }
 
     _viewModel.addListener(onStateChanged);
+    ref.listen<(String, int)>(
+      authControllerProvider.select(
+        (state) => (state.activeProfileId, state.progressSyncRevision),
+      ),
+      (previous, next) {
+        if (previous != next) {
+          unawaited(_viewModel.load());
+        }
+      },
+    );
     ref.onDispose(() {
       _viewModel.removeListener(onStateChanged);
       _viewModel.dispose();

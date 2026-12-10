@@ -2,7 +2,7 @@
 
 **Repository:** hexablock-game — HexaBlock Suite Game (Flutter client)
 **Course:** Desarrollo de Software NRC 15671
-**Last updated:** 2026-12-05
+**Last updated:** 2026-12-09
 
 ---
 
@@ -36,6 +36,9 @@
 | Antigravity             | Gemini 4 Neon (High) | Implement Issue #47 infrastructure-only UI/UX redesign (forest-green/mint theme & tokens, redesigned Home menu with per-variant cold accents & hex emblems, clean Game AppBar + shared action bar, borderless Hexa Fit Par HUD & live stars, board contrast, tap-to-select + rotate bar, and carousel piece pool) with TDD and two-axis code review. |
 | Antigravity             | Gemini 4 Neon (High) | Plan and implement infrastructure-only UI polish for endless score bars (`HudMetricColumn`, always-visible Hexa Lines streak & borderless tray, highlighted Hexa Merge target), Victory/Game Over/Pause modals (`GameModalCard`, centered metric cards, rounded-rectangle buttons, side-by-side Fit Retry/Levels), and consistent Home-aligned `HexaAppBar` margins across Settings, Level List, and Game screens. |
 | Antigravity             | Gemini 4 Neon (High) | Run `/grill-me` design interview and implement launch `TitleScreen` and `HomeEntryScreen` entry gate (animated radius-3 hex hero, light/dark theme and EN/ES persistence loading gate, dynamic variant strip, in-memory session dismissal, and widget tests). |
+| Antigravity             | Gemini 4 Neon (High) | Implement Issue #53 test-only refactor of pure-Dart suites (`ApplicationGameHarness`, `GameTestHarness` presets, aggregate/variant Object Mothers, `EngineScenario.staged`, ViewModel suite decomposition, containment event assertions, and two-axis code review fixes). |
+| Antigravity             | Gemini 4 Neon (High) | Implement Spec #54 (Tickets #55–#60) end-to-end: ADR-0012, SQLite v3 multi-Profile isolation, startup `AuthSession` restoration, REST + JWT auth and progress clients with JSON contract tests, `LoginScreen` and `RegisterScreen`, monotonic cloud `Progress` sync, library-free AOP `AuthenticatedUseCaseDecorator` and `PostResultSyncDecorator`, Sign Out with offline confirmation, `SyncCoordinator` automatic triggers, and two-axis code review fixes. |
+| Antigravity             | Gemini 4 Neon (High) | Plan and implement Hexa Lines 60° piece rotation (`LinesMove`, `RotatePiece`, `PieceRotated`, rotation-aware defeat evaluation), replace the 29 pre-rotated catalog entries with 13 canonical base shapes (+3-cell V-bend, +4-cell L-hook, +4-cell inverted L-hook), wire `pieceRotate` SFX, and extract a shared `PieceRotateBar` widget reused by Hexa Fit and Hexa Lines. |
 
 ---
 
@@ -551,3 +554,75 @@
 **Team modifications:** During `/grill-me`, confirmed adding EN/ES keys to `lib/l10n/`, adapting fully to `AppTheme.light()`, populating the variant strip dynamically from `GameVariantRegistry`, and animating each hex cell with a brief bottom-left to top-right pop-in.
 
 **Lessons learned:** Gating `TitleScreen` behind `settingsControllerProvider.select((s) => s.isLoading)` only when `!dismissed` avoids first-frame theme/locale flicker on cold boot while preserving immediate `HomeScreen` mounting for existing widget tests that pump with `settle: false`.
+
+### Entry 027 — Refactor pure-Dart test suite with shared Game Test Harness, Object Mothers, and resilient staging (Issue #53)
+
+**Task:** Perform a test-only refactor of the pure-Dart test suites (`domain/`, `application/`, `adapters/`, `integration/`) aligned with `ADR-0004` to eliminate duplicated multi-port wiring, centralize complex aggregate construction, decouple generic `GameViewModel` and pause tests from concrete game variants, standardize mid-game staging, and relax brittle full event-list equality assertions without touching production code or Flutter widget tests.
+
+**Session Prompts (paraphrase):** Run `/implement #53` to implement Issue #53 end-to-end with verification, two-axis code review, `AI_USAGE.md` update, and commit on the current branch.
+
+**Result obtained:**
+- **Shared Pure-Dart Harnesses (`test/_support/harnesses/`, `test/_support/fakes/fake_presentation_doubles.dart`):**
+  - Created `ApplicationGameHarness` (pure `domain/` + `application/` imports) owning default in-memory fake ports and real generic use cases (`StartGameUseCase`, `SubmitMoveUseCase`, `UndoMoveUseCase`, `RedoMoveUseCase`, `PersistSessionUseCase`, `RecordGameResultUseCase`) plus `startRunningGame` / `startIsolatedGame` / `submitMoveTo` / `undoOn` / `redoOn` / `checkpoint` / `discardSavedSession` drivers.
+  - Created `GameTestHarness` composing `ApplicationGameHarness` with optional level-catalog use cases (`LocateLevelUseCase`, `FindLevelUseCase`) and `GameViewModel`, exposing named presets (`fake`, `fakeProjected`, `hexaLines`, `hexaMerge`, `hexaFit`) and intent-revealing setup/driver helpers (`givenProgress`, `givenHighScore`, `givenSavedSession`, `start`, `startLevel`, `submitMove`, `submitMoves`, `undo`, `redo`, `pause`, `resume`, `playAgain`, `advanceClock`, `completeResolution`).
+  - Added non-counting `seed(...)` helpers to `FakeProgressRepository` and `FakeSavedSessionRepository` so initial state seeding preserves exact fake `saveCount` assertions.
+- **Object Mothers (`test/_support/mothers/`):**
+  - Created pure-domain mothers (`ProgressMother`, `HexaLinesMother`, `HexaMergeMother`, `HexaFitMother`) delegating board/piece/level construction to existing fluent builders while leaving simple value objects (`Coord`, `Tile`, `Score`, moves) directly constructed.
+  - Created `SessionMother` (`session`, `snapshot`, `savedSession`, `hexaLines`, `hexaMerge`) to isolate `application/`-layer `SavedSession` fixtures from pure-domain mothers, and delegated `saved_merge_session_builder.dart` to `SessionMother.hexaMerge` so widget tests remain untouched.
+- **Standardized Mid-Game Staging & Resilient Event Assertions (`test/_support/scenarios/engine_scenario.dart`, `test/domain/`):**
+  - Extended `EngineScenario` with `EngineScenario.staged(...)` and `scenario.stage(...)` and migrated `hexa_lines_gameplay_test.dart` and `hexa_merge_gameplay_test.dart` off scattered raw `engine.restore(...)` calls.
+  - Relaxed the exact full-list event equality assertion in `hexa_lines_gameplay_test.dart` to `containsAll(...)` while preserving ordered event-list assertions in `game_engine_test.dart`.
+- **Suite Decomposition & Migration (`test/application/`, `test/adapters/`, `test/integration/`):**
+  - Split the monolithic `game_view_model_test.dart` into a pure fake-variant generic `GameViewModel` suite (`game_view_model_test.dart`), a dedicated sociable `hexa_lines` ViewModel suite (`hexa_lines_view_model_test.dart`), and relocated its two presenter tests into `hexa_lines_presenter_test.dart`.
+  - Migrated `game_pause_view_model_test.dart`, `hexa_merge_view_model_test.dart`, `hexa_fit_view_model_test.dart`, `level_play_view_model_test.dart`, `home_view_model_test.dart`, `level_list_view_model_test.dart`, `hexa_merge_presenter_test.dart`, persistence mapper/codec tests, application use-case tests, and `local_persistence_round_trip_test.dart` onto the shared harnesses and mothers, eliminating all duplicated file-local ViewModel/use-case harnesses.
+- **Two-Axis Code Review & Verification:**
+  - Ran parallel Standards and Spec code reviews and resolved every architectural finding: split `ApplicationGameHarness` from `GameTestHarness` so `test/application/` never imports `adapters/`, moved `SavedSession` helpers from domain variant mothers to `SessionMother` so `test/domain/` never imports `application/`, guarded `givenProgress` against `progressRepositoryOverride`, cleaned up `findLevel` catalog lookup, and removed duplicated `_solve` helpers.
+  - Verified zero changes to `lib/**` or `test/widget/**`, `python3 tool/check_architecture.py` (0 violations), `flutter analyze --fatal-infos` (`No issues found!`), `dart test` pure-Dart suites (475/475 passing, exact parity), and `flutter test test/widget` (205/205 passing).
+
+**Team modifications:** None.
+
+**Lessons learned:** Separating `ApplicationGameHarness` from `GameTestHarness` and keeping `SavedSession` helpers on `SessionMother` rather than domain variant mothers prevents test support helpers from accidentally introducing outward Clean Architecture dependencies across `test/domain/` and `test/application/`. Additionally, providing `startIsolatedGame()` avoids `StartGameUseCase`'s initial discard call from skewing `deleteCount` assertions in downstream use-case isolation tests.
+
+### Entry 028 — Authentication, Profile isolation, and cloud Progress sync (Spec #54, Tickets #55–#60)
+
+**Task:** Implement Spec #54 end-to-end across its six child tickets (#55–#60) on integration branch `feature/user-auth-sync`: SQLite v3 multi-**Profile** isolation and startup **AuthSession** restoration (#55), Sign In flow + REST auth client + Guest **Progress** migration (#56), Create Account flow with validation and duplicate handling (#57), monotonic cloud **Progress** synchronization + REST progress client + library-free AOP `AuthenticatedUseCaseDecorator` (#58), Sign Out with offline unsynced-progress confirmation (#59), and `SyncCoordinator` automatic background sync triggers with `IConnectivityMonitor` (#60), while leaving `lib/domain/` and `TitleScreen` completely untouched.
+
+**Session Prompts (paraphrase):** Run `/implement-spec #54` to execute the task graph for Spec #54 (#55–#60) using isolated worktree implementers, TDD, merger verification, and a two-axis (`Standards` + `Spec`) code review on `feature/user-auth-sync`.
+
+**Result obtained:**
+- **Architecture & Glossary (`docs/adr/0012-auth-profile-isolation-and-progress-sync.md`, `GLOSSARY.md`, `README.md`, `docs/EXTENSIBILITY.md`, `tool/check_architecture.py`):**
+  - Recorded `ADR-0012` and added `Account`, `AuthSession`, and `Profile` glossary definitions.
+  - Added `http: ^1.3.0` strictly to `lib/infrastructure/` and updated `tool/check_architecture.py` to forbid `package:http` in `lib/domain/`, `lib/application/`, and `lib/adapters/`. Verified `lib/domain/` remained 100% untouched.
+- **Application Layer (`lib/application/`):**
+  - Added pure-Dart auth models and validation (`Account`, `AccountRole`, `AuthSession`, `ProfileIds`, `CredentialValidator`, sealed `AuthSyncException` hierarchy), `GuestProgressMigrator`, and five pure-Dart ports (`IAuthApiClient`, `IProgressSyncApiClient`, `IAuthSessionRepository`, `IProfileProgressStore`, `IConnectivityMonitor`).
+  - Implemented `RestoreAuthSessionUseCase` (`UC-015`), `LoginUseCase` (`UC-013`), `RegisterUseCase` (`UC-012`), `SyncProgressUseCase` (`UC-016` with monotonic `Progress.merge` and re-read write-back safety), `LogoutUseCase` (`UC-014` with online pre-logout sync and `UC-014 A1` offline confirmation), library-free AOP `AuthenticatedUseCaseDecorator` (`RNF-08`, `UC-014 A2`, `UC-016 E2`), `PostResultSyncDecorator`, and coalescing `SyncCoordinator` covering registration, sign-in, startup, gameplay results, foreground resume, connectivity regain, manual sync, and pre-logout sync.
+- **Adapters Layer (`lib/adapters/`):**
+  - Bumped `PersistenceSchema.databaseVersion` from 2 to 3 (`progress.pending_sync` + `auth_session` table), added `AuthSessionRowMapper`, updated `ProgressRowMapper`, and added `ProfileScopedProgressRepository`.
+  - Added pure-Dart auth/sync DTOs and mappers (`LoginRequestDto`, `RegisterRequestDto`, `AuthResponseDto`, `AccountDto`, `ApiErrorEnvelope`, `AuthApiErrorMapper`, `ProgressListResponseDto`, `ProgressSyncMapper`, `ProgressSyncErrorMapper`) and Flutter-free ViewModels (`AuthViewModel`, `LoginViewModel`, `RegisterViewModel`).
+- **Infrastructure, UI & Localization (`lib/infrastructure/`, `lib/l10n/`):**
+  - Upgraded `AppDatabase` with idempotent v2 → v3 migration, added `SqliteAuthSessionRepository` / `InMemoryAuthSessionRepository`, extended `SqliteProgressRepository` / `InMemoryProgressRepository` with `IProfileProgressStore`, and dynamically scoped `IProgressRepository` and `ISavedSessionRepository` to the active **Profile**.
+  - Added pure-Dart `HttpAuthApiClient`, `HttpProgressSyncApiClient`, `HttpClientSupport`, unconfigured offline fallbacks gated by `--dart-define=API_BASE_URL`, and zero-plugin `ManualConnectivityMonitor`.
+  - Built localized EN/ES Material 3 `LoginScreen`, `RegisterScreen`, `AuthNoticeBanner`, and `SessionExpiredBanner`; updated `HomeScreen` (interactive player identity, dynamic `ConnectionStatusPill`, profile-reactive progress, session-expired banner), `SettingsScreen` (Account card with Sign In / Create Account / sync status / Sync now / Sign out + offline confirmation dialog), and `MainApp` (`AppLifecycleState.resumed` retry trigger and startup restore).
+- **Tests, Two-Axis Code Review & Verification:**
+  - Added JSON contract tests (`test/contracts/auth_login_contract_test.dart`, `auth_register_contract_test.dart`, `progress_sync_contract_test.dart`), pure-Dart sociable use-case/coordinator/ViewModel/persistence suites, and widget flow tests via `AuthRobot`, `HomeRobot`, `SettingsRobot`, and `GameRobot`.
+  - Applied all actionable two-axis `code-review` fixes: serialized pre-logout sync through `SyncCoordinator.asSyncUseCase()`, added dedicated localized `authLoginValidationError` for HTTP `400`/`422` login failures, aligned whitespace-only password rejection in `CredentialValidator.validateRegisterPassword`, removed unused `createAccountUnavailableMessage` ARB key, and deduplicated `HttpClientSupport`, `ProgressSyncMapper.parseValidatedProgressDto`, `SyncProgressUseCase._persistMergedProgress`, and `saveProgressWithPendingPolicy`. (Noted pre-existing `UC-009` abandon caller gap in `GameScreen` as outside Spec #54 scope; `PostResultSyncDecorator` is already wired on `RecordGameResultUseCase`.)
+  - Verified `python3 tool/check_architecture.py`, `flutter analyze --fatal-infos`, all pure-Dart suites (`dart test`), and all Flutter widget/infrastructure suites (`flutter test`) pass cleanly.
+
+**Team modifications:** None.
+
+**Lessons learned:** Running `test/contracts/` under pure-Dart `dart test` in CI requires keeping `lib/infrastructure/network/` completely free of `package:flutter` imports. Additionally, re-reading and monotonically merging local `Progress` right before persisting sync responses prevents in-flight network requests from overwriting newer local scores or prematurely clearing `pending_sync`, and routing pre-logout sync through `SyncCoordinator` ensures strict single-flight mutual exclusion across every lifecycle trigger.
+
+### Entry 029 — Add Hexa Lines piece rotation and 13-piece canonical catalog
+
+**Task:** Update Hexa Lines (`hexa_lines`) rules and UI to support 60° clockwise and counter-clockwise tray piece rotation mirroring Hexa Fit, and replace the 29 pre-rotated catalog entries with 13 canonical base shapes (the 10 existing base shapes plus a 3-cell V-bend, a 4-cell L-hook, and its chiral mirror inverted L-hook), with zero edits to the generic engine.
+
+**Session Prompts (paraphrase):** Plan and implement Hexa Lines piece rotation like Hexa Fit, removing pre-rotated tray options from the catalog and adding new base shapes (3-cell V-bend, 4-cell L-hook, and inverted 4-cell L-hook) along with matching Hexa Fit-style rotate bar and tap-selected-to-rotate controls, then commit the changes.
+
+**Result obtained:**
+- **Domain (`lib/domain/variants/hexa_lines/`):** Replaced `place_piece.dart` with `lines_move.dart` (`sealed class LinesMove` with `PlacePiece` and `RotatePiece`), added `PieceRotated` to `hexa_lines_events.dart`, condensed `defaultHexaLinesCatalog` to 13 connected, rotation-and-translation-distinct base shapes (adding 3-cell V-bend, 4-cell L-hook, and inverted 4-cell L-hook), updated `HexaLinesRules` (`validate`, `apply`, and rotation-aware `evaluate` checking all 6 orientations before declaring `GameStatus.lost`), and rebound `HexaLinesFactory` to `LinesMove`. Zero changes in `lib/domain/engine/`, `lib/domain/topology/`, or `lib/application/`.
+- **Adapters & Infrastructure (`lib/adapters/audio/`, `lib/infrastructure/`):** Added `HexaLinesSoundCues.pieceRotate` and `PieceRotated` mapping in `HexaLinesSoundMapper`, registered `'audio/fit_piece_rotate.wav'` in `providers.dart`, extracted reusable `PieceRotateBar` (`lib/infrastructure/ui/widgets/piece_rotate_bar.dart`) shared by `HexaFitUiAdapter` and `HexaLinesUiAdapter`, and wired select-on-first-tap / rotate-CW-on-second-tap plus Rotate left / Rotate right buttons in `HexaLinesUiAdapter`.
+- **Tests & Docs:** Updated harnesses and expanded domain, audio, presentation ViewModel, persistence round-trip, and Flutter widget tests (including a rotation-and-translation uniqueness catalog invariant and rotation-aware defeat tests), synced `docs/diagrams/domain-engine-class-diagram.puml` and `GLOSSARY.md`, and verified architecture guards, static analysis, `dart test`, and `flutter test`.
+
+**Team modifications:** Chose the 3-cell V-bend and 4-cell L-hook as the initial additions, selected Hexa Fit-matching UI controls (rotate bar + second tap on selected slot rotates 60° CW), and requested adding the chiral mirror inverted 4-cell L-hook to complete the L-hook pair.
+
+**Lessons learned:** When adding rotation to a placement game, updating defeat evaluation (`evaluate`) to test every topology orientation (`0..rotationSteps - 1`) is essential so players are never falsely declared defeated when a piece fits after rotating. Modeling rotation as a variant-local sealed move (`LinesMove`) automatically preserved streak, zero score delta, audio dispatch, and rotated-tray session persistence with zero changes to the generic engine or session codec.

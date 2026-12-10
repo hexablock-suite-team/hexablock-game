@@ -7,6 +7,8 @@ import 'package:test/test.dart';
 
 import '../../_support/fakes/fake_progress_repository.dart';
 import '../../_support/fakes/fake_saved_session_repository.dart';
+import '../../_support/mothers/progress_mother.dart';
+import '../../_support/mothers/session_mother.dart';
 
 final class _StubVariant implements IGameVariant {
   @override
@@ -57,7 +59,10 @@ void main() {
         final registry = GameVariantRegistry()..register(HexaLinesFactory());
         final progressRepo = FakeProgressRepository(
           initial: <String, Progress>{
-            'hexa_lines': Progress.highScore('hexa_lines', 1840),
+            'hexa_lines': ProgressMother.highScore(
+              gameId: 'hexa_lines',
+              bestScore: 1840,
+            ),
           },
         );
         final viewModel = HomeViewModel(
@@ -91,7 +96,7 @@ void main() {
         final registry = GameVariantRegistry()..register(HexaLinesFactory());
         final progressRepo = FakeProgressRepository(
           initial: <String, Progress>{
-            'hexa_lines': Progress.empty('hexa_lines'),
+            'hexa_lines': ProgressMother.empty(gameId: 'hexa_lines'),
           },
         );
         final viewModel = HomeViewModel(
@@ -154,15 +159,15 @@ void main() {
           );
         final progressRepo = FakeProgressRepository(
           initial: <String, Progress>{
-            'custom_levels': Progress(
+            'custom_levels': ProgressMother.withLevels(
               gameId: 'custom_levels',
               bestScore: 0,
-              levelRecords: const <String, LevelRecord>{
-                'lvl_1': LevelRecord(
+              levelRecords: <String, LevelRecord>{
+                'lvl_1': ProgressMother.levelRecord(
                   stars: 2,
                   bestScore: 250,
                   bestMoves: 5,
-                  bestElapsed: Duration(seconds: 15),
+                  bestElapsed: const Duration(seconds: 15),
                 ),
               },
             ),
@@ -207,7 +212,10 @@ void main() {
       'should_not_mutate_stored_progress_when_variant_is_selected',
       () async {
         // Given
-        final existingProgress = Progress.highScore('hexa_lines', 750);
+        final existingProgress = ProgressMother.highScore(
+          gameId: 'hexa_lines',
+          bestScore: 750,
+        );
         final registry = GameVariantRegistry()..register(HexaLinesFactory());
         final progressRepo = FakeProgressRepository(
           initial: <String, Progress>{'hexa_lines': existingProgress},
@@ -269,20 +277,13 @@ void main() {
         final registry = GameVariantRegistry()..register(factory);
         final savedSessionRepo = FakeSavedSessionRepository(
           initial: <String, SavedSession<Object?>>{
-            'hexa_lines': SavedSession<LinesState>(
-              gameId: 'hexa_lines',
+            'hexa_lines': SessionMother.hexaLines(
+              boardRadius: 4,
+              tray: const <Piece<HexColor>?>[null, null, null],
               seed: 123,
-              snapshot: GameSnapshot<LinesState>(
-                session: GameSession<LinesState>(
-                  state: LinesState(
-                    board: HexBoard<HexColor>.hexagon(radius: 4),
-                    tray: const <Piece<HexColor>?>[null, null, null],
-                  ),
-                  score: const Score(15),
-                  status: GameStatus.playing,
-                  moveCount: 1,
-                ),
-              ),
+              score: 15,
+              moveCount: 1,
+              includeRng: false,
             ),
           },
         );

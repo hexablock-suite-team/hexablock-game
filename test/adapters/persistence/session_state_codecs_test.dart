@@ -9,6 +9,10 @@ import 'package:hexa/domain/variants/hexa_lines/hexa_lines.dart';
 import 'package:hexa/domain/variants/hexa_merge/hexa_merge.dart';
 import 'package:test/test.dart';
 
+import '../../_support/builders/piece_builder.dart';
+import '../../_support/mothers/hexa_lines_mother.dart';
+import '../../_support/mothers/hexa_merge_mother.dart';
+
 void main() {
   group('SessionStateCodecRegistry', () {
     test('should_resolve_registered_codec_when_type_and_game_id_match', () {
@@ -66,24 +70,19 @@ void main() {
       'should_round_trip_board_tray_null_gaps_multi_cell_pieces_and_streak_when_encoded_and_decoded',
       () {
         // Given
-        final board = HexBoard<HexColor>.hexagon(
-          radius: 4,
+        final multiCellPiece = PieceBuilder<HexColor>()
+            .cell(0, 0, HexColor.yellow)
+            .cell(1, 0, HexColor.yellow)
+            .cell(0, 1, HexColor.orange)
+            .build();
+        final singlePiece = HexaLinesMother.monomino(HexColor.blue);
+        final state = HexaLinesMother.state(
+          boardRadius: 4,
           cells: <Coord, HexColor>{
             const Coord(0, 0): HexColor.red,
             const Coord(2, -1): HexColor.cyan,
             const Coord(-3, 2): HexColor.purple,
           },
-        );
-        final multiCellPiece = Piece<HexColor>(<Coord, HexColor>{
-          const Coord(0, 0): HexColor.yellow,
-          const Coord(1, 0): HexColor.yellow,
-          const Coord(0, 1): HexColor.orange,
-        });
-        final singlePiece = Piece<HexColor>(<Coord, HexColor>{
-          const Coord(0, 0): HexColor.blue,
-        });
-        final state = LinesState(
-          board: board,
           tray: <Piece<HexColor>?>[multiCellPiece, null, singlePiece],
           streak: 3,
         );
@@ -109,8 +108,8 @@ void main() {
       'should_round_trip_empty_board_and_all_null_tray_when_encoded_and_decoded',
       () {
         // Given
-        final state = LinesState(
-          board: HexBoard<HexColor>.hexagon(radius: 2),
+        final state = HexaLinesMother.state(
+          boardRadius: 2,
           tray: const <Piece<HexColor>?>[null, null, null],
           streak: 0,
         );
@@ -216,16 +215,13 @@ void main() {
       'should_round_trip_board_tiles_and_target_tile_when_encoded_and_decoded',
       () {
         // Given
-        final state = MergeState<Tile>(
-          board: HexBoard<Tile>.hexagon(
-            radius: 2,
-            cells: <Coord, Tile>{
-              const Coord(0, 0): Tile(2),
-              const Coord(1, -1): Tile(64),
-              const Coord(-2, 2): Tile(512),
-            },
-          ),
-          target: Tile(2048),
+        final state = HexaMergeMother.state(
+          boardRadius: 2,
+          cells: <Coord, Tile>{
+            const Coord(0, 0): Tile(2),
+            const Coord(1, -1): Tile(64),
+            const Coord(-2, 2): Tile(512),
+          },
         );
 
         // When

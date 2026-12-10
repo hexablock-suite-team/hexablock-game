@@ -1,7 +1,8 @@
 import 'package:hexa/adapters/persistence/persistence_schema.dart';
 import 'package:hexa/adapters/persistence/progress_row_mapper.dart';
-import 'package:hexa/domain/domain.dart';
 import 'package:test/test.dart';
+
+import '../../_support/mothers/progress_mother.dart';
 
 void main() {
   group('ProgressRowMapper', () {
@@ -10,7 +11,7 @@ void main() {
 
     test('should_round_trip_empty_progress_when_mapped_to_sqlite_rows', () {
       // Given
-      final progress = Progress.empty('hexa_lines');
+      final progress = ProgressMother.empty(gameId: 'hexa_lines');
 
       // When
       final progressRow = mapper.toProgressRow(
@@ -26,7 +27,9 @@ void main() {
         ProgressTable.colGameId: 'hexa_lines',
         ProgressTable.colBestScore: 0,
         ProgressTable.colUpdatedAt: timestampMs,
+        ProgressTable.colPendingSync: 0,
       });
+      expect(mapper.isPendingSync(progressRow), isFalse);
       expect(levelRows, isEmpty);
       expect(restored, equals(progress));
     });
@@ -35,7 +38,10 @@ void main() {
       'should_round_trip_endless_high_score_when_mapped_to_sqlite_rows',
       () {
         // Given
-        final progress = Progress.highScore('hexa_merge', 16384);
+        final progress = ProgressMother.highScore(
+          gameId: 'hexa_merge',
+          bestScore: 16384,
+        );
 
         // When
         final progressRow = mapper.toProgressRow(
@@ -56,21 +62,21 @@ void main() {
       'should_round_trip_multi_level_progress_when_mapped_to_relational_rows',
       () {
         // Given
-        final progress = Progress(
+        final progress = ProgressMother.withLevels(
           gameId: 'hexa_fit',
           bestScore: 1450,
-          levelRecords: const <String, LevelRecord>{
-            'level_01': LevelRecord(
+          levelRecords: {
+            'level_01': ProgressMother.levelRecord(
               stars: 3,
               bestScore: 500,
               bestMoves: 5,
-              bestElapsed: Duration(seconds: 18, milliseconds: 250),
+              bestElapsed: const Duration(seconds: 18, milliseconds: 250),
             ),
-            'level_02': LevelRecord(
+            'level_02': ProgressMother.levelRecord(
               stars: 2,
               bestScore: 950,
               bestMoves: 8,
-              bestElapsed: Duration(minutes: 1, seconds: 12),
+              bestElapsed: const Duration(minutes: 1, seconds: 12),
             ),
           },
         );
@@ -107,17 +113,23 @@ void main() {
       'should_group_multiple_variants_and_level_rows_when_mapping_get_all_rows',
       () {
         // Given
-        final lines = Progress.highScore('hexa_lines', 2400);
-        final merge = Progress.highScore('hexa_merge', 8192);
-        final fit = Progress(
+        final lines = ProgressMother.highScore(
+          gameId: 'hexa_lines',
+          bestScore: 2400,
+        );
+        final merge = ProgressMother.highScore(
+          gameId: 'hexa_merge',
+          bestScore: 8192,
+        );
+        final fit = ProgressMother.withLevels(
           gameId: 'hexa_fit',
           bestScore: 700,
-          levelRecords: const <String, LevelRecord>{
-            'level_03': LevelRecord(
+          levelRecords: {
+            'level_03': ProgressMother.levelRecord(
               stars: 1,
               bestScore: 700,
               bestMoves: 11,
-              bestElapsed: Duration(seconds: 45),
+              bestElapsed: const Duration(seconds: 45),
             ),
           },
         );
@@ -147,29 +159,35 @@ void main() {
       'should_scope_rows_by_profile_id_when_custom_profile_is_used',
       () {
         // Given
-        final guestLines = Progress.highScore('hexa_lines', 300);
-        final userLines = Progress.highScore('hexa_lines', 9900);
-        final userFit = Progress(
+        final guestLines = ProgressMother.highScore(
+          gameId: 'hexa_lines',
+          bestScore: 300,
+        );
+        final userLines = ProgressMother.highScore(
+          gameId: 'hexa_lines',
+          bestScore: 9900,
+        );
+        final userFit = ProgressMother.withLevels(
           gameId: 'hexa_fit',
           bestScore: 500,
-          levelRecords: const <String, LevelRecord>{
-            'level_01': LevelRecord(
+          levelRecords: {
+            'level_01': ProgressMother.levelRecord(
               stars: 3,
               bestScore: 500,
               bestMoves: 4,
-              bestElapsed: Duration(seconds: 12),
+              bestElapsed: const Duration(seconds: 12),
             ),
           },
         );
-        final guestFit = Progress(
+        final guestFit = ProgressMother.withLevels(
           gameId: 'hexa_fit',
           bestScore: 100,
-          levelRecords: const <String, LevelRecord>{
-            'level_01': LevelRecord(
+          levelRecords: {
+            'level_01': ProgressMother.levelRecord(
               stars: 1,
               bestScore: 100,
               bestMoves: 9,
-              bestElapsed: Duration(seconds: 40),
+              bestElapsed: const Duration(seconds: 40),
             ),
           },
         );
@@ -210,6 +228,38 @@ void main() {
         expect(guestRestored['hexa_fit'], equals(guestFit));
         expect(userRestored['hexa_lines'], equals(userLines));
         expect(userRestored['hexa_fit'], equals(userFit));
+      },
+    );
+
+    test(
+      'should_encode_and_decode_pending_sync_flag_when_mapping_progress_rows',
+      () {
+        // Given
+        final progress = ProgressMother.highScore(
+          gameId: 'hexa_lines',
+          bestScore: 1500,
+        );
+
+        // When
+        final dirtyRow = mapper.toProgressRow(
+          progress,
+          profileId: 'acc_7',
+          updatedAtMs: timestampMs,
+          pendingSync: true,
+        );
+        final cleanRow = mapper.toProgressRow(
+          progress,
+          profileId: 'acc_7',
+          updatedAtMs: timestampMs,
+          pendingSync: false,
+        );
+
+        // Then
+        expect(PersistenceSchema.databaseVersion, equals(3));
+        expect(dirtyRow[ProgressTable.colPendingSync], equals(1));
+        expect(cleanRow[ProgressTable.colPendingSync], equals(0));
+        expect(mapper.isPendingSync(dirtyRow), isTrue);
+        expect(mapper.isPendingSync(cleanRow), isFalse);
       },
     );
   });

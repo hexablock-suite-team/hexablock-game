@@ -1,0 +1,6 @@
+{
+  "statusCode": 409,
+  "error": "Conflict",
+  "message": "Email already registered",
+  "field": "email"
+}

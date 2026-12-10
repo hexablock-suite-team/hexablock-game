@@ -3,6 +3,7 @@ import 'package:hexa/domain/domain.dart';
 import 'package:test/test.dart';
 
 import '../_support/fakes/fake_progress_repository.dart';
+import '../_support/mothers/progress_mother.dart';
 
 void main() {
   group('RecordGameResultUseCase', () {
@@ -26,12 +27,15 @@ void main() {
         );
 
         // Then
-        expect(output.progress, Progress.highScore('hexa_lines', 320));
+        expect(
+          output.progress,
+          ProgressMother.highScore(gameId: 'hexa_lines', bestScore: 320),
+        );
         expect(output.isNewBest, isTrue);
         expect(progressRepo.saveCount, 1);
         expect(
           progressRepo.snapshot['hexa_lines'],
-          Progress.highScore('hexa_lines', 320),
+          ProgressMother.highScore(gameId: 'hexa_lines', bestScore: 320),
         );
       },
     );
@@ -42,7 +46,10 @@ void main() {
         // Given
         final progressRepo = FakeProgressRepository(
           initial: <String, Progress>{
-            'hexa_lines': Progress.highScore('hexa_lines', 500),
+            'hexa_lines': ProgressMother.highScore(
+              gameId: 'hexa_lines',
+              bestScore: 500,
+            ),
           },
         );
         final useCase = RecordGameResultUseCase(
@@ -74,7 +81,10 @@ void main() {
         // Given
         final progressRepo = FakeProgressRepository(
           initial: <String, Progress>{
-            'hexa_lines': Progress.highScore('hexa_lines', 900),
+            'hexa_lines': ProgressMother.highScore(
+              gameId: 'hexa_lines',
+              bestScore: 900,
+            ),
           },
         );
         final useCase = RecordGameResultUseCase(
@@ -155,7 +165,10 @@ void main() {
         // Given
         final progressRepo = FakeProgressRepository(
           initial: <String, Progress>{
-            'hexa_lines': Progress.highScore('hexa_lines', 200),
+            'hexa_lines': ProgressMother.highScore(
+              gameId: 'hexa_lines',
+              bestScore: 200,
+            ),
           },
           writeError: StateError('disk full'),
         );
@@ -203,7 +216,7 @@ void main() {
         // Given — a 3-star, 2-move record is stored
         final progressRepo = FakeProgressRepository(
           initial: {
-            'hexa_fit': Progress(
+            'hexa_fit': ProgressMother.withLevels(
               gameId: 'hexa_fit',
               bestScore: 3,
               levelRecords: {'fit_1': _record(stars: 3, moves: 2)},
@@ -234,7 +247,7 @@ void main() {
         final useCase = RecordGameResultUseCase(
           progressRepository: FakeProgressRepository(
             initial: {
-              'hexa_fit': Progress(
+              'hexa_fit': ProgressMother.withLevels(
                 gameId: 'hexa_fit',
                 bestScore: 3,
                 levelRecords: {'fit_1': _record(stars: 3, moves: 5)},
@@ -298,9 +311,10 @@ RecordGameResultInput _levelWin({required int moves, required int stars}) =>
       levelId: 'fit_1',
     );
 
-LevelRecord _record({required int stars, required int moves}) => LevelRecord(
-  stars: stars,
-  bestScore: 3,
-  bestMoves: moves,
-  bestElapsed: Duration.zero,
-);
+LevelRecord _record({required int stars, required int moves}) =>
+    ProgressMother.levelRecord(
+      stars: stars,
+      bestScore: 3,
+      bestMoves: moves,
+      bestElapsed: Duration.zero,
+    );

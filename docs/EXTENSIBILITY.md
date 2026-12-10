@@ -5,7 +5,7 @@ HexaBlock Suite is built around **one generic hexagonal engine** (`lib/domain/en
 Adding a new game variant (such as `hexa_fit` or a future fourth variant, alongside existing `hexa_lines` and `hexa_merge`) is strictly additive across layers (`ADR-0002`, `ADR-0003`, `ADR-0007`, `ADR-0008`). You **never edit**:
 
 - `lib/domain/engine/**` (`GameEngine`, `Board`, `IGameRules`, `GameEngineAssembler`, `GameVariantRegistry`)
-- `lib/application/**` (`LoadHomeUseCase`, `LoadLevelListUseCase`, `FindLevelUseCase`, `LocateLevelUseCase`, `StartGameUseCase`, `SubmitMoveUseCase`, `UndoMoveUseCase`, `RedoMoveUseCase`, `PersistSessionUseCase`, `RecordGameResultUseCase`, `SoundCue`, `AudioGameObserver`, `EngineSoundMapper`, `SoundEventMapperRegistry`)
+- `lib/application/**` (`LoadHomeUseCase`, `LoadLevelListUseCase`, `FindLevelUseCase`, `LocateLevelUseCase`, `StartGameUseCase`, `SubmitMoveUseCase`, `UndoMoveUseCase`, `RedoMoveUseCase`, `PersistSessionUseCase`, `RecordGameResultUseCase`, `SyncProgressUseCase`, `AuthenticatedUseCaseDecorator`, `PostResultSyncDecorator`, `SyncCoordinator`, `SoundCue`, `AudioGameObserver`, `EngineSoundMapper`, `SoundEventMapperRegistry`)
 - `lib/adapters/presentation/home_view_model.dart`, `level_list_view_model.dart` or `game_view_model.dart`
 - `lib/adapters/persistence/progress_row_mapper.dart`, `saved_session_mapper.dart`, or `session_state_codec_registry.dart`
 - `lib/infrastructure/persistence/app_database.dart`, `sqlite_progress_repository.dart`, or `sqlite_saved_session_repository.dart`
@@ -98,7 +98,7 @@ Bind the typed domain factory and pure-Dart presenter to the shared Flutter shel
    - If the variant implements `ISessionStateCodec<TState>`, register `const <Variant>SessionStateCodec()` in `sessionStateCodecRegistryProvider`.
    - If the variant implements `ISoundEventMapper`, register `<Variant>SoundMapper()` by `gameId` in `soundEventMapperRegistryProvider` (`SoundEventMapperRegistry`).
 
-Once registered in those providers, the variant automatically appears on `HomeScreen`, persists `Progress` / `LevelRecord`s and resumable `SavedSession`s in SQLite (`ADR-0009`), participates in progress/resume/undo flows (`LoadHomeUseCase`, `PersistSessionUseCase`, `RecordGameResultUseCase`, `UndoMoveUseCase`, `RedoMoveUseCase`), and launches into the shared `GameScreen` shell.
+Once registered in those providers, the variant automatically appears on `HomeScreen`, persists `Progress` / `LevelRecord`s and resumable `SavedSession`s in SQLite (`ADR-0009`), participates in progress/resume/undo flows (`LoadHomeUseCase`, `PersistSessionUseCase`, `RecordGameResultUseCase`, `UndoMoveUseCase`, `RedoMoveUseCase`), syncs its `Progress` monotonically by canonical `gameId` across every `UC-016` background trigger (`SyncProgressUseCase`, `PostResultSyncDecorator`, `SyncCoordinator`, `ADR-0012`), and launches into the shared `GameScreen` shell.
 
 ---
 

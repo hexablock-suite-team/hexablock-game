@@ -6,6 +6,7 @@ import 'package:hexa/application/application.dart';
 /// [SoundCue] type.
 abstract final class HexaLinesSoundCues {
   static const SoundCue piecePlace = SoundCue('hexa_lines.piece_place');
+  static const SoundCue pieceRotate = SoundCue('hexa_lines.piece_rotate');
   static const SoundCue lineClear = SoundCue('hexa_lines.line_clear');
   static const SoundCue comboClear = SoundCue('hexa_lines.combo_clear');
   static const SoundCue piecePickup = SoundCue('hexa_lines.piece_pickup');
