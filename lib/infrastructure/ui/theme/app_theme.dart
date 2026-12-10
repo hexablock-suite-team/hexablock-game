@@ -331,6 +331,7 @@ final class HexaUiTokens extends ThemeExtension<HexaUiTokens> {
   final Color streakActive;
   final Color streakInactive;
   final Color targetHighlight;
+  final Color scoreGainHighlight;
 
   const HexaUiTokens({
     required this.offlineBadge,
@@ -343,6 +344,7 @@ final class HexaUiTokens extends ThemeExtension<HexaUiTokens> {
     required this.streakActive,
     required this.streakInactive,
     required this.targetHighlight,
+    required this.scoreGainHighlight,
   });
 
   static const HexaUiTokens light = HexaUiTokens(
@@ -385,6 +387,7 @@ final class HexaUiTokens extends ThemeExtension<HexaUiTokens> {
     streakActive: Color(0xFFD97706),
     streakInactive: Color(0xFF435B50),
     targetHighlight: Color(0xFF0F7659),
+    scoreGainHighlight: Color(0xFF047857),
   );
 
   static const HexaUiTokens dark = HexaUiTokens(
@@ -427,6 +430,7 @@ final class HexaUiTokens extends ThemeExtension<HexaUiTokens> {
     streakActive: Color(0xFFF5A25D),
     streakInactive: Color(0xFF9BB4A7),
     targetHighlight: Color(0xFF86EFAC),
+    scoreGainHighlight: Color(0xFF4ADE80),
   );
 
   static HexaUiTokens of(BuildContext context) {
@@ -450,6 +454,7 @@ final class HexaUiTokens extends ThemeExtension<HexaUiTokens> {
     Color? streakActive,
     Color? streakInactive,
     Color? targetHighlight,
+    Color? scoreGainHighlight,
   }) => HexaUiTokens(
     offlineBadge: offlineBadge ?? this.offlineBadge,
     onlineBadge: onlineBadge ?? this.onlineBadge,
@@ -461,6 +466,7 @@ final class HexaUiTokens extends ThemeExtension<HexaUiTokens> {
     streakActive: streakActive ?? this.streakActive,
     streakInactive: streakInactive ?? this.streakInactive,
     targetHighlight: targetHighlight ?? this.targetHighlight,
+    scoreGainHighlight: scoreGainHighlight ?? this.scoreGainHighlight,
   );
 
   @override
@@ -489,6 +495,9 @@ final class HexaUiTokens extends ThemeExtension<HexaUiTokens> {
       targetHighlight:
           Color.lerp(targetHighlight, other.targetHighlight, t) ??
           targetHighlight,
+      scoreGainHighlight:
+          Color.lerp(scoreGainHighlight, other.scoreGainHighlight, t) ??
+          scoreGainHighlight,
     );
   }
 }
