@@ -38,7 +38,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String bestScoreLabel(int score) {
-    return 'Mejor puntuación: $score';
+    return 'Récord: $score';
   }
 
   @override
@@ -522,7 +522,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get dismissAction => 'Descartar';
 
   @override
-  String get syncNowAction => 'Sincronizar ahora';
+  String get syncNowAction => 'Sincronizar';
 
   @override
   String get syncStatusSynced => 'Progreso sincronizado';

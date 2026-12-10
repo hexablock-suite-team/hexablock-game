@@ -354,26 +354,59 @@ final class HomeScreen extends ConsumerWidget {
         key: const Key('resume_session_dialog'),
         title: Text(l10n.resumeSessionTitle),
         content: Text(l10n.resumeSessionMessage),
+        actionsAlignment: MainAxisAlignment.center,
         actions: [
-          OutlinedButton(
-            key: const Key('resume_new_game_button'),
-            onPressed: () {
-              unawaited(
-                ref.read(audioServiceProvider).playSafely(SoundCue.uiTap),
-              );
-              Navigator.of(dialogContext).pop(false);
-            },
-            child: Text(l10n.newGameAction),
-          ),
-          FilledButton(
-            key: const Key('resume_continue_button'),
-            onPressed: () {
-              unawaited(
-                ref.read(audioServiceProvider).playSafely(SoundCue.uiTap),
-              );
-              Navigator.of(dialogContext).pop(true);
-            },
-            child: Text(l10n.continueAction),
+          SizedBox(
+            width: double.infinity,
+            child: Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    key: const Key('resume_new_game_button'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 46),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
+                    ),
+                    onPressed: () {
+                      unawaited(
+                        ref.read(audioServiceProvider).playSafely(SoundCue.uiTap),
+                      );
+                      Navigator.of(dialogContext).pop(false);
+                    },
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(l10n.newGameAction, maxLines: 1),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton(
+                    key: const Key('resume_continue_button'),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 46),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
+                    ),
+                    onPressed: () {
+                      unawaited(
+                        ref.read(audioServiceProvider).playSafely(SoundCue.uiTap),
+                      );
+                      Navigator.of(dialogContext).pop(true);
+                    },
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(l10n.continueAction, maxLines: 1),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -554,7 +587,7 @@ final class _VariantCard extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
@@ -620,6 +653,15 @@ final class _VariantCard extends StatelessWidget {
                     FilledButton.icon(
                       key: Key('variant_action_${variant.gameId}'),
                       onPressed: onTap,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 40),
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                          12,
+                          10,
+                          16,
+                          10,
+                        ),
+                      ),
                       icon: const Icon(Icons.play_arrow_rounded, size: 18),
                       label: Text(l10n.resumeAction),
                     )
@@ -627,6 +669,15 @@ final class _VariantCard extends StatelessWidget {
                     FilledButton.tonalIcon(
                       key: Key('variant_action_${variant.gameId}'),
                       onPressed: onTap,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 40),
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                          12,
+                          10,
+                          16,
+                          10,
+                        ),
+                      ),
                       icon: const Icon(Icons.play_arrow_rounded, size: 18),
                       label: Text(l10n.playAction),
                     ),

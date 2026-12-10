@@ -416,7 +416,7 @@ final class HexaUiTokens extends ThemeExtension<HexaUiTokens> {
       ),
       VariantAccentRole.neutral: VariantAccentColors(
         container: Color(0xFF163228),
-        foreground: Color(0xFF5EEAD4),
+        foreground: Color(0xFFA7F3D0),
         border: Color(0xFF2B5B4A),
       ),
     },
@@ -495,6 +495,9 @@ final class HexaUiTokens extends ThemeExtension<HexaUiTokens> {
 
 /// Application Material 3 light and dark themes (`ThemeMode.system`).
 abstract final class AppTheme {
+  /// Standard rounded-rectangle corner radius shared across app buttons.
+  static const double buttonBorderRadius = 14.0;
+
   static const ColorScheme _lightScheme = ColorScheme(
     brightness: Brightness.light,
     primary: Color(0xFF0F7659),
@@ -522,7 +525,7 @@ abstract final class AppTheme {
     scrim: Color(0xFF000000),
     inverseSurface: Color(0xFF13261E),
     onInverseSurface: Color(0xFFEAF4EE),
-    inversePrimary: Color(0xFF5EEAD4),
+    inversePrimary: Color(0xFFA7F3D0),
     surfaceContainerLowest: Color(0xFFFFFFFF),
     surfaceContainerLow: Color(0xFFEDF3EF),
     surfaceContainer: Color(0xFFE5EFE9),
@@ -532,7 +535,7 @@ abstract final class AppTheme {
 
   static const ColorScheme _darkScheme = ColorScheme(
     brightness: Brightness.dark,
-    primary: Color(0xFF5EEAD4),
+    primary: Color(0xFFA7F3D0),
     onPrimary: Color(0xFF04261B),
     primaryContainer: Color(0xFF134434),
     onPrimaryContainer: Color(0xFFA7F3D0),
@@ -587,6 +590,9 @@ abstract final class AppTheme {
     required ColorScheme scheme,
     required List<ThemeExtension<dynamic>> extensions,
   }) {
+    final buttonShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(buttonBorderRadius),
+    );
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
@@ -605,6 +611,18 @@ abstract final class AppTheme {
           borderRadius: BorderRadius.circular(18),
           side: BorderSide(color: scheme.outlineVariant),
         ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(shape: buttonShape),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(shape: buttonShape),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(shape: buttonShape),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(shape: buttonShape),
       ),
       extensions: extensions,
     );
