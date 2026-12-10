@@ -98,6 +98,43 @@ void main() {
         );
       },
     );
+
+    test(
+      'should_standardize_dark_accent_and_rounded_rectangle_button_shapes_when_building_themes',
+      () {
+        // Given / When
+        final lightTheme = AppTheme.light();
+        final darkTheme = AppTheme.dark();
+
+        // Then — Dark primary matches TitleScreen emerald accent (#A7F3D0)
+        expect(darkTheme.colorScheme.primary, const Color(0xFFA7F3D0));
+        expect(
+          darkTheme.colorScheme.primary,
+          equals(darkTheme.colorScheme.onPrimaryContainer),
+        );
+        expect(lightTheme.colorScheme.primary, const Color(0xFF0F7659));
+
+        // Standard buttons share rounded-rectangle shape in both themes
+        for (final theme in <ThemeData>[lightTheme, darkTheme]) {
+          final buttonStyles = <ButtonStyle?>[
+            theme.filledButtonTheme.style,
+            theme.outlinedButtonTheme.style,
+            theme.textButtonTheme.style,
+            theme.elevatedButtonTheme.style,
+          ];
+          for (final style in buttonStyles) {
+            final shape = style?.shape?.resolve(<WidgetState>{});
+            expect(shape, isA<RoundedRectangleBorder>());
+            expect(
+              (shape! as RoundedRectangleBorder).borderRadius,
+              BorderRadius.circular(AppTheme.buttonBorderRadius),
+            );
+          }
+          // Theme/language SegmentedButton keeps its default Material 3 shape
+          expect(theme.segmentedButtonTheme.style, isNull);
+        }
+      },
+    );
   });
 
   group('ConnectionStatusPill', () {
