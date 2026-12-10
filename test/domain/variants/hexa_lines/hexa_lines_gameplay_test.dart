@@ -7,7 +7,7 @@ import '../../../_support/mothers/hexa_lines_mother.dart';
 import '../../../_support/scenarios/engine_scenario.dart';
 
 void main() {
-  EngineScenario<HexColor, PlacePiece, LinesState> stagedLines({
+  EngineScenario<HexColor, LinesMove, LinesState> stagedLines({
     required HexBoard<HexColor> board,
     required List<Piece<HexColor>?> tray,
     required int boardRadius,
@@ -31,7 +31,7 @@ void main() {
     seed: seed,
   );
 
-  PlacePiece? findFirstLegalMove(LinesState state, {int? onlySlot}) {
+  LinesMove? findFirstLegalMove(LinesState state, {int? onlySlot}) {
     final startSlot = onlySlot ?? 0;
     final endSlot = onlySlot != null ? onlySlot + 1 : state.tray.length;
     for (var slot = startSlot; slot < endSlot; slot++) {
@@ -42,6 +42,21 @@ void main() {
         final origin = coord - referenceOffset;
         if (state.board.canPlace(piece, origin)) {
           return PlacePiece(slotIndex: slot, origin: origin);
+        }
+      }
+    }
+    final topology = state.board.topology;
+    for (var slot = startSlot; slot < endSlot; slot++) {
+      final piece = state.tray[slot];
+      if (piece == null) continue;
+      for (var steps = 1; steps < topology.rotationSteps; steps++) {
+        final rotated = piece.rotate(steps, topology);
+        final referenceOffset = rotated.cells.keys.first;
+        for (final coord in state.board.shape.cells()) {
+          final origin = coord - referenceOffset;
+          if (state.board.canPlace(rotated, origin)) {
+            return RotatePiece(slotIndex: slot, steps: steps);
+          }
         }
       }
     }
@@ -120,7 +135,7 @@ void main() {
           result.events,
           containsAll(<IDomainEvent>[
             const PiecePlaced(slotIndex: 1, origin: Coord(0, 0), cellCount: 1),
-            const MovePlayed<PlacePiece>(move),
+            const MovePlayed<LinesMove>(move),
           ]),
         );
       },
@@ -170,6 +185,142 @@ void main() {
         }
         expect(scenario.session, equals(snapshotBefore));
         expect(scenario.events, hasLength(eventsBefore));
+      },
+    );
+    test(
+      'should_rotate_tray_piece_60_degrees_cw_and_ccw_preserving_board_streak_and_score_when_rotate_piece_submitted',
+      () {
+        // Given
+        final bar2 = HexaLinesMother.horizontalBar2(HexColor.cyan);
+        final mono = HexaLinesMother.monomino(HexColor.yellow);
+        final board = HexaLinesMother.boardWithCells(
+          <Coord, HexColor>{const Coord(0, 0): HexColor.red},
+          radius: 2,
+        );
+        final scenario = stagedLines(
+          boardRadius: 2,
+          board: board,
+          tray: [bar2, mono, null],
+          catalog: [mono],
+          streak: 3,
+          score: const Score(50),
+          moveCount: 4,
+        );
+
+        // When — rotate CW 60° then CCW 60° (via steps: -1)
+        const cwMove = RotatePiece(slotIndex: 0, steps: 1);
+        final cwResult = scenario.play(cwMove);
+        final afterCwTrayPiece = scenario.session.state.tray[0];
+
+        const ccwMove = RotatePiece(slotIndex: 0, steps: -1);
+        final ccwResult = scenario.play(ccwMove);
+
+        // Then
+        expect(cwResult.accepted, isTrue);
+        expect(
+          afterCwTrayPiece,
+          equals(bar2.rotate(1, const HexTopology())),
+        );
+        expect(
+          cwResult.events,
+          containsAll(<IDomainEvent>[
+            const PieceRotated(slotIndex: 0, steps: 1),
+            const MovePlayed<LinesMove>(cwMove),
+          ]),
+        );
+
+        expect(ccwResult.accepted, isTrue);
+        expect(scenario.session.state.tray[0], equals(bar2));
+        expect(scenario.session.state.tray[1], equals(mono));
+        expect(scenario.session.state.tray[2], isNull);
+        expect(scenario.session.state.board, equals(board));
+        expect(scenario.session.state.streak, equals(3));
+        expect(scenario.session.score, equals(const Score(50)));
+        expect(scenario.session.moveCount, equals(6));
+        expect(
+          ccwResult.events,
+          containsAll(<IDomainEvent>[
+            const PieceRotated(slotIndex: 0, steps: -1),
+            const MovePlayed<LinesMove>(ccwMove),
+          ]),
+        );
+      },
+    );
+
+    test(
+      'should_return_to_original_orientation_when_rotated_six_times',
+      () {
+        // Given
+        final hook = defaultHexaLinesCatalog.firstWhere(
+          (p) => p.cells.containsKey(const Coord(2, -1)),
+        );
+        final scenario = stagedLines(
+          boardRadius: 4,
+          board: HexaLinesMother.emptyBoard(radius: 4),
+          tray: [hook, null, null],
+          catalog: [hook],
+        );
+
+        // When
+        for (var i = 0; i < 6; i++) {
+          final result = scenario.play(
+            const RotatePiece(slotIndex: 0, steps: 1),
+          );
+          expect(result.accepted, isTrue);
+        }
+
+        // Then
+        expect(scenario.session.state.tray[0], equals(hook));
+      },
+    );
+
+    test(
+      'should_reject_rotation_with_invalid_move_when_slot_is_empty_out_of_range_or_noop_steps',
+      () {
+        // Given
+        final bar2 = HexaLinesMother.horizontalBar2();
+        final scenario = stagedLines(
+          boardRadius: 2,
+          board: HexaLinesMother.emptyBoard(radius: 2),
+          tray: [bar2, null, null],
+          catalog: [bar2],
+        );
+        final snapshotBefore = scenario.session;
+
+        // When
+        final negativeSlot = scenario.play(
+          const RotatePiece(slotIndex: -1, steps: 1),
+        );
+        final outOfRangeSlot = scenario.play(
+          const RotatePiece(slotIndex: 3, steps: 1),
+        );
+        final emptySlot = scenario.play(
+          const RotatePiece(slotIndex: 1, steps: 1),
+        );
+        final zeroSteps = scenario.play(
+          const RotatePiece(slotIndex: 0, steps: 0),
+        );
+        final fullTurnSteps = scenario.play(
+          const RotatePiece(slotIndex: 0, steps: 6),
+        );
+        final negativeFullTurnSteps = scenario.play(
+          const RotatePiece(slotIndex: 0, steps: -6),
+        );
+
+        // Then
+        for (final rejected in [
+          negativeSlot,
+          outOfRangeSlot,
+          emptySlot,
+          zeroSteps,
+          fullTurnSteps,
+          negativeFullTurnSteps,
+        ]) {
+          expect(rejected.accepted, isFalse);
+          expect(rejected.rejection, equals(Rejection.invalidMove));
+          expect(rejected.events, isEmpty);
+        }
+        expect(scenario.session, equals(snapshotBefore));
       },
     );
   });
@@ -463,6 +614,54 @@ void main() {
     );
 
     test(
+      'should_remain_playing_when_tray_piece_fits_only_after_rotation',
+      () {
+        // Given — Radius-2 board matching isolatedGapsRadius2Board plus an
+        // extra empty cell at (-2,2) where mono fits without completing any
+        // line. After placing mono, the remaining empty cells are
+        // {(0,0),(0,-1),(-2,0),(-1,2),(1,1),(2,-2)}: zero horizontal pairs,
+        // one SE pair {(0,-1),(0,0)}. Horizontal bar2 {(0,0),(1,0)} cannot fit
+        // unrotated, but fits after 60° CW rotation to {(0,0),(0,1)}.
+        final mono = HexaLinesMother.monomino(HexColor.yellow);
+        final bar2 = HexaLinesMother.horizontalBar2(HexColor.cyan);
+        final board = HexaLinesMother.isolatedGapsRadius2Board().without(
+          const Coord(-2, 2),
+        );
+        final scenario = stagedLines(
+          boardRadius: 2,
+          board: board,
+          tray: [mono, bar2, null],
+          catalog: [mono],
+        );
+
+        // When — place mono at (-2,2) so only the SE pair {(0,-1),(0,0)} remains
+        final placeMono = scenario.play(
+          const PlacePiece(slotIndex: 0, origin: Coord(-2, 2)),
+        );
+
+        // Then — still playing because bar2 fits after 60° CW rotation
+        expect(placeMono.accepted, isTrue);
+        expect(scenario.session.status, equals(GameStatus.playing));
+        expect(
+          scenario
+              .play(const PlacePiece(slotIndex: 1, origin: Coord(0, -1)))
+              .accepted,
+          isFalse,
+        );
+
+        // When — rotate bar2 60° CW and place it at (0,-1)
+        final rotate = scenario.play(const RotatePiece(slotIndex: 1, steps: 1));
+        final placeBar = scenario.play(
+          const PlacePiece(slotIndex: 1, origin: Coord(0, -1)),
+        );
+
+        // Then
+        expect(rotate.accepted, isTrue);
+        expect(placeBar.accepted, isTrue);
+      },
+    );
+
+    test(
       'should_declare_game_over_mid_tray_when_remaining_pieces_cannot_fit',
       () {
         // Given
@@ -631,10 +830,14 @@ void main() {
           // Then — per-turn invariants
           expect(result.accepted, isTrue);
           expect(stateBefore.board.cells, equals(boardCellsBefore));
-          expect(
-            scenario.session.score.value,
-            greaterThan(previousScore.value),
-          );
+          if (nextMove is PlacePiece) {
+            expect(
+              scenario.session.score.value,
+              greaterThan(previousScore.value),
+            );
+          } else {
+            expect(scenario.session.score, equals(previousScore));
+          }
           previousScore = scenario.session.score;
           expect(scenario.session.moveCount, equals(previousMoveCount + 1));
           previousMoveCount = scenario.session.moveCount;

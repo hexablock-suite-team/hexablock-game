@@ -746,5 +746,40 @@ void main() {
         );
       },
     );
+
+    test(
+      'should_rotate_tray_piece_and_persist_orientation_without_changing_score_when_rotate_move_submitted',
+      () async {
+        // Given
+        final bar2 = HexaLinesMother.horizontalBar2(HexColor.cyan);
+        final harness = GameTestHarness.hexaLines(
+          boardRadius: 3,
+          catalog: <Piece<HexColor>>[bar2],
+          seeds: const [901],
+        );
+        await harness.start();
+
+        // When
+        final afterRotate = await harness.submitMove(
+          const RotatePiece(slotIndex: 0, steps: 1),
+        );
+
+        // Then
+        final expectedRotated = bar2.rotate(1, const HexTopology());
+        expect(afterRotate.score, 0);
+        expect(afterRotate.moveCount, 1);
+        expect(afterRotate.isResolving, isFalse);
+        expect(afterRotate.lastRejection, isNull);
+        expect(afterRotate.boardView!.tray[0], equals(expectedRotated));
+        expect(afterRotate.boardView!.tray[1], equals(bar2));
+        expect(afterRotate.lastEvents.whereType<PieceRotated>(), hasLength(1));
+
+        final saved = await harness.savedSessionRepo!.load<LinesState>(
+          'hexa_lines',
+        );
+        expect(saved, isNotNull);
+        expect(saved!.snapshot.session.state.tray[0], equals(expectedRotated));
+      },
+    );
   });
 }
