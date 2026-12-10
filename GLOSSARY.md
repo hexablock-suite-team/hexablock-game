@@ -103,7 +103,7 @@ _Avoid_: Workspace, Tenant, Namespace
 ### Hexa Lines
 
 **Tray**:
-The fixed-slot set of currently available **Piece** offerings in `hexa_lines` (default 3 nullable slots) that keep stable indices as pieces are placed and replenish together once all slots are empty.
+The fixed-slot set of currently available **Piece** offerings in `hexa_lines` (default 3 nullable slots) that keep stable indices as pieces are placed, may be rotated in place in 60° increments before placement, and replenish together once all slots are empty.
 _Avoid_: Hand, Deck, Queue, Pool
 
 **Combo**:

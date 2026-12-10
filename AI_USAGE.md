@@ -2,7 +2,7 @@
 
 **Repository:** hexablock-game — HexaBlock Suite Game (Flutter client)
 **Course:** Desarrollo de Software NRC 15671
-**Last updated:** 2026-12-08
+**Last updated:** 2026-12-09
 
 ---
 
@@ -38,6 +38,7 @@
 | Antigravity             | Gemini 4 Neon (High) | Run `/grill-me` design interview and implement launch `TitleScreen` and `HomeEntryScreen` entry gate (animated radius-3 hex hero, light/dark theme and EN/ES persistence loading gate, dynamic variant strip, in-memory session dismissal, and widget tests). |
 | Antigravity             | Gemini 4 Neon (High) | Implement Issue #53 test-only refactor of pure-Dart suites (`ApplicationGameHarness`, `GameTestHarness` presets, aggregate/variant Object Mothers, `EngineScenario.staged`, ViewModel suite decomposition, containment event assertions, and two-axis code review fixes). |
 | Antigravity             | Gemini 4 Neon (High) | Implement Spec #54 (Tickets #55–#60) end-to-end: ADR-0012, SQLite v3 multi-Profile isolation, startup `AuthSession` restoration, REST + JWT auth and progress clients with JSON contract tests, `LoginScreen` and `RegisterScreen`, monotonic cloud `Progress` sync, library-free AOP `AuthenticatedUseCaseDecorator` and `PostResultSyncDecorator`, Sign Out with offline confirmation, `SyncCoordinator` automatic triggers, and two-axis code review fixes. |
+| Antigravity             | Gemini 4 Neon (High) | Plan and implement Hexa Lines 60° piece rotation (`LinesMove`, `RotatePiece`, `PieceRotated`, rotation-aware defeat evaluation), replace the 29 pre-rotated catalog entries with 13 canonical base shapes (+3-cell V-bend, +4-cell L-hook, +4-cell inverted L-hook), wire `pieceRotate` SFX, and extract a shared `PieceRotateBar` widget reused by Hexa Fit and Hexa Lines. |
 
 ---
 
@@ -610,3 +611,18 @@
 **Team modifications:** None.
 
 **Lessons learned:** Running `test/contracts/` under pure-Dart `dart test` in CI requires keeping `lib/infrastructure/network/` completely free of `package:flutter` imports. Additionally, re-reading and monotonically merging local `Progress` right before persisting sync responses prevents in-flight network requests from overwriting newer local scores or prematurely clearing `pending_sync`, and routing pre-logout sync through `SyncCoordinator` ensures strict single-flight mutual exclusion across every lifecycle trigger.
+
+### Entry 029 — Add Hexa Lines piece rotation and 13-piece canonical catalog
+
+**Task:** Update Hexa Lines (`hexa_lines`) rules and UI to support 60° clockwise and counter-clockwise tray piece rotation mirroring Hexa Fit, and replace the 29 pre-rotated catalog entries with 13 canonical base shapes (the 10 existing base shapes plus a 3-cell V-bend, a 4-cell L-hook, and its chiral mirror inverted L-hook), with zero edits to the generic engine.
+
+**Session Prompts (paraphrase):** Plan and implement Hexa Lines piece rotation like Hexa Fit, removing pre-rotated tray options from the catalog and adding new base shapes (3-cell V-bend, 4-cell L-hook, and inverted 4-cell L-hook) along with matching Hexa Fit-style rotate bar and tap-selected-to-rotate controls, then commit the changes.
+
+**Result obtained:**
+- **Domain (`lib/domain/variants/hexa_lines/`):** Replaced `place_piece.dart` with `lines_move.dart` (`sealed class LinesMove` with `PlacePiece` and `RotatePiece`), added `PieceRotated` to `hexa_lines_events.dart`, condensed `defaultHexaLinesCatalog` to 13 connected, rotation-and-translation-distinct base shapes (adding 3-cell V-bend, 4-cell L-hook, and inverted 4-cell L-hook), updated `HexaLinesRules` (`validate`, `apply`, and rotation-aware `evaluate` checking all 6 orientations before declaring `GameStatus.lost`), and rebound `HexaLinesFactory` to `LinesMove`. Zero changes in `lib/domain/engine/`, `lib/domain/topology/`, or `lib/application/`.
+- **Adapters & Infrastructure (`lib/adapters/audio/`, `lib/infrastructure/`):** Added `HexaLinesSoundCues.pieceRotate` and `PieceRotated` mapping in `HexaLinesSoundMapper`, registered `'audio/fit_piece_rotate.wav'` in `providers.dart`, extracted reusable `PieceRotateBar` (`lib/infrastructure/ui/widgets/piece_rotate_bar.dart`) shared by `HexaFitUiAdapter` and `HexaLinesUiAdapter`, and wired select-on-first-tap / rotate-CW-on-second-tap plus Rotate left / Rotate right buttons in `HexaLinesUiAdapter`.
+- **Tests & Docs:** Updated harnesses and expanded domain, audio, presentation ViewModel, persistence round-trip, and Flutter widget tests (including a rotation-and-translation uniqueness catalog invariant and rotation-aware defeat tests), synced `docs/diagrams/domain-engine-class-diagram.puml` and `GLOSSARY.md`, and verified architecture guards, static analysis, `dart test`, and `flutter test`.
+
+**Team modifications:** Chose the 3-cell V-bend and 4-cell L-hook as the initial additions, selected Hexa Fit-matching UI controls (rotate bar + second tap on selected slot rotates 60° CW), and requested adding the chiral mirror inverted 4-cell L-hook to complete the L-hook pair.
+
+**Lessons learned:** When adding rotation to a placement game, updating defeat evaluation (`evaluate`) to test every topology orientation (`0..rotationSteps - 1`) is essential so players are never falsely declared defeated when a piece fits after rotating. Modeling rotation as a variant-local sealed move (`LinesMove`) automatically preserved streak, zero score delta, audio dispatch, and rotated-tray session persistence with zero changes to the generic engine or session codec.
