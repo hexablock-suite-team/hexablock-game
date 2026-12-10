@@ -13,7 +13,7 @@ void main() {
         const mapper = HexaLinesSoundMapper();
         const events = <IDomainEvent>[
           PiecePlaced(slotIndex: 0, origin: Coord(0, 0), cellCount: 3),
-          MovePlayed<PlacePiece>(
+          MovePlayed<LinesMove>(
             PlacePiece(slotIndex: 0, origin: Coord(0, 0)),
           ),
         ];
@@ -39,7 +39,7 @@ void main() {
         final events = <IDomainEvent>[
           const PiecePlaced(slotIndex: 1, origin: Coord(0, 0), cellCount: 1),
           LineCleared(line),
-          const MovePlayed<PlacePiece>(
+          const MovePlayed<LinesMove>(
             PlacePiece(slotIndex: 1, origin: Coord(0, 0)),
           ),
         ];
@@ -76,7 +76,7 @@ void main() {
               const Coord(0, 0): HexColor.red,
             }),
           ]),
-          const MovePlayed<PlacePiece>(
+          const MovePlayed<LinesMove>(
             PlacePiece(slotIndex: 2, origin: Coord(0, 0)),
           ),
         ];
@@ -124,7 +124,7 @@ void main() {
               const Coord(0, 0): HexColor.green,
             }),
           ]),
-          const MovePlayed<PlacePiece>(
+          const MovePlayed<LinesMove>(
             PlacePiece(slotIndex: 2, origin: Coord(1, 0)),
           ),
         ];
@@ -134,6 +134,24 @@ void main() {
 
         // Then
         expect(cues, equals(const <SoundCue>[HexaLinesSoundCues.piecePlace]));
+      },
+    );
+
+    test(
+      'should_emit_piece_rotate_cue_when_tray_piece_rotated',
+      () {
+        // Given
+        const mapper = HexaLinesSoundMapper();
+        const events = <IDomainEvent>[
+          PieceRotated(slotIndex: 0, steps: 1),
+          MovePlayed<LinesMove>(RotatePiece(slotIndex: 0, steps: 1)),
+        ];
+
+        // When
+        final cues = mapper.map(events);
+
+        // Then
+        expect(cues, equals(const <SoundCue>[HexaLinesSoundCues.pieceRotate]));
       },
     );
   });

@@ -10,6 +10,7 @@ import 'package:hexa/infrastructure/ui/theme/app_theme.dart';
 import 'package:hexa/infrastructure/ui/widgets/hex_board.dart';
 import 'package:hexa/infrastructure/ui/widgets/hex_geometry.dart';
 import 'package:hexa/infrastructure/ui/widgets/hex_piece_preview.dart';
+import 'package:hexa/infrastructure/ui/widgets/piece_rotate_bar.dart';
 import 'package:hexa/infrastructure/ui/widgets/variant_hex_emblem.dart';
 import 'package:hexa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
@@ -523,7 +524,9 @@ final class _HexaFitPlayAreaState extends State<_HexaFitPlayArea> {
               onPanEnd: _onPanEnd,
               onPanCancel: _onPanCancel,
             );
-            final rotateBar = _HexaFitRotateBar(
+            final rotateBar = PieceRotateBar(
+              rotateLeftKey: const Key('hexa_fit_rotate_ccw_button'),
+              rotateRightKey: const Key('hexa_fit_rotate_cw_button'),
               rotateLeftLabel: l10n.rotateLeftAction,
               rotateRightLabel: l10n.rotateRightAction,
               rotateLeftTooltip: l10n.rotateCounterClockwiseTooltip,
@@ -755,83 +758,6 @@ final class _HexaFitPiecePool extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-final class _HexaFitRotateBar extends StatelessWidget {
-  final String rotateLeftLabel;
-  final String rotateRightLabel;
-  final String rotateLeftTooltip;
-  final String rotateRightTooltip;
-  final VoidCallback? onRotateLeft;
-  final VoidCallback? onRotateRight;
-
-  const _HexaFitRotateBar({
-    required this.rotateLeftLabel,
-    required this.rotateRightLabel,
-    required this.rotateLeftTooltip,
-    required this.rotateRightTooltip,
-    required this.onRotateLeft,
-    required this.onRotateRight,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final buttonStyle = FilledButton.styleFrom(
-      backgroundColor: colors.surfaceContainerHigh,
-      foregroundColor: colors.onSurface,
-      disabledBackgroundColor: colors.surfaceContainer.withValues(alpha: 0.5),
-      disabledForegroundColor: colors.onSurfaceVariant.withValues(alpha: 0.38),
-      minimumSize: const Size(0, 48),
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(
-          color: onRotateLeft != null
-              ? colors.outline
-              : colors.outlineVariant.withValues(alpha: 0.5),
-        ),
-      ),
-    );
-
-    return Row(
-      children: [
-        Expanded(
-          child: Tooltip(
-            message: rotateLeftTooltip,
-            child: FilledButton.tonalIcon(
-              key: const Key('hexa_fit_rotate_ccw_button'),
-              onPressed: onRotateLeft,
-              icon: const Icon(Icons.rotate_left_rounded, size: 20),
-              label: Text(
-                rotateLeftLabel,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              style: buttonStyle,
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Tooltip(
-            message: rotateRightTooltip,
-            child: FilledButton.tonalIcon(
-              key: const Key('hexa_fit_rotate_cw_button'),
-              onPressed: onRotateRight,
-              icon: const Icon(Icons.rotate_right_rounded, size: 20),
-              label: Text(
-                rotateRightLabel,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              style: buttonStyle,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }
