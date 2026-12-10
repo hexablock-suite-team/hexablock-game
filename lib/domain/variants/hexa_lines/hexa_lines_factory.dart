@@ -16,12 +16,12 @@ import 'hexa_lines_catalog.dart';
 import 'hexa_lines_rules.dart';
 import 'hexa_lines_scoring.dart';
 import 'lines_state.dart';
-import 'place_piece.dart';
+import 'lines_move.dart';
 
 /// Abstract Factory assembling the Hexa Lines (`hexa_lines`) endless variant
 /// on top of the generic hexagonal engine.
 final class HexaLinesFactory
-    extends IGameVariantFactory<HexColor, PlacePiece, LinesState> {
+    extends IGameVariantFactory<HexColor, LinesMove, LinesState> {
   static const String defaultGameId = 'hexa_lines';
   static const int defaultBoardRadius = 4;
   static const int defaultTraySize = 3;
@@ -73,7 +73,7 @@ final class HexaLinesFactory
   bool get isTimed => false;
 
   @override
-  IGameRules<HexColor, PlacePiece, LinesState> createRules(
+  IGameRules<HexColor, LinesMove, LinesState> createRules(
     IRandomSource rng, {
     IPieceSource<Piece<HexColor>>? pieceSource,
   }) {

@@ -11,6 +11,7 @@ import 'hexa_lines_sound_cues.dart';
 /// - 2+ [LineCleared] events -> [HexaLinesSoundCues.comboClear]
 /// - 1 [LineCleared] event -> [HexaLinesSoundCues.lineClear]
 /// - [PiecePlaced] without line clears -> [HexaLinesSoundCues.piecePlace]
+/// - [PieceRotated] -> [HexaLinesSoundCues.pieceRotate]
 /// - [TrayRefilled] and other events -> silent
 final class HexaLinesSoundMapper implements ISoundEventMapper {
   const HexaLinesSoundMapper();
@@ -19,11 +20,14 @@ final class HexaLinesSoundMapper implements ISoundEventMapper {
   List<SoundCue> map(List<IDomainEvent> events) {
     var lineClearedCount = 0;
     var hasPiecePlaced = false;
+    var hasPieceRotated = false;
     for (final event in events) {
       if (event is LineCleared) {
         lineClearedCount++;
       } else if (event is PiecePlaced) {
         hasPiecePlaced = true;
+      } else if (event is PieceRotated) {
+        hasPieceRotated = true;
       }
     }
     if (lineClearedCount >= 2) {
@@ -34,6 +38,9 @@ final class HexaLinesSoundMapper implements ISoundEventMapper {
     }
     if (hasPiecePlaced) {
       return const <SoundCue>[HexaLinesSoundCues.piecePlace];
+    }
+    if (hasPieceRotated) {
+      return const <SoundCue>[HexaLinesSoundCues.pieceRotate];
     }
     return const <SoundCue>[];
   }

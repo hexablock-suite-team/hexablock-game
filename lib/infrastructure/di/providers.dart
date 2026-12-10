@@ -427,6 +427,7 @@ final soundAssetRegistryProvider = Provider<SoundAssetRegistry>((ref) {
     ..register(SoundCue.victory, 'audio/victory.wav')
     ..register(SoundCue.gameOver, 'audio/game_over.wav')
     ..register(HexaLinesSoundCues.piecePlace, 'audio/piece_place.wav')
+    ..register(HexaLinesSoundCues.pieceRotate, 'audio/fit_piece_rotate.wav')
     ..register(HexaLinesSoundCues.lineClear, 'audio/line_clear.wav')
     ..register(HexaLinesSoundCues.comboClear, 'audio/combo_clear.wav')
     ..register(HexaLinesSoundCues.piecePickup, 'audio/piece_pickup.wav')

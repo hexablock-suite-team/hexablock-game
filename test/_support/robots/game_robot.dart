@@ -289,6 +289,25 @@ final class GameRobot {
 
   Finder traySlot(int index) => find.byKey(Key('tray_slot_$index'));
 
+  Finder get linesRotateCounterClockwiseButton =>
+      find.byKey(const Key('hexa_lines_rotate_ccw_button'));
+
+  Finder get linesRotateClockwiseButton =>
+      find.byKey(const Key('hexa_lines_rotate_cw_button'));
+
+  bool isButtonEnabled(Finder finder) =>
+      tester.widget<ButtonStyleButton>(finder).onPressed != null;
+
+  Future<void> tapLinesRotateCounterClockwise() async {
+    await tester.tap(linesRotateCounterClockwiseButton);
+    await tester.pump();
+  }
+
+  Future<void> tapLinesRotateClockwise() async {
+    await tester.tap(linesRotateClockwiseButton);
+    await tester.pump();
+  }
+
   Finder trayPiecePreview(int index) => find.descendant(
     of: traySlot(index),
     matching: find.byType(HexPiecePreview),

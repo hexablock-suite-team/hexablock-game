@@ -32,6 +32,27 @@ final class PiecePlaced implements IDomainEvent {
       'PiecePlaced(slotIndex: $slotIndex, origin: $origin, cellCount: $cellCount)';
 }
 
+/// Emitted when a tray [Piece] is rotated in place without consuming its slot.
+final class PieceRotated implements IDomainEvent {
+  final int slotIndex;
+  final int steps;
+
+  const PieceRotated({required this.slotIndex, required this.steps});
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PieceRotated &&
+          other.slotIndex == slotIndex &&
+          other.steps == steps;
+
+  @override
+  int get hashCode => Object.hash(PieceRotated, slotIndex, steps);
+
+  @override
+  String toString() => 'PieceRotated(slotIndex: $slotIndex, steps: $steps)';
+}
+
 /// Emitted once for each completed hexagonal [Line] cleared during resolution.
 final class LineCleared implements IDomainEvent {
   final Line line;

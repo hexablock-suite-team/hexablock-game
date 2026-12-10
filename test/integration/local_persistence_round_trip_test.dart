@@ -192,14 +192,14 @@ void main() {
         // Given — Play 2 moves in Hexa Lines (leaving 2 null gaps in the Tray)
         const seed = 20261130;
         final factory = HexaLinesFactory();
-        final startUseCase = StartGameUseCase<HexColor, PlacePiece, LinesState>(
+        final startUseCase = StartGameUseCase<HexColor, LinesMove, LinesState>(
           progressRepository: progressRepo,
           seedGenerator: FakeSeedGenerator(const <int>[seed]),
           savedSessionRepository: sessionRepo,
           persistSessionUseCase: persistSession,
         );
         final submitUseCase =
-            SubmitMoveUseCase<HexColor, PlacePiece, LinesState>(
+            SubmitMoveUseCase<HexColor, LinesMove, LinesState>(
               persistSessionUseCase: persistSession,
               recordGameResultUseCase: recordResult,
             );
@@ -212,7 +212,7 @@ void main() {
         final started = await startUseCase(StartGameInput(factory: factory));
         final referenceStarted = await StartGameUseCase<
           HexColor,
-          PlacePiece,
+          LinesMove,
           LinesState
         >(
           progressRepository: _RowBackedProgressRepository(),
@@ -228,6 +228,14 @@ void main() {
           );
           referenceStarted.runningGame.engine.submit(move);
         }
+        final remainingSlot = started.runningGame.session.state.tray.indexWhere(
+          (piece) => piece != null,
+        );
+        final rotateMove = RotatePiece(slotIndex: remainingSlot, steps: 1);
+        await submitUseCase(
+          SubmitMoveInput(runningGame: started.runningGame, move: rotateMove),
+        );
+        referenceStarted.runningGame.engine.submit(rotateMove);
         final homeBeforeResume = await loadHome();
 
         // When — Simulate cold restart, resume, and play 3 more moves across a tray refill
@@ -333,14 +341,14 @@ void main() {
       () async {
         // Given — A persisted mid-game Hexa Lines session
         final factory = HexaLinesFactory();
-        final startUseCase = StartGameUseCase<HexColor, PlacePiece, LinesState>(
+        final startUseCase = StartGameUseCase<HexColor, LinesMove, LinesState>(
           progressRepository: progressRepo,
           seedGenerator: FakeSeedGenerator(const <int>[101, 202]),
           savedSessionRepository: sessionRepo,
           persistSessionUseCase: persistSession,
         );
         final submitUseCase =
-            SubmitMoveUseCase<HexColor, PlacePiece, LinesState>(
+            SubmitMoveUseCase<HexColor, LinesMove, LinesState>(
               persistSessionUseCase: persistSession,
               recordGameResultUseCase: recordResult,
             );
@@ -524,7 +532,7 @@ void main() {
           SavedSessionsTable.colUpdatedAt: 1764500000000,
         });
 
-        final startUseCase = StartGameUseCase<HexColor, PlacePiece, LinesState>(
+        final startUseCase = StartGameUseCase<HexColor, LinesMove, LinesState>(
           progressRepository: progressRepo,
           seedGenerator: FakeSeedGenerator(const <int>[555]),
           savedSessionRepository: sessionRepo,

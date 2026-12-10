@@ -64,7 +64,7 @@ extension _HexaLinesAudioDragRobot on GameRobot {
 void main() {
   group('Hexa Lines audio registration and widget cues', () {
     testWidgets(
-      'should_register_hexa_lines_mapper_and_all_five_assets_when_reading_providers',
+      'should_register_hexa_lines_mapper_and_all_six_assets_when_reading_providers',
       (tester) async {
         // Given
         final container = ProviderContainer();
@@ -82,6 +82,10 @@ void main() {
         expect(
           assetRegistry.tryGet(HexaLinesSoundCues.piecePlace),
           'audio/piece_place.wav',
+        );
+        expect(
+          assetRegistry.tryGet(HexaLinesSoundCues.pieceRotate),
+          'audio/fit_piece_rotate.wav',
         );
         expect(
           assetRegistry.tryGet(HexaLinesSoundCues.lineClear),
@@ -103,7 +107,7 @@ void main() {
     );
 
     testWidgets(
-      'should_play_piece_pickup_on_tray_select_and_stay_silent_on_deselect_when_tapping_tray_slots',
+      'should_play_piece_pickup_on_tray_select_and_piece_rotate_on_second_tap_when_tapping_tray_slots',
       (tester) async {
         // Given
         final audio = FakeAudioService();
@@ -128,11 +132,16 @@ void main() {
         );
         audio.clear();
 
-        // When — Tap already-selected tray slot 0 to deselect
+        // When — Tap already-selected tray slot 0 to rotate 60° CW
         await robot.tapTraySlot(0);
+        await tester.pumpAndSettle();
 
         // Then
-        expect(audio.playedCues, isEmpty);
+        expect(
+          audio.playedCues,
+          equals(const <SoundCue>[HexaLinesSoundCues.pieceRotate]),
+        );
+        audio.clear();
 
         // When — Tap tray slot 1 to select another slot
         await robot.tapTraySlot(1);

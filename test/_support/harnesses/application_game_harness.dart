@@ -233,14 +233,14 @@ final class ApplicationGameHarness<
   );
 
   /// Sociable `hexa_lines` application harness preset.
-  static ApplicationGameHarness<HexColor, PlacePiece, LinesState> hexaLines({
+  static ApplicationGameHarness<HexColor, LinesMove, LinesState> hexaLines({
     HexaLinesFactory? factory,
     FakeProgressRepository? progressRepo,
     FakeSavedSessionRepository? savedSessionRepo,
     bool enableSavedSession = true,
     FakeSeedGenerator? seedGenerator,
     Iterable<int>? seeds,
-  }) => ApplicationGameHarness<HexColor, PlacePiece, LinesState>(
+  }) => ApplicationGameHarness<HexColor, LinesMove, LinesState>(
     factory: factory ?? HexaLinesFactory(),
     progressRepo: progressRepo,
     savedSessionRepo: savedSessionRepo,

@@ -7,4 +7,4 @@ export 'hexa_lines_factory.dart';
 export 'hexa_lines_rules.dart';
 export 'hexa_lines_scoring.dart';
 export 'lines_state.dart';
-export 'place_piece.dart';
+export 'lines_move.dart';

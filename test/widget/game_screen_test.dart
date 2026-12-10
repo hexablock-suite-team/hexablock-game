@@ -479,7 +479,7 @@ void main() {
     );
 
     testWidgets(
-      'should_deselect_tray_slot_without_placing_when_selected_slot_tapped_again',
+      'should_ignore_board_tap_when_no_tray_slot_is_selected',
       (tester) async {
         // Given
         final robot = GameRobot(tester);
@@ -490,9 +490,7 @@ void main() {
         );
         await robot.openVariantFromHome('hexa_lines');
 
-        // When — Select slot 0, tap slot 0 again to deselect, then tap board cell
-        await robot.tapTraySlot(0);
-        await robot.tapTraySlot(0);
+        // When — Tap a board cell without selecting any tray slot
         await robot.tapBoardCell(const Coord(0, 0));
 
         // Then — No piece placed
@@ -703,5 +701,95 @@ void main() {
         },
       );
     }
+
+    testWidgets(
+      'should_select_rotate_via_tap_and_buttons_and_place_rotated_piece_when_interacting_with_hexa_lines_tray',
+      (tester) async {
+        // Given — 2-cell horizontal bar {(0,0),(1,0)} in every tray slot
+        final bar2 = Piece<HexColor>(<Coord, HexColor>{
+          const Coord(0, 0): HexColor.cyan,
+          const Coord(1, 0): HexColor.cyan,
+        });
+        final east = <Coord>{const Coord(0, 0), const Coord(1, 0)};
+        final southEast = <Coord>{const Coord(0, 0), const Coord(0, 1)};
+
+        final factory = HexaLinesFactory(
+          boardRadius: 3,
+          catalog: <Piece<HexColor>>[bar2],
+        );
+        final uiRegistry = VariantUiRegistry()
+          ..register(HexaLinesUiAdapter(factory: factory));
+        final robot = GameRobot(tester);
+
+        await robot.pumpApp(
+          progressRepository: FakeProgressRepository(),
+          uiRegistry: uiRegistry,
+          locale: const Locale('en'),
+        );
+        await robot.openVariantFromHome('hexa_lines');
+
+        // Initially no slot selected, Rotate buttons visible and disabled
+        expect(robot.linesRotateCounterClockwiseButton, findsOneWidget);
+        expect(robot.linesRotateClockwiseButton, findsOneWidget);
+        expect(
+          robot.isButtonEnabled(robot.linesRotateCounterClockwiseButton),
+          isFalse,
+        );
+        expect(
+          robot.isButtonEnabled(robot.linesRotateClockwiseButton),
+          isFalse,
+        );
+        expect(robot.readTrayPieceCells()[0].keys.toSet(), east);
+
+        // When — First tap selects slot 0 without rotating
+        await robot.tapTraySlot(0);
+
+        // Then
+        expect(robot.readTrayPieceCells()[0].keys.toSet(), east);
+        expect(
+          robot.isButtonEnabled(robot.linesRotateCounterClockwiseButton),
+          isTrue,
+        );
+        expect(
+          robot.isButtonEnabled(robot.linesRotateClockwiseButton),
+          isTrue,
+        );
+
+        // When — Second tap on selected slot 0 rotates 60° CW
+        await robot.tapTraySlot(0);
+        await tester.pumpAndSettle();
+
+        // Then
+        expect(robot.readTrayPieceCells()[0].keys.toSet(), southEast);
+
+        // When — Tap Rotate left to return to east, then Rotate right back to SE
+        await robot.tapLinesRotateCounterClockwise();
+        await tester.pumpAndSettle();
+        expect(robot.readTrayPieceCells()[0].keys.toSet(), east);
+
+        await robot.tapLinesRotateClockwise();
+        await tester.pumpAndSettle();
+        expect(robot.readTrayPieceCells()[0].keys.toSet(), southEast);
+
+        // When — Tap board cell (0, 0) to place rotated piece
+        await robot.tapBoardCell(const Coord(0, 0));
+        await tester.pumpAndSettle();
+
+        // Then — Rotated cells {(0,0),(0,1)} placed, score is 2, Rotate buttons disabled again
+        expect(robot.readHexBoard().cellColors.keys.toSet(), southEast);
+        expect(
+          find.descendant(of: robot.scoreValue, matching: find.text('2')),
+          findsOneWidget,
+        );
+        expect(
+          robot.isButtonEnabled(robot.linesRotateCounterClockwiseButton),
+          isFalse,
+        );
+        expect(
+          robot.isButtonEnabled(robot.linesRotateClockwiseButton),
+          isFalse,
+        );
+      },
+    );
   });
 }

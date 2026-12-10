@@ -267,7 +267,7 @@ final class GameTestHarness<
 
   /// Sociable `hexa_lines` harness preset wired to real [HexaLinesFactory],
   /// [HexaLinesPresenter], and in-memory fakes.
-  static GameTestHarness<HexColor, PlacePiece, LinesState, HexaLinesBoardView>
+  static GameTestHarness<HexColor, LinesMove, LinesState, HexaLinesBoardView>
   hexaLines({
     HexaLinesFactory? factory,
     int? boardRadius,
@@ -282,11 +282,11 @@ final class GameTestHarness<
     FakeAudioService? audioService,
     GameObserverFactory? observerFactory,
     IUseCase<
-      SubmitMoveInput<HexColor, PlacePiece, LinesState>,
+      SubmitMoveInput<HexColor, LinesMove, LinesState>,
       SubmitMoveOutput<HexColor, LinesState>
     >?
     submitMoveUseCase,
-  }) => GameTestHarness<HexColor, PlacePiece, LinesState, HexaLinesBoardView>(
+  }) => GameTestHarness<HexColor, LinesMove, LinesState, HexaLinesBoardView>(
     factory:
         factory ??
         HexaLinesFactory(
