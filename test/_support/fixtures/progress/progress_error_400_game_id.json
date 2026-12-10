@@ -1,0 +1,7 @@
+{
+  "statusCode": 400,
+  "message": "gameId is required and must match a registered variant",
+  "fieldErrors": {
+    "gameId": "invalid_or_missing"
+  }
+}

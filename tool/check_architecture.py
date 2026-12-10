@@ -280,8 +280,9 @@ def run_checks(repo_root: Path) -> tuple[list[str], dict[str, int]]:
                         "sqflite",
                         "path",
                         "audioplayers",
+                        "http",
                     ),
-                    adr_ref="AGENTS.md §1",
+                    adr_ref="AGENTS.md §1 & ADR-0012",
                 )
             )
 
@@ -304,8 +305,9 @@ def run_checks(repo_root: Path) -> tuple[list[str], dict[str, int]]:
                         "sqflite",
                         "path",
                         "audioplayers",
+                        "http",
                     ),
-                    adr_ref="ADR-0003, ADR-0009 & AGENTS.md §1",
+                    adr_ref="ADR-0003, ADR-0009, ADR-0012 & AGENTS.md §1",
                 )
             )
 

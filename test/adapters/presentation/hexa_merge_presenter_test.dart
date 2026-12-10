@@ -4,6 +4,7 @@ import 'package:hexa/domain/variants/hexa_merge/hexa_merge.dart';
 import 'package:test/test.dart';
 
 import '../../_support/builders/board_builder.dart';
+import '../../_support/mothers/hexa_merge_mother.dart';
 
 void main() {
   group('HexaMergePresenter', () {
@@ -11,12 +12,14 @@ void main() {
 
     test('should_project_board_radius_coords_tiles_and_target_value_when_presenting_merge_state', () {
       // Given
-      final board = BoardBuilder.hex<Tile>(radius: 2).withCells(<Coord, Tile>{
-        const Coord(0, 0): Tile(2),
-        const Coord(1, -1): Tile(4),
-        const Coord(-2, 1): Tile(2048),
-      }).buildHex();
-      final state = MergeState<Tile>(board: board, target: Tile(2048));
+      final state = HexaMergeMother.state(
+        cells: <Coord, Tile>{
+          const Coord(0, 0): Tile(2),
+          const Coord(1, -1): Tile(4),
+          const Coord(-2, 1): Tile(2048),
+        },
+      );
+      final board = state.board;
 
       // When
       final view = presenter.present(state);
@@ -38,11 +41,13 @@ void main() {
 
     test('should_project_last_movements_merged_coords_and_spawned_coord_when_turn_events_provided', () {
       // Given
-      final board = BoardBuilder.hex<Tile>(radius: 2).withCells(<Coord, Tile>{
-        const Coord(2, 0): Tile(8),
-        const Coord(-1, 0): Tile(2),
-      }).buildHex();
-      final state = MergeState<Tile>(board: board, target: Tile(1024));
+      final state = HexaMergeMother.state(
+        cells: <Coord, Tile>{
+          const Coord(2, 0): Tile(8),
+          const Coord(-1, 0): Tile(2),
+        },
+        target: Tile(1024),
+      );
       final firstMove = TileMovement<Tile>(
         from: const Coord(0, 0),
         to: const Coord(2, 0),
@@ -79,9 +84,10 @@ void main() {
 
     test('should_preserve_custom_hexagon_radius_and_fallback_to_default_radius_when_shape_is_custom', () {
       // Given
-      final radiusOneBoard = BoardBuilder.hex<Tile>(radius: 1)
-          .withCell(const Coord(0, 0), Tile(2))
-          .buildHex();
+      final radiusOneBoard = HexaMergeMother.boardWithCells(
+        <Coord, Tile>{const Coord(0, 0): Tile(2)},
+        radius: 1,
+      );
       final customBoard = BoardBuilder.custom<Tile>(const <Coord>[
         Coord(0, 0),
         Coord(1, 0),
@@ -89,10 +95,10 @@ void main() {
 
       // When
       final radiusOneView = presenter.present(
-        MergeState<Tile>(board: radiusOneBoard, target: Tile(64)),
+        HexaMergeMother.state(board: radiusOneBoard, target: Tile(64)),
       );
       final customView = presenter.present(
-        MergeState<Tile>(board: customBoard, target: Tile(64)),
+        HexaMergeMother.state(board: customBoard, target: Tile(64)),
       );
 
       // Then
@@ -107,10 +113,9 @@ void main() {
 
     test('should_expose_unmodifiable_collections_and_value_equality_when_comparing_board_views', () {
       // Given
-      final board = BoardBuilder.hex<Tile>(radius: 2)
-          .withCell(const Coord(0, 0), Tile(16))
-          .buildHex();
-      final state = MergeState<Tile>(board: board, target: Tile(2048));
+      final state = HexaMergeMother.state(
+        cells: <Coord, Tile>{const Coord(0, 0): Tile(16)},
+      );
       final events = <IDomainEvent>[
         TilesSlid<Tile>(
           direction: HexDirection.w,

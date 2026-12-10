@@ -372,4 +372,189 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get titleFooterTagline => 'Your next puzzle starts here';
+
+  @override
+  String get signInTitle => 'Sign in';
+
+  @override
+  String get signInSubtitle =>
+      'Sign in to back up and unify your progress across devices.';
+
+  @override
+  String get identifierLabel => 'Email or username';
+
+  @override
+  String get identifierHint => 'you@example.com or PlayerOne';
+
+  @override
+  String get passwordLabel => 'Password';
+
+  @override
+  String get showPasswordTooltip => 'Show password';
+
+  @override
+  String get hidePasswordTooltip => 'Hide password';
+
+  @override
+  String get signInAction => 'Sign in';
+
+  @override
+  String get continueAsGuestAction => 'Continue as Guest';
+
+  @override
+  String get noAccountPrompt => 'Don\'t have an account?';
+
+  @override
+  String get createAccountAction => 'Create account';
+
+  @override
+  String get validationIdentifierRequired => 'Enter your email or username.';
+
+  @override
+  String get validationPasswordRequired => 'Enter your password.';
+
+  @override
+  String get authLoginValidationError =>
+      'Check your email, username, and password and try again.';
+
+  @override
+  String get authInvalidCredentialsError =>
+      'Invalid credentials. Check your email, username, or password and try again.';
+
+  @override
+  String get authNetworkUnavailableMessage =>
+      'Could not reach the server. You can continue playing as Guest without losing local progress.';
+
+  @override
+  String get authUnexpectedError =>
+      'Could not sign in right now. Please try again.';
+
+  @override
+  String get authBackTooltip => 'Back';
+
+  @override
+  String get settingsAccountTitle => 'Account';
+
+  @override
+  String get settingsAccountGuestTitle => 'Playing as Guest';
+
+  @override
+  String get settingsAccountGuestDescription =>
+      'Sign in to link your progress to your account.';
+
+  @override
+  String get homeIdentitySignInTooltip => 'Sign in';
+
+  @override
+  String get homeIdentityAccountTooltip => 'Account settings';
+
+  @override
+  String get createAccountTitle => 'Create account';
+
+  @override
+  String get createAccountSubtitle =>
+      'Create an account to back up your progress and play across devices.';
+
+  @override
+  String get usernameLabel => 'Username';
+
+  @override
+  String get usernameHint => 'PlayerOne';
+
+  @override
+  String get emailLabel => 'Email';
+
+  @override
+  String get emailHint => 'you@example.com';
+
+  @override
+  String get passwordRegisterHelper => 'At least 8 characters';
+
+  @override
+  String get alreadyHaveAccountPrompt => 'Already have an account?';
+
+  @override
+  String get validationUsernameRequired => 'Enter a username.';
+
+  @override
+  String get validationEmailRequired => 'Enter your email address.';
+
+  @override
+  String get validationEmailInvalid => 'Enter a valid email address.';
+
+  @override
+  String get validationPasswordTooShort =>
+      'Password must be at least 8 characters.';
+
+  @override
+  String get authDuplicateEmailError =>
+      'That email address is already registered. Try another email or sign in.';
+
+  @override
+  String get authDuplicateUsernameError =>
+      'That username is already taken. Choose a different username.';
+
+  @override
+  String get authDuplicateAccountError =>
+      'An account with that email or username already exists.';
+
+  @override
+  String get authRegisterValidationError =>
+      'Check your username, email, and password and try again.';
+
+  @override
+  String get authRegisterUnexpectedError =>
+      'Could not create your account right now. Please try again.';
+
+  @override
+  String registerSuccessMessage(String username) {
+    return 'Account created! Welcome, $username.';
+  }
+
+  @override
+  String get sessionExpiredTitle => 'Session expired';
+
+  @override
+  String get sessionExpiredMessage =>
+      'Your session expired. Your local progress is safe — sign in again to keep syncing.';
+
+  @override
+  String get dismissAction => 'Dismiss';
+
+  @override
+  String get syncNowAction => 'Sync now';
+
+  @override
+  String get syncStatusSynced => 'Cloud progress synced';
+
+  @override
+  String get syncStatusSyncing => 'Syncing progress...';
+
+  @override
+  String get syncStatusPending => 'Unsynced progress pending';
+
+  @override
+  String get syncStatusOfflinePending => 'Offline — unsynced progress pending';
+
+  @override
+  String get syncStatusOffline => 'Offline — could not reach server';
+
+  @override
+  String get syncStatusNotSynced => 'Ready to sync';
+
+  @override
+  String get signOutAction => 'Sign out';
+
+  @override
+  String get signOutUnsyncedTitle => 'Unsynced progress';
+
+  @override
+  String get signOutUnsyncedMessage =>
+      'You have unsynced progress that could not be uploaded while offline. Sign out anyway? Your account\'s local progress will stay on this device until you sign back in.';
+
+  @override
+  String get cancelAction => 'Cancel';
+
+  @override
+  String get signOutAnywayAction => 'Sign out anyway';
 }

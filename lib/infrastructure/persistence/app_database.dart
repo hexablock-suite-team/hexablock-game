@@ -77,6 +77,7 @@ final class AppDatabase {
         ${ProgressTable.colGameId} TEXT NOT NULL,
         ${ProgressTable.colBestScore} INTEGER NOT NULL,
         ${ProgressTable.colUpdatedAt} INTEGER NOT NULL,
+        ${ProgressTable.colPendingSync} INTEGER NOT NULL DEFAULT 0,
         PRIMARY KEY (${ProgressTable.colProfileId}, ${ProgressTable.colGameId})
       )
     ''');
@@ -122,11 +123,16 @@ final class AppDatabase {
     ''');
 
     await _createAppPreferencesTable(db);
+    await _createAuthSessionTable(db);
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
     if (oldVersion < 2) {
       await _createAppPreferencesTable(db);
+    }
+    if (oldVersion < 3) {
+      await _addProgressPendingSyncColumn(db);
+      await _createAuthSessionTable(db);
     }
   }
 
@@ -135,6 +141,35 @@ final class AppDatabase {
       CREATE TABLE IF NOT EXISTS ${AppPreferencesTable.tableName} (
         ${AppPreferencesTable.colKey} TEXT PRIMARY KEY,
         ${AppPreferencesTable.colValue} TEXT NOT NULL
+      )
+    ''');
+  }
+
+  Future<void> _addProgressPendingSyncColumn(Database db) async {
+    final columns = await db.rawQuery(
+      'PRAGMA table_info(${ProgressTable.tableName})',
+    );
+    final hasColumn = columns.any(
+      (column) => column['name'] == ProgressTable.colPendingSync,
+    );
+    if (!hasColumn) {
+      await db.execute(
+        'ALTER TABLE ${ProgressTable.tableName} '
+        'ADD COLUMN ${ProgressTable.colPendingSync} INTEGER NOT NULL DEFAULT 0',
+      );
+    }
+  }
+
+  Future<void> _createAuthSessionTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS ${AuthSessionTable.tableName} (
+        ${AuthSessionTable.colId} INTEGER PRIMARY KEY CHECK (${AuthSessionTable.colId} = ${AuthSessionTable.singletonId}),
+        ${AuthSessionTable.colAccessToken} TEXT NOT NULL,
+        ${AuthSessionTable.colExpiresAtMs} INTEGER,
+        ${AuthSessionTable.colAccountId} TEXT NOT NULL,
+        ${AuthSessionTable.colUsername} TEXT NOT NULL,
+        ${AuthSessionTable.colEmail} TEXT NOT NULL,
+        ${AuthSessionTable.colRole} TEXT NOT NULL
       )
     ''');
   }

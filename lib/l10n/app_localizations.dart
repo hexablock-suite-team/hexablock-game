@@ -752,6 +752,342 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your next puzzle starts here'**
   String get titleFooterTagline;
+
+  /// Screen title for the Sign In screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get signInTitle;
+
+  /// Introductory subtitle shown above the Sign In form.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to back up and unify your progress across devices.'**
+  String get signInSubtitle;
+
+  /// Input field label for email address or username on Sign In.
+  ///
+  /// In en, this message translates to:
+  /// **'Email or username'**
+  String get identifierLabel;
+
+  /// Placeholder hint for the email or username field on Sign In.
+  ///
+  /// In en, this message translates to:
+  /// **'you@example.com or PlayerOne'**
+  String get identifierHint;
+
+  /// Input field label for the account password.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get passwordLabel;
+
+  /// Tooltip for revealing masked password text.
+  ///
+  /// In en, this message translates to:
+  /// **'Show password'**
+  String get showPasswordTooltip;
+
+  /// Tooltip for masking visible password text.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide password'**
+  String get hidePasswordTooltip;
+
+  /// Primary button label to submit Sign In or open Sign In from Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get signInAction;
+
+  /// Secondary button label allowing players to exit authentication and play offline as Guest.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue as Guest'**
+  String get continueAsGuestAction;
+
+  /// Prompt shown next to the Create Account link on the Sign In screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t have an account?'**
+  String get noAccountPrompt;
+
+  /// Button label navigating from Sign In to account registration.
+  ///
+  /// In en, this message translates to:
+  /// **'Create account'**
+  String get createAccountAction;
+
+  /// Validation error shown when the Sign In identifier field is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your email or username.'**
+  String get validationIdentifierRequired;
+
+  /// Validation error shown when the password field is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your password.'**
+  String get validationPasswordRequired;
+
+  /// Validation error shown when the backend rejects a Sign In request with HTTP 400 or 422.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your email, username, and password and try again.'**
+  String get authLoginValidationError;
+
+  /// Generic localized error shown on HTTP 401 without revealing whether the identifier exists.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid credentials. Check your email, username, or password and try again.'**
+  String get authInvalidCredentialsError;
+
+  /// Non-blocking connectivity notice shown when signing in while offline or when the backend is unavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach the server. You can continue playing as Guest without losing local progress.'**
+  String get authNetworkUnavailableMessage;
+
+  /// Generic fallback error message for unexpected authentication failures.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not sign in right now. Please try again.'**
+  String get authUnexpectedError;
+
+  /// Tooltip for the back navigation button on authentication screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get authBackTooltip;
+
+  /// Section title for the Account card in Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get settingsAccountTitle;
+
+  /// Headline shown in the Settings Account card when not signed in.
+  ///
+  /// In en, this message translates to:
+  /// **'Playing as Guest'**
+  String get settingsAccountGuestTitle;
+
+  /// Helper description in the Settings Account card when playing as Guest.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to link your progress to your account.'**
+  String get settingsAccountGuestDescription;
+
+  /// Accessibility tooltip for tapping Home's player identity block while playing as Guest.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get homeIdentitySignInTooltip;
+
+  /// Accessibility tooltip for tapping Home's player identity block while signed in.
+  ///
+  /// In en, this message translates to:
+  /// **'Account settings'**
+  String get homeIdentityAccountTooltip;
+
+  /// Screen title for the Create Account registration screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Create account'**
+  String get createAccountTitle;
+
+  /// Introductory subtitle shown above the Create Account registration form.
+  ///
+  /// In en, this message translates to:
+  /// **'Create an account to back up your progress and play across devices.'**
+  String get createAccountSubtitle;
+
+  /// Input field label for the player's public username on Create Account.
+  ///
+  /// In en, this message translates to:
+  /// **'Username'**
+  String get usernameLabel;
+
+  /// Placeholder hint for the username field on Create Account.
+  ///
+  /// In en, this message translates to:
+  /// **'PlayerOne'**
+  String get usernameHint;
+
+  /// Input field label for the player's email address on Create Account.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get emailLabel;
+
+  /// Placeholder hint for the email field on Create Account.
+  ///
+  /// In en, this message translates to:
+  /// **'you@example.com'**
+  String get emailHint;
+
+  /// Helper hint explaining the minimum password length on Create Account.
+  ///
+  /// In en, this message translates to:
+  /// **'At least 8 characters'**
+  String get passwordRegisterHelper;
+
+  /// Prompt shown next to the Sign In link on the Create Account screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Already have an account?'**
+  String get alreadyHaveAccountPrompt;
+
+  /// Validation error shown when the username field is empty on Create Account.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a username.'**
+  String get validationUsernameRequired;
+
+  /// Validation error shown when the email field is empty on Create Account.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your email address.'**
+  String get validationEmailRequired;
+
+  /// Validation error shown when the email field does not match a valid email format.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid email address.'**
+  String get validationEmailInvalid;
+
+  /// Validation error shown when the registration password is shorter than 8 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Password must be at least 8 characters.'**
+  String get validationPasswordTooShort;
+
+  /// Localized conflict message shown on HTTP 409 when the email is already registered.
+  ///
+  /// In en, this message translates to:
+  /// **'That email address is already registered. Try another email or sign in.'**
+  String get authDuplicateEmailError;
+
+  /// Localized conflict message shown on HTTP 409 when the username is already taken.
+  ///
+  /// In en, this message translates to:
+  /// **'That username is already taken. Choose a different username.'**
+  String get authDuplicateUsernameError;
+
+  /// Localized conflict message shown on HTTP 409 when the server does not specify which field conflicted.
+  ///
+  /// In en, this message translates to:
+  /// **'An account with that email or username already exists.'**
+  String get authDuplicateAccountError;
+
+  /// Localized validation notice shown when the server rejects registration input with HTTP 400.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your username, email, and password and try again.'**
+  String get authRegisterValidationError;
+
+  /// Generic fallback error message for unexpected account registration failures.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not create your account right now. Please try again.'**
+  String get authRegisterUnexpectedError;
+
+  /// Confirmation message shown after successfully creating a new account.
+  ///
+  /// In en, this message translates to:
+  /// **'Account created! Welcome, {username}.'**
+  String registerSuccessMessage(String username);
+
+  /// Heading of the prompt shown when the user's authentication session expires.
+  ///
+  /// In en, this message translates to:
+  /// **'Session expired'**
+  String get sessionExpiredTitle;
+
+  /// Body message of the session-expired prompt explaining local progress is preserved.
+  ///
+  /// In en, this message translates to:
+  /// **'Your session expired. Your local progress is safe — sign in again to keep syncing.'**
+  String get sessionExpiredMessage;
+
+  /// Button label dismissing a non-blocking notification banner.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get dismissAction;
+
+  /// Button label triggering manual cloud progress synchronization in Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync now'**
+  String get syncNowAction;
+
+  /// Settings status label shown when progress is up to date with the cloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud progress synced'**
+  String get syncStatusSynced;
+
+  /// Settings status label shown while cloud progress synchronization is running.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing progress...'**
+  String get syncStatusSyncing;
+
+  /// Settings status label shown when local progress changes are waiting to sync.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsynced progress pending'**
+  String get syncStatusPending;
+
+  /// Settings status label shown when sync failed offline and local changes remain pending.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline — unsynced progress pending'**
+  String get syncStatusOfflinePending;
+
+  /// Settings status label shown when the last sync attempt could not reach the backend.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline — could not reach server'**
+  String get syncStatusOffline;
+
+  /// Settings status label shown for a signed-in account before its first sync in this session.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready to sync'**
+  String get syncStatusNotSynced;
+
+  /// Button label signing out the active account from the Settings Account card.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get signOutAction;
+
+  /// Dialog title warning that unsynced progress could not be uploaded before signing out offline.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsynced progress'**
+  String get signOutUnsyncedTitle;
+
+  /// Dialog message asking the player to confirm offline sign-out when unsynced progress remains.
+  ///
+  /// In en, this message translates to:
+  /// **'You have unsynced progress that could not be uploaded while offline. Sign out anyway? Your account\'s local progress will stay on this device until you sign back in.'**
+  String get signOutUnsyncedMessage;
+
+  /// Secondary dialog button label canceling an action.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cancelAction;
+
+  /// Primary dialog button label confirming offline sign-out despite unsynced progress.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out anyway'**
+  String get signOutAnywayAction;
 }
 
 class _AppLocalizationsDelegate

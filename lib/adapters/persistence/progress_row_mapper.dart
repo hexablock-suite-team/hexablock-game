@@ -12,13 +12,20 @@ final class ProgressRowMapper {
     Progress progress, {
     String profileId = PersistenceSchema.defaultProfileId,
     required int updatedAtMs,
+    bool pendingSync = false,
   }) {
     return <String, Object?>{
       ProgressTable.colProfileId: profileId,
       ProgressTable.colGameId: progress.gameId,
       ProgressTable.colBestScore: progress.bestScore,
       ProgressTable.colUpdatedAt: updatedAtMs,
+      ProgressTable.colPendingSync: pendingSync ? 1 : 0,
     };
+  }
+
+  /// Returns `true` when [progressRow] is flagged as pending cloud sync.
+  bool isPendingSync(Map<String, Object?> progressRow) {
+    return (progressRow[ProgressTable.colPendingSync] as num?)?.toInt() == 1;
   }
 
   /// Encodes all [LevelRecord] entries of [progress] into `level_records` row

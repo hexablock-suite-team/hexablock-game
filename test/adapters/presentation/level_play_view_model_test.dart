@@ -4,86 +4,8 @@ import 'package:hexa/domain/domain.dart';
 import 'package:hexa/domain/variants/hexa_fit/hexa_fit.dart';
 import 'package:test/test.dart';
 
-import '../../_support/fakes/fake_clock.dart';
-import '../../_support/fakes/fake_progress_repository.dart';
-import '../../_support/fakes/fake_seed_generator.dart';
-import '../../_support/fakes/in_memory_level_document_source.dart';
-import '../../_support/fixtures/fit_level_document.dart';
-
-typedef _FitViewModel = GameViewModel<PieceId, FitMove, FitState, FitBoardView>;
-
-/// Sociable wiring: real Hexa Fit, real use cases and the real catalog adapter
-/// over an in-memory document of fixture levels `fit_1…N` (Par: 3 moves in
-/// 30 seconds; solution: domino #0 at (0,0), monomino #1 at (0,1)).
-final class _LevelPlay {
-  final FakeProgressRepository progress;
-  final FakeClock clock = FakeClock();
-  final InMemoryLevelDocumentSource source;
-  late final CatalogLevelRepository catalog = CatalogLevelRepository(
-    source: source,
-    mappers: const [HexaFitLevelMapper()],
-  );
-  late final FindLevelUseCase findLevel = FindLevelUseCase(
-    catalogRepository: catalog,
-  );
-  late final _FitViewModel viewModel = _buildViewModel();
-
-  /// Level lookup the view model uses for Next level; defaults to [findLevel].
-  final IUseCase<LevelRef, IGameConfig?>? nextLevelLookup;
-
-  /// Catalog position lookup; defaults to the real [LocateLevelUseCase].
-  final IUseCase<LevelRef, LevelPosition?>? levelLocator;
-
-  _LevelPlay({
-    int levelCount = 2,
-    FakeProgressRepository? progress,
-    this.nextLevelLookup,
-    this.levelLocator,
-  }) : progress = progress ?? FakeProgressRepository(),
-       source = InMemoryLevelDocumentSource(
-         numberedFitLevelDocument(levelCount),
-       );
-
-  _FitViewModel _buildViewModel() {
-    final factory = HexaFitFactory(
-      catalog: CatalogFitLevelCatalog(repository: catalog),
-    );
-    return _FitViewModel(
-      gameId: factory.gameId,
-      factory: factory,
-      startGameUseCase: StartGameUseCase<PieceId, FitMove, FitState>(
-        progressRepository: progress,
-        seedGenerator: FakeSeedGenerator(const [1]),
-      ),
-      submitMoveUseCase: SubmitMoveUseCase<PieceId, FitMove, FitState>(
-        recordGameResultUseCase: RecordGameResultUseCase(
-          progressRepository: progress,
-        ),
-      ),
-      locateLevelUseCase:
-          levelLocator ?? LocateLevelUseCase(catalogRepository: catalog),
-      findLevelUseCase: nextLevelLookup ?? findLevel,
-      presenter: const HexaFitPresenter(),
-    );
-  }
-
-  Future<GameViewState<FitBoardView>> open(String levelId) async {
-    final config = await findLevel((gameId: 'hexa_fit', levelId: levelId));
-    return viewModel.start(config: config, clock: clock);
-  }
-
-  Future<void> rotateMonomino() =>
-      viewModel.submitMove(const FitRotatePiece(pieceId: PieceId(1), steps: 1));
-
-  Future<void> solve() async {
-    await viewModel.submitMove(
-      const FitPlacePiece(pieceId: PieceId(0), origin: Coord(0, 0)),
-    );
-    await viewModel.submitMove(
-      const FitPlacePiece(pieceId: PieceId(1), origin: Coord(0, 1)),
-    );
-  }
-}
+import '../../_support/harnesses/game_test_harness.dart';
+import '../../_support/mothers/hexa_fit_mother.dart';
 
 /// Level lookup that can no longer load any level.
 final class _UnloadableLevels implements IUseCase<LevelRef, IGameConfig?> {
@@ -97,16 +19,20 @@ final class _UnknownPositions implements IUseCase<LevelRef, LevelPosition?> {
   Future<LevelPosition?> call(LevelRef input) async => null;
 }
 
+Future<void> _rotateMonomino(
+  GameTestHarness<PieceId, FitMove, FitState, FitBoardView> harness,
+) => harness.submitMove(const FitRotatePiece(pieceId: PieceId(1), steps: 1));
+
 void main() {
   group('GameViewModel (level-based play)', () {
     test(
       'should_expose_level_number_par_and_next_level_when_a_level_is_started',
       () async {
         // Given
-        final play = _LevelPlay(levelCount: 2);
+        final harness = GameTestHarness.hexaFit(levelCount: 2);
 
         // When
-        final state = await play.open('fit_1');
+        final state = await harness.startLevel('fit_1');
 
         // Then
         final level = state.level!;
@@ -125,10 +51,12 @@ void main() {
       'should_not_claim_the_last_level_when_the_catalog_position_is_unknown',
       () async {
         // Given
-        final play = _LevelPlay(levelLocator: _UnknownPositions());
+        final harness = GameTestHarness.hexaFit(
+          levelLocator: _UnknownPositions(),
+        );
 
         // When
-        final state = await play.open('fit_1');
+        final state = await harness.startLevel('fit_1');
 
         // Then
         expect(state.level!.order, isNull);
@@ -138,53 +66,59 @@ void main() {
       },
     );
 
-    test('should_have_no_next_level_when_the_last_level_is_started', () async {
-      // Given
-      final play = _LevelPlay(levelCount: 2);
+    test(
+      'should_have_no_next_level_when_the_last_level_is_started',
+      () async {
+        // Given
+        final harness = GameTestHarness.hexaFit(levelCount: 2);
 
-      // When
-      final state = await play.open('fit_2');
+        // When
+        final state = await harness.startLevel('fit_2');
 
-      // Then
-      expect(state.level!.order, 2);
-      expect(state.level!.hasNextLevel, isFalse);
-      expect(state.level!.isLastLevel, isTrue);
-    });
+        // Then
+        expect(state.level!.order, 2);
+        expect(state.level!.hasNextLevel, isFalse);
+        expect(state.level!.isLastLevel, isTrue);
+      },
+    );
 
-    test('should_report_elapsed_time_and_flag_it_over_par_when_the_clock_passes_par_time', () async {
-      // Given
-      final play = _LevelPlay();
-      await play.open('fit_1');
+    test(
+      'should_report_elapsed_time_and_flag_it_over_par_when_the_clock_passes_par_time',
+      () async {
+        // Given
+        final harness = GameTestHarness.hexaFit();
+        await harness.startLevel('fit_1');
 
-      // When
-      play.clock.advance(const Duration(seconds: 30));
-      final atPar = play.viewModel.refreshElapsed();
-      play.clock.advance(const Duration(seconds: 12));
-      final overPar = play.viewModel.refreshElapsed();
+        // When
+        harness.advanceClock(const Duration(seconds: 30));
+        final atPar = harness.refreshElapsed();
+        harness.advanceClock(const Duration(seconds: 12));
+        final overPar = harness.refreshElapsed();
 
-      // Then
-      expect(atPar.elapsed, const Duration(seconds: 30));
-      expect(atPar.level!.isOverParTime(atPar.elapsed), isFalse);
-      expect(overPar.elapsed, const Duration(seconds: 42));
-      expect(overPar.level!.isOverParTime(overPar.elapsed), isTrue);
-    });
+        // Then
+        expect(atPar.elapsed, const Duration(seconds: 30));
+        expect(atPar.level!.isOverParTime(atPar.elapsed), isFalse);
+        expect(overPar.elapsed, const Duration(seconds: 42));
+        expect(overPar.level!.isOverParTime(overPar.elapsed), isTrue);
+      },
+    );
 
     test(
       'should_flag_moves_over_par_when_move_count_exceeds_par_moves',
       () async {
         // Given — Par is 3 moves
-        final play = _LevelPlay();
-        await play.open('fit_1');
+        final harness = GameTestHarness.hexaFit();
+        await harness.startLevel('fit_1');
         for (var i = 0; i < 3; i++) {
-          await play.rotateMonomino();
+          await _rotateMonomino(harness);
         }
-        final atPar = play.viewModel.state;
+        final atPar = harness.state;
 
         // When
-        await play.rotateMonomino();
+        await _rotateMonomino(harness);
 
         // Then
-        final overPar = play.viewModel.state;
+        final overPar = harness.state;
         expect(atPar.moveCount, 3);
         expect(atPar.level!.isOverParMoves(atPar.moveCount), isFalse);
         expect(overPar.moveCount, 4);
@@ -192,134 +126,152 @@ void main() {
       },
     );
 
-    test('should_award_three_stars_and_a_new_record_when_the_first_win_meets_both_pars', () async {
-      // Given
-      final play = _LevelPlay();
-      await play.open('fit_1');
-      play.clock.advance(const Duration(seconds: 10));
+    test(
+      'should_award_three_stars_and_a_new_record_when_the_first_win_meets_both_pars',
+      () async {
+        // Given
+        final harness = GameTestHarness.hexaFit();
+        await harness.startLevel('fit_1');
+        harness.advanceClock(const Duration(seconds: 10));
 
-      // When
-      await play.solve();
+        // When
+        await harness.submitMoves(HexaFitMother.minimalThreeCellSolution);
 
-      // Then
-      final state = play.viewModel.state;
-      expect(state.status, GameStatus.won);
-      expect(state.level!.stars, 3);
-      expect(state.level!.isNewRecord, isTrue);
-      expect(state.moveCount, 2);
-      expect(state.elapsed, const Duration(seconds: 10));
-    });
+        // Then
+        final state = harness.state;
+        expect(state.status, GameStatus.won);
+        expect(state.level!.stars, 3);
+        expect(state.level!.isNewRecord, isTrue);
+        expect(state.moveCount, 2);
+        expect(state.elapsed, const Duration(seconds: 10));
+      },
+    );
 
     test(
       'should_award_two_stars_when_the_win_meets_par_moves_but_not_par_time',
       () async {
         // Given
-        final play = _LevelPlay();
-        await play.open('fit_1');
-        play.clock.advance(const Duration(seconds: 31));
+        final harness = GameTestHarness.hexaFit();
+        await harness.startLevel('fit_1');
+        harness.advanceClock(const Duration(seconds: 31));
 
         // When
-        await play.solve();
+        await harness.submitMoves(HexaFitMother.minimalThreeCellSolution);
 
         // Then
-        expect(play.viewModel.state.level!.stars, 2);
+        expect(harness.state.level!.stars, 2);
       },
     );
 
     test('should_award_one_star_when_the_win_misses_both_pars', () async {
       // Given — 2 rotations + 2 placements = 4 moves against a Par of 3
-      final play = _LevelPlay();
-      await play.open('fit_1');
-      await play.rotateMonomino();
-      await play.rotateMonomino();
-      play.clock.advance(const Duration(minutes: 1));
+      final harness = GameTestHarness.hexaFit();
+      await harness.startLevel('fit_1');
+      await _rotateMonomino(harness);
+      await _rotateMonomino(harness);
+      harness.advanceClock(const Duration(minutes: 1));
 
       // When
-      await play.solve();
+      await harness.submitMoves(HexaFitMother.minimalThreeCellSolution);
 
       // Then
-      final state = play.viewModel.state;
+      final state = harness.state;
       expect(state.level!.stars, 1);
       expect(state.level!.isOverParMoves(state.moveCount), isTrue);
       expect(state.level!.isOverParTime(state.elapsed), isTrue);
     });
 
-    test('should_restart_clean_without_a_new_record_and_keep_best_stars_when_a_worse_retry_is_won', () async {
-      // Given — a 3-star win
-      final play = _LevelPlay();
-      await play.open('fit_1');
-      await play.solve();
+    test(
+      'should_restart_clean_without_a_new_record_and_keep_best_stars_when_a_worse_retry_is_won',
+      () async {
+        // Given — a 3-star win
+        final harness = GameTestHarness.hexaFit();
+        await harness.startLevel('fit_1');
+        await harness.submitMoves(HexaFitMother.minimalThreeCellSolution);
 
-      // When — retry, then win over both pars
-      final retried = await play.viewModel.playAgain();
-      await play.rotateMonomino();
-      await play.rotateMonomino();
-      play.clock.advance(const Duration(minutes: 1));
-      await play.solve();
+        // When — retry, then win over both pars
+        final retried = await harness.playAgain();
+        await _rotateMonomino(harness);
+        await _rotateMonomino(harness);
+        harness.advanceClock(const Duration(minutes: 1));
+        await harness.submitMoves(HexaFitMother.minimalThreeCellSolution);
 
-      // Then
-      expect(retried.elapsed, Duration.zero);
-      expect(retried.moveCount, 0);
-      expect(retried.level!.stars, isNull);
-      expect(retried.level!.levelId, 'fit_1');
-      final state = play.viewModel.state;
-      expect(state.level!.stars, 1);
-      expect(state.level!.isNewRecord, isFalse);
-      final record = play.progress.snapshot['hexa_fit']!.levelRecords['fit_1']!;
-      expect(record.stars, 3);
-    });
+        // Then
+        expect(retried.elapsed, Duration.zero);
+        expect(retried.moveCount, 0);
+        expect(retried.level!.stars, isNull);
+        expect(retried.level!.levelId, 'fit_1');
+        final state = harness.state;
+        expect(state.level!.stars, 1);
+        expect(state.level!.isNewRecord, isFalse);
+        final record =
+            harness.progressRepo.snapshot['hexa_fit']!.levelRecords['fit_1']!;
+        expect(record.stars, 3);
+      },
+    );
 
-    test('should_open_the_following_level_in_a_playable_state_when_next_level_is_chosen_after_a_win', () async {
-      // Given — level 1 of 3 won after 20 seconds
-      final play = _LevelPlay(levelCount: 3);
-      await play.open('fit_1');
-      play.clock.advance(const Duration(seconds: 20));
-      await play.solve();
+    test(
+      'should_open_the_following_level_in_a_playable_state_when_next_level_is_chosen_after_a_win',
+      () async {
+        // Given — level 1 of 3 won after 20 seconds
+        final harness = GameTestHarness.hexaFit(levelCount: 3);
+        await harness.startLevel('fit_1');
+        harness.advanceClock(const Duration(seconds: 20));
+        await harness.submitMoves(HexaFitMother.minimalThreeCellSolution);
 
-      // When
-      final opened = await play.viewModel.startNextLevel();
+        // When
+        final opened = await harness.startNextLevel();
 
-      // Then
-      final state = play.viewModel.state;
-      expect(opened, isTrue);
-      expect(state.status, GameStatus.playing);
-      expect(state.level!.levelId, 'fit_2');
-      expect(state.level!.order, 2);
-      expect(state.level!.hasNextLevel, isTrue);
-      expect(state.level!.stars, isNull);
-      expect(state.moveCount, 0);
-      expect(state.elapsed, Duration.zero);
-      expect(state.boardView!.poolPieces, hasLength(2));
-    });
+        // Then
+        final state = harness.state;
+        expect(opened, isTrue);
+        expect(state.status, GameStatus.playing);
+        expect(state.level!.levelId, 'fit_2');
+        expect(state.level!.order, 2);
+        expect(state.level!.hasNextLevel, isTrue);
+        expect(state.level!.stars, isNull);
+        expect(state.moveCount, 0);
+        expect(state.elapsed, Duration.zero);
+        expect(state.boardView!.poolPieces, hasLength(2));
+      },
+    );
 
-    test('should_keep_the_victory_and_report_failure_when_the_next_level_cannot_be_loaded', () async {
-      // Given
-      final play = _LevelPlay(nextLevelLookup: _UnloadableLevels());
-      await play.open('fit_1');
-      await play.solve();
-      final victory = play.viewModel.state;
+    test(
+      'should_keep_the_victory_and_report_failure_when_the_next_level_cannot_be_loaded',
+      () async {
+        // Given
+        final harness = GameTestHarness.hexaFit(
+          nextLevelLookup: _UnloadableLevels(),
+        );
+        await harness.startLevel('fit_1');
+        await harness.submitMoves(HexaFitMother.minimalThreeCellSolution);
+        final victory = harness.state;
 
-      // When
-      final opened = await play.viewModel.startNextLevel();
+        // When
+        final opened = await harness.startNextLevel();
 
-      // Then
-      expect(opened, isFalse);
-      expect(play.viewModel.state, victory);
-    });
+        // Then
+        expect(opened, isFalse);
+        expect(harness.state, victory);
+      },
+    );
 
-    test('should_not_open_anything_when_the_last_level_is_won', () async {
-      // Given
-      final play = _LevelPlay(levelCount: 2);
-      await play.open('fit_2');
-      await play.solve();
-      final victory = play.viewModel.state;
+    test(
+      'should_not_open_anything_when_the_last_level_is_won',
+      () async {
+        // Given
+        final harness = GameTestHarness.hexaFit(levelCount: 2);
+        await harness.startLevel('fit_2');
+        await harness.submitMoves(HexaFitMother.minimalThreeCellSolution);
+        final victory = harness.state;
 
-      // When
-      final opened = await play.viewModel.startNextLevel();
+        // When
+        final opened = await harness.startNextLevel();
 
-      // Then
-      expect(opened, isFalse);
-      expect(play.viewModel.state, victory);
-    });
+        // Then
+        expect(opened, isFalse);
+        expect(harness.state, victory);
+      },
+    );
   });
 }

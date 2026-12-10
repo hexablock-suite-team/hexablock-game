@@ -2,11 +2,11 @@ import 'package:hexa/domain/engine/core/game_status.dart';
 import 'package:hexa/domain/engine/core/score.dart';
 import 'package:hexa/domain/engine/progress/game_result.dart';
 import 'package:hexa/domain/engine/progress/high_score_progress.dart';
-import 'package:hexa/domain/engine/progress/level_record.dart';
 import 'package:hexa/domain/engine/progress/level_stars_progress.dart';
-import 'package:hexa/domain/engine/progress/progress.dart';
 import 'package:hexa/domain/engine/progress/star_rule.dart';
 import 'package:test/test.dart';
+
+import '../../../_support/mothers/progress_mother.dart';
 
 final class _MovesStarRule implements IStarRule {
   const _MovesStarRule();
@@ -23,39 +23,39 @@ void main() {
   group('Progress', () {
     test('should_merge_monotonically_without_degrading_records_when_merging_progress', () {
       // Given
-      final local = Progress(
+      final local = ProgressMother.withLevels(
         gameId: 'hexa_fit',
         bestScore: 500,
-        levelRecords: const {
-          'lvl_1': LevelRecord(
+        levelRecords: {
+          'lvl_1': ProgressMother.levelRecord(
             stars: 2,
             bestScore: 200,
             bestMoves: 8,
-            bestElapsed: Duration(seconds: 40),
+            bestElapsed: const Duration(seconds: 40),
           ),
-          'lvl_2': LevelRecord(
+          'lvl_2': ProgressMother.levelRecord(
             stars: 1,
             bestScore: 100,
             bestMoves: 12,
-            bestElapsed: Duration(seconds: 60),
+            bestElapsed: const Duration(seconds: 60),
           ),
         },
       );
-      final remote = Progress(
+      final remote = ProgressMother.withLevels(
         gameId: 'hexa_fit',
         bestScore: 300,
-        levelRecords: const {
-          'lvl_1': LevelRecord(
+        levelRecords: {
+          'lvl_1': ProgressMother.levelRecord(
             stars: 3,
             bestScore: 180,
             bestMoves: 9,
-            bestElapsed: Duration(seconds: 30),
+            bestElapsed: const Duration(seconds: 30),
           ),
-          'lvl_3': LevelRecord(
+          'lvl_3': ProgressMother.levelRecord(
             stars: 3,
             bestScore: 400,
             bestMoves: 4,
-            bestElapsed: Duration(seconds: 15),
+            bestElapsed: const Duration(seconds: 15),
           ),
         },
       );
@@ -70,11 +70,11 @@ void main() {
       expect(
         merged.levelRecords['lvl_1'],
         equals(
-          const LevelRecord(
+          ProgressMother.levelRecord(
             stars: 3,
             bestScore: 200,
             bestMoves: 8,
-            bestElapsed: Duration(seconds: 30),
+            bestElapsed: const Duration(seconds: 30),
           ),
         ),
       );
@@ -84,8 +84,8 @@ void main() {
 
     test('should_throw_argument_error_when_merging_progress_for_different_game_ids', () {
       // Given
-      final a = Progress.empty('hexa_lines');
-      final b = Progress.empty('hexa_merge');
+      final a = ProgressMother.empty(gameId: 'hexa_lines');
+      final b = ProgressMother.empty(gameId: 'hexa_merge');
 
       // When / Then
       expect(() => a.merge(b), throwsArgumentError);
@@ -96,7 +96,10 @@ void main() {
     test('should_keep_maximum_best_score_when_updating_from_game_results', () {
       // Given
       const model = HighScoreProgress();
-      final initial = Progress.highScore('hexa_lines', 1000);
+      final initial = ProgressMother.highScore(
+        gameId: 'hexa_lines',
+        bestScore: 1000,
+      );
 
       // When
       final afterLower = model.update(
@@ -128,7 +131,7 @@ void main() {
     test('should_ignore_non_winning_results_when_updating_level_progress', () {
       // Given
       const model = LevelStarsProgress(starRule: _MovesStarRule());
-      final initial = Progress.empty('hexa_fit');
+      final initial = ProgressMother.empty(gameId: 'hexa_fit');
 
       // When
       final updated = model.update(
@@ -150,7 +153,7 @@ void main() {
     test('should_update_level_record_monotonically_when_level_is_won_multiple_times', () {
       // Given
       const model = LevelStarsProgress(starRule: _MovesStarRule());
-      final initial = Progress.empty('hexa_fit');
+      final initial = ProgressMother.empty(gameId: 'hexa_fit');
 
       // When — first win: 2 stars, 8 moves, 45s, score 300
       final afterFirstWin = model.update(
@@ -180,11 +183,11 @@ void main() {
       expect(
         afterSecondWin.levelRecords['lvl_1'],
         equals(
-          const LevelRecord(
+          ProgressMother.levelRecord(
             stars: 3,
             bestScore: 300,
             bestMoves: 5,
-            bestElapsed: Duration(seconds: 45),
+            bestElapsed: const Duration(seconds: 45),
           ),
         ),
       );

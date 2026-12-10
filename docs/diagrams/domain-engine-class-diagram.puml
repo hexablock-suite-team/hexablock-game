@@ -428,8 +428,9 @@ package "Concrete Variants (lib/domain/variants — OCP Extensions, Zero Engine 
   class HexaLinesScoringPolicy <<Variant>>
   class HexaLinesFactory <<Variant>>
   class "LinesState\n(board : HexBoard<HexColor>,\ntray : List<Piece<HexColor>?>,\nstreak : int)" as LinesState <<Variant>>
-  class "PlacePiece\n(slotIndex : int, origin : Coord)" as PlacePiece <<Variant>>
+  class "LinesMove\n(PlacePiece | RotatePiece)" as LinesMove <<Variant>>
   class PiecePlaced <<Variant>>
+  class PieceRotated <<Variant>>
   class LineCleared <<Variant>>
   class TrayRefilled <<Variant>>
 
@@ -564,10 +565,10 @@ IGameVariantFactory ..> IProgressModel
 IGameVariantFactory ..> IUndoHistory
 
 ' Concrete Variant Generic Bindings (OCP)
-IGameRules <|.. HexaLinesRules : <<bind>>\n<HexColor, PlacePiece, LinesState>
+IGameRules <|.. HexaLinesRules : <<bind>>\n<HexColor, LinesMove, LinesState>
 IGameRules <|.. HexaFitRules : <<bind>>\n<PieceId, FitMove, FitState>
 IGameRules <|.. HexaMergeRules : <<bind>>\n<TCell, Slide, MergeState<TCell>>
-IGameVariantFactory <|-- HexaLinesFactory : <<bind>> <HexColor, PlacePiece, LinesState>
+IGameVariantFactory <|-- HexaLinesFactory : <<bind>> <HexColor, LinesMove, LinesState>
 IGameVariantFactory <|-- HexaFitFactory : <<bind>> <PieceId, FitMove, FitState>
 IGameVariantFactory <|-- HexaMergeFactory : <<bind>> <Tile, Slide, MergeState<Tile>>
 IScoringPolicy <|.. HexaLinesScoringPolicy : <<bind>> <LinesState>
@@ -592,13 +593,14 @@ HexaMergeFactory ..> HexaMergeScoringPolicy : <<create>>
 IGameState <|.. LinesState
 IGameState <|.. FitState
 IGameState <|.. MergeState
-IMove <|.. PlacePiece
+IMove <|.. LinesMove
 IMove <|.. FitMove
 IMove <|.. Slide
 Slide ..> HexDirection
 IMergeable <|.. Tile
 HexaMergeRules ..> IMergeable
 IDomainEvent <|.. PiecePlaced
+IDomainEvent <|.. PieceRotated
 IDomainEvent <|.. LineCleared
 IDomainEvent <|.. TrayRefilled
 IDomainEvent <|.. FitPiecePlaced

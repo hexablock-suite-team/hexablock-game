@@ -6,44 +6,15 @@ import '../../../_support/builders/level_config_builder.dart';
 import '../../../_support/builders/piece_builder.dart';
 import '../../../_support/fakes/fake_clock.dart';
 import '../../../_support/fakes/fake_fit_level_catalog.dart';
+import '../../../_support/mothers/hexa_fit_mother.dart';
 import '../../../_support/scenarios/engine_scenario.dart';
-
-/// Placeholder payload proving the factory re-stamps ids by level order.
-const _anyId = PieceId(99);
-
-Piece<PieceId> _domino() =>
-    PieceBuilder<PieceId>().cell(0, 0, _anyId).cell(1, 0, _anyId).build();
-
-/// Domino with cells at `(0,0)` and [other], stamped with [id].
-Piece<PieceId> _dominoAs(PieceId id, Coord other) =>
-    PieceBuilder<PieceId>().cell(0, 0, id).cell(other.q, other.r, id).build();
-
-Piece<PieceId> _mono() => PieceBuilder<PieceId>().cell(0, 0, _anyId).build();
-
-/// Shape: (0,0) (1,0) (2,0) (0,1). Pieces: #0 domino, #1 mono, #2 mono.
-/// One solution: #0 at (0,0), #1 at (2,0), #2 at (0,1).
-LevelConfig<PieceId> _level({String id = 'fit_1'}) =>
-    LevelConfigBuilder<PieceId>()
-        .withId(id)
-        .withShape(
-          CustomShape(const [
-            Coord(0, 0),
-            Coord(1, 0),
-            Coord(2, 0),
-            Coord(0, 1),
-          ]),
-        )
-        .withPiece(_domino())
-        .withPiece(_mono())
-        .withPiece(_mono())
-        .build();
 
 EngineScenario<PieceId, FitMove, FitState> _assemble({
   LevelConfig<PieceId>? config,
   FakeClock? clock,
 }) => EngineScenario.assemble(
   factory: HexaFitFactory(catalog: const FakeFitLevelCatalog()),
-  config: config ?? _level(),
+  config: config ?? HexaFitMother.fourCellLevel(),
   clock: clock ?? FakeClock(),
 );
 
@@ -59,7 +30,13 @@ void main() {
         expect(factory.gameId, equals('hexa_fit'));
         expect(factory.mode, equals(GameMode.levels));
         expect(factory.isTimed, isTrue);
-        expect(factory.createPieceSource(_level(), SeededRandom(1)), isNull);
+        expect(
+          factory.createPieceSource(
+            HexaFitMother.fourCellLevel(),
+            SeededRandom(1),
+          ),
+          isNull,
+        );
       },
     );
 
@@ -81,12 +58,7 @@ void main() {
       );
       expect(
         state.pool[const PieceId(0)],
-        equals(
-          PieceBuilder<PieceId>()
-              .cell(0, 0, const PieceId(0))
-              .cell(1, 0, const PieceId(0))
-              .build(),
-        ),
+        equals(HexaFitMother.domino(id: const PieceId(0))),
       );
     });
 
@@ -119,12 +91,8 @@ void main() {
         expect(
           state.pool,
           equals({
-            const PieceId(0): PieceBuilder<PieceId>()
-                .cell(0, 0, const PieceId(0))
-                .build(),
-            const PieceId(1): PieceBuilder<PieceId>()
-                .cell(0, 0, const PieceId(1))
-                .build(),
+            const PieceId(0): HexaFitMother.monomino(id: const PieceId(0)),
+            const PieceId(1): HexaFitMother.monomino(id: const PieceId(1)),
           }),
         );
       },
@@ -151,8 +119,8 @@ void main() {
               Coord(0, 1),
             ]),
           )
-          .withPiece(_domino())
-          .withPiece(_mono())
+          .withPiece(HexaFitMother.domino(id: HexaFitMother.placeholderId))
+          .withPiece(HexaFitMother.monomino(id: HexaFitMother.placeholderId))
           .build();
 
       // When / Then
@@ -338,7 +306,7 @@ void main() {
       // Then
       expect(
         scenario.session.state.pool[const PieceId(0)],
-        equals(_dominoAs(const PieceId(0), const Coord(0, 1))),
+        equals(HexaFitMother.domino(id: const PieceId(0), second: const Coord(0, 1))),
       );
     });
   });
@@ -357,7 +325,7 @@ void main() {
       expect(result.accepted, isTrue);
       expect(
         scenario.session.state.pool[const PieceId(0)],
-        equals(_dominoAs(const PieceId(0), const Coord(0, 1))),
+        equals(HexaFitMother.domino(id: const PieceId(0), second: const Coord(0, 1))),
       );
       expect(scenario.session.moveCount, equals(1));
       expect(
@@ -378,7 +346,7 @@ void main() {
       // Then: (1,0) turned 60° counter-clockwise is (1,-1)
       expect(
         scenario.session.state.pool[const PieceId(0)],
-        equals(_dominoAs(const PieceId(0), const Coord(1, -1))),
+        equals(HexaFitMother.domino(id: const PieceId(0), second: const Coord(1, -1))),
       );
       expect(
         result.events,
@@ -472,11 +440,7 @@ void main() {
   });
 
   group('Hexa Fit — victory & scoring', () {
-    const solution = [
-      FitPlacePiece(pieceId: PieceId(0), origin: Coord(0, 0)),
-      FitPlacePiece(pieceId: PieceId(1), origin: Coord(2, 0)),
-      FitPlacePiece(pieceId: PieceId(2), origin: Coord(0, 1)),
-    ];
+    const solution = HexaFitMother.fourCellSolution;
 
     test('should_stay_playing_with_zero_score_when_shape_has_gaps', () {
       // Given
@@ -653,11 +617,7 @@ void main() {
       clock.advance(const Duration(seconds: 20));
 
       // When
-      scenario.playAll(const [
-        FitPlacePiece(pieceId: PieceId(0), origin: Coord(0, 0)),
-        FitPlacePiece(pieceId: PieceId(1), origin: Coord(2, 0)),
-        FitPlacePiece(pieceId: PieceId(2), origin: Coord(0, 1)),
-      ]);
+      scenario.playAll(HexaFitMother.fourCellSolution);
       clock.advance(const Duration(minutes: 5));
 
       // Then

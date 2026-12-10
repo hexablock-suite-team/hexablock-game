@@ -4,12 +4,15 @@ import 'package:hexa/application/application.dart';
 import 'package:hexa/domain/domain.dart';
 import 'package:hexa/infrastructure/app.dart';
 import 'package:hexa/infrastructure/di/providers.dart';
+import 'package:hexa/infrastructure/persistence/in_memory_progress_repository.dart';
+import 'package:hexa/infrastructure/persistence/in_memory_saved_session_repository.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../fakes/fake_audio_service.dart';
+import '../fakes/fake_auth_session_repository.dart';
+import '../fakes/fake_connectivity_monitor.dart';
 import '../fakes/fake_preferences_repository.dart';
 import '../fakes/fake_progress_repository.dart';
-import '../fakes/fake_saved_session_repository.dart';
 import '../fakes/in_memory_level_document_source.dart';
 
 /// Thin Widget Robot for driving and asserting the Home screen (`ADR-0004`).
@@ -19,8 +22,15 @@ final class HomeRobot {
   const HomeRobot(this.tester);
 
   Future<void> pumpApp({
-    required FakeProgressRepository progressRepository,
+    FakeProgressRepository? progressRepository,
+    IProfileProgressStore? profileProgressStore,
+    IAuthSessionRepository? authSessionRepository,
+    IAuthApiClient? authApiClient,
+    IProgressSyncApiClient? progressSyncApiClient,
+    IConnectivityMonitor? connectivityMonitor,
     ISavedSessionRepository? savedSessionRepository,
+    Map<String, Map<String, SavedSession<Object?>>>?
+    initialSavedSessionsByProfile,
     IPreferencesRepository? preferencesRepository,
     IAudioService? audioService,
     GameVariantRegistry? registry,
@@ -41,10 +51,40 @@ final class HomeRobot {
             titleScreenDismissedProvider.overrideWith(
               () => TitleScreenDismissedNotifier(initialValue: true),
             ),
-          progressRepositoryProvider.overrideWithValue(progressRepository),
-          savedSessionRepositoryProvider.overrideWithValue(
-            savedSessionRepository ?? FakeSavedSessionRepository(),
+          authSessionRepositoryProvider.overrideWithValue(
+            authSessionRepository ?? FakeAuthSessionRepository(),
           ),
+          if (authApiClient != null)
+            authApiClientProvider.overrideWithValue(authApiClient),
+          if (progressSyncApiClient != null)
+            progressSyncApiClientProvider.overrideWithValue(
+              progressSyncApiClient,
+            ),
+          if (connectivityMonitor != null)
+            connectivityMonitorProvider.overrideWithValue(connectivityMonitor)
+          else
+            connectivityMonitorProvider.overrideWith((ref) {
+              final monitor = FakeConnectivityMonitor();
+              ref.onDispose(monitor.dispose);
+              return monitor;
+            }),
+          profileProgressStoreProvider.overrideWithValue(
+            profileProgressStore ?? InMemoryProgressRepository(),
+          ),
+          if (progressRepository != null)
+            progressRepositoryProvider.overrideWithValue(progressRepository),
+          if (savedSessionRepository != null)
+            savedSessionRepositoryProvider.overrideWithValue(
+              savedSessionRepository,
+            )
+          else
+            savedSessionRepositoryProvider.overrideWith(
+              (ref) => InMemorySavedSessionRepository(
+                initialByProfile: initialSavedSessionsByProfile,
+                activeProfileId: () =>
+                    ref.read(authControllerProvider).activeProfileId,
+              ),
+            ),
           preferencesRepositoryProvider.overrideWithValue(
             preferencesRepository ?? FakePreferencesRepository(),
           ),
@@ -90,6 +130,15 @@ final class HomeRobot {
   Finder get warningBanner =>
       find.byKey(const Key('home_progress_warning_banner'));
 
+  Finder get sessionExpiredBanner =>
+      find.byKey(const Key('home_session_expired_banner'));
+
+  Finder get sessionExpiredSignInButton =>
+      find.byKey(const Key('home_session_expired_sign_in_button'));
+
+  Finder get sessionExpiredDismissButton =>
+      find.byKey(const Key('home_session_expired_dismiss_button'));
+
   Finder variantCard(String gameId) => find.byKey(Key('variant_card_$gameId'));
 
   Finder variantRecord(String gameId) =>
@@ -126,6 +175,21 @@ final class HomeRobot {
 
   Future<void> tapSettings() async {
     await tester.tap(settingsButton);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapPlayerIdentity() async {
+    await tester.tap(playerIdentity);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapSessionExpiredSignIn() async {
+    await tester.tap(sessionExpiredSignInButton);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapSessionExpiredDismiss() async {
+    await tester.tap(sessionExpiredDismissButton);
     await tester.pumpAndSettle();
   }
 
