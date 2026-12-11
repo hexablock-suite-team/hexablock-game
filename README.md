@@ -60,8 +60,8 @@ Semester project for **Software Development (UCAB · NRC 15671 · 2026)**. This 
 | ↩️ **Generic Undo & Redo** | Command + Memento history via `UndoableEngine` and `BoundedUndoHistory` with deterministic RNG snapshot restoration: unlimited in Hexa Fit, 1-step in Hexa Merge, omitted in Hexa Lines. | [`UndoableEngine`](lib/domain/engine/capabilities/undoable_engine.dart) · [`UndoMoveUseCase`](lib/application/use_cases/undo_move_use_case.dart) |
 | ⏸️ **Pause & Background Auto-Pause** | Shared pause menu across all variants that freezes `ITimed` elapsed clocks in `PausedPhase` and automatically pauses on app lifecycle backgrounding. | [`GameEngine`](lib/domain/engine/core/game_engine.dart) · [`GameScreen`](lib/infrastructure/ui/game/game_screen.dart) |
 | 💾 **Offline-First SQLite v3 & Session Resume** | Local WAL-mode SQLite persistence for monotonic `Progress`, per-level `LevelRecord`s, device `AppPreferences`, and resumable endless `SavedSession`s (with volatile in-memory fallback on Web). | [`AppDatabase`](lib/infrastructure/persistence/app_database.dart) · [`SessionStateCodecRegistry`](lib/adapters/persistence/session_state_codec_registry.dart) |
-| 👤 **JWT Auth, Guest Mode & Profile Isolation** | Full guest play without an account; optional register/login (`POST /auth/register`, `POST /auth/login`), startup session restoration, and strict SQLite `profile_id` isolation (`'guest'` vs `account.id`). | [`lib/application/auth/`](lib/application/auth/) · [`LoginScreen`](lib/infrastructure/ui/auth/login_screen.dart) |
-| ☁️ **Monotonic Cloud Progress Sync** | Reactive, coalesced cloud sync (`GET /progress`, `PUT /progress` keyed by `gameId`) triggered non-blockingly on login, register, game end, startup, foreground resume, connectivity regain, and manual sync. | [`SyncCoordinator`](lib/application/sync/sync_coordinator.dart) · [`SyncProgressUseCase`](lib/application/use_cases/sync_progress_use_case.dart) |
+| 👤 **JWT Auth, Guest Mode & Profile Isolation** | Full guest play without an account; optional register/login/logout (`POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`), startup session restoration, and strict SQLite `profile_id` isolation (`'guest'` vs `account.id`). | [`lib/application/auth/`](lib/application/auth/) · [`LoginScreen`](lib/infrastructure/ui/auth/login_screen.dart) |
+| ☁️ **Monotonic Cloud Progress Sync** | Reactive, coalesced cloud sync (`GET /api/v1/progress`, `PUT /api/v1/progress/{gameId}`) triggered non-blockingly on login, register, game end, startup, foreground resume, connectivity regain, and manual sync. | [`SyncCoordinator`](lib/application/sync/sync_coordinator.dart) · [`SyncProgressUseCase`](lib/application/use_cases/sync_progress_use_case.dart) |
 | 🔊 **Procedural Offline Audio (15 WAV SFX)** | Deterministically synthesized `.wav` sound effects with zero third-party audio assets, microtask-coalesced event playback via `AudioGameObserver`, and volume/mute persistence. | [`tool/generate_audio_assets.py`](tool/generate_audio_assets.py) · [`AudioplayersAudioService`](lib/infrastructure/audio/audioplayers_audio_service.dart) |
 | 🌐 **Live EN/ES i18n & Material 3 Themes** | English and Spanish ARB localizations plus Light, Dark, and System forest-green/mint themes, hot-switchable from Settings with zero hardcoded UI strings. | [`lib/l10n/`](lib/l10n/) · [`AppTheme`](lib/infrastructure/ui/theme/app_theme.dart) |
 
@@ -370,10 +370,11 @@ Use Cases ──► AuthenticatedUseCaseDecorator (AOP) ──► IAuthApiClient
 
 | Port Method | Endpoint | Auth | Notes |
 |---|---|---|---|
-| `register` | `POST /auth/register` | Public | Creates account and returns JWT `AuthSession`; migrates local Guest progress once. |
-| `login` | `POST /auth/login` | Public | Authenticates by username/email + password; migrates local Guest progress monotonically. |
-| `fetchProgress` | `GET /progress` | JWT | Pulls remote progress entries indexed by canonical `gameId`. |
-| `upsertProgress` | `PUT /progress` | JWT | Idempotent upsert with mandatory `gameId` payload; merges monotonically (`BR-G3`). |
+| `register` | `POST /api/v1/auth/register` | Public | Creates account and returns JWT `AuthSession` (`expiresInSeconds` + `user`); migrates local Guest progress once. |
+| `login` | `POST /api/v1/auth/login` | Public | Authenticates by username/email + password; migrates local Guest progress monotonically. |
+| `logout` | `POST /api/v1/auth/logout` | JWT | Best-effort stateless logout acknowledgement before clearing local `AuthSession`. |
+| `fetchProgress` | `GET /api/v1/progress` | JWT | Pulls remote progress entries indexed by canonical `gameId`. |
+| `upsertProgress` | `PUT /api/v1/progress/{gameId}` | JWT | Idempotent upsert with `gameId` in URL path and array `levelRecords` for level-based variants; merges monotonically (`BR-G3`). |
 
 ### Offline-First SQLite v3 & Multi-Profile Isolation
 
@@ -402,7 +403,7 @@ The repository maintains **805 automated tests across 101 test suites**, followi
 | [`test/application/`](test/application/) | `dart test` | 18 | 120 | Sociable generic use cases, `AudioGameObserver`, `SyncCoordinator`, and AOP decorators (`AuthenticatedUseCaseDecorator`, `PostResultSyncDecorator`) with hand-written in-memory fakes. |
 | [`test/adapters/`](test/adapters/) | `dart test` | 27 | 231 | Flutter-free ViewModels (sociable against real use cases + domain), variant presenters, SQLite row mappers, JSON session codecs, and network DTO round-trips. |
 | [`test/integration/`](test/integration/) | `dart test` | 4 | 21 | In-memory end-to-end persistence/profile isolation round-trips + full solution replay of all 15 bundled Hexa Fit JSON levels. |
-| [`test/contracts/`](test/contracts/) | `dart test` | 3 | 22 | Client–backend JSON/HTTP contract fixture tests for `/auth/login`, `/auth/register`, and `/progress` (including mandatory `gameId` filtering and error mapping). |
+| [`test/contracts/`](test/contracts/) | `dart test` | 3 | 25 | Client–backend JSON/HTTP contract fixture tests for `/api/v1/auth/login`, `/api/v1/auth/register`, `/api/v1/auth/logout`, `/api/v1/progress`, and `/api/v1/progress/{gameId}` (including `levelNumber` mapping and error envelopes). |
 | [`test/infrastructure/`](test/infrastructure/) | `flutter test` | 4 | 9 | DI provider wiring (`API_BASE_URL` switching, connectivity monitor, in-memory profile stores). |
 | [`test/widget/`](test/widget/) | `flutter test` | 32 | 232 | Screen rendering, drag/drop & slide interactions, audio cues, auth flows, sync triggers, and navigation using `ProviderScope` overrides + thin Widget Robots. |
 
