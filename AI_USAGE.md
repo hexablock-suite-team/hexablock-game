@@ -2,7 +2,7 @@
 
 **Repository:** hexablock-game — HexaBlock Suite Game (Flutter client)
 **Course:** Desarrollo de Software NRC 15671
-**Last updated:** 2026-12-09
+**Last updated:** 2026-12-11
 
 ---
 
@@ -38,6 +38,7 @@
 | Antigravity             | Gemini 4 Neon (High) | Run `/grill-me` design interview and implement launch `TitleScreen` and `HomeEntryScreen` entry gate (animated radius-3 hex hero, light/dark theme and EN/ES persistence loading gate, dynamic variant strip, in-memory session dismissal, and widget tests). |
 | Antigravity             | Gemini 4 Neon (High) | Implement Issue #53 test-only refactor of pure-Dart suites (`ApplicationGameHarness`, `GameTestHarness` presets, aggregate/variant Object Mothers, `EngineScenario.staged`, ViewModel suite decomposition, containment event assertions, and two-axis code review fixes). |
 | Antigravity             | Gemini 4 Neon (High) | Implement Spec #54 (Tickets #55–#60) end-to-end: ADR-0012, SQLite v3 multi-Profile isolation, startup `AuthSession` restoration, REST + JWT auth and progress clients with JSON contract tests, `LoginScreen` and `RegisterScreen`, monotonic cloud `Progress` sync, library-free AOP `AuthenticatedUseCaseDecorator` and `PostResultSyncDecorator`, Sign Out with offline confirmation, `SyncCoordinator` automatic triggers, and two-axis code review fixes. |
+| Antigravity             | Gemini 4 Neon (High) | Align REST auth and progress sync adapters, HTTP clients, DI wiring, and JSON contract tests with the live NestJS OpenAPI specification (`/api/v1/auth/*`, `/api/v1/progress`, `/api/v1/progress/{gameId}`). |
 | Antigravity             | Gemini 4 Neon (High) | Plan and implement Hexa Lines 60° piece rotation (`LinesMove`, `RotatePiece`, `PieceRotated`, rotation-aware defeat evaluation), replace the 29 pre-rotated catalog entries with 13 canonical base shapes (+3-cell V-bend, +4-cell L-hook, +4-cell inverted L-hook), wire `pieceRotate` SFX, and extract a shared `PieceRotateBar` widget reused by Hexa Fit and Hexa Lines. |
 
 ---
@@ -626,3 +627,19 @@
 **Team modifications:** Chose the 3-cell V-bend and 4-cell L-hook as the initial additions, selected Hexa Fit-matching UI controls (rotate bar + second tap on selected slot rotates 60° CW), and requested adding the chiral mirror inverted 4-cell L-hook to complete the L-hook pair.
 
 **Lessons learned:** When adding rotation to a placement game, updating defeat evaluation (`evaluate`) to test every topology orientation (`0..rotationSteps - 1`) is essential so players are never falsely declared defeated when a piece fits after rotating. Modeling rotation as a variant-local sealed move (`LinesMove`) automatically preserved streak, zero score delta, audio dispatch, and rotated-tray session persistence with zero changes to the generic engine or session codec.
+
+### Entry 030 — Align auth and progress sync HTTP adapters with live NestJS OpenAPI contract
+
+**Task:** Inspect the running NestJS backend's Swagger/OpenAPI specification (`http://localhost:3000/api/docs-json`) and align the Flutter client's authentication and progress-synchronization ports, DTOs, mappers, HTTP clients, DI wiring, and contract tests with the live `/api/v1/*` endpoints without touching `lib/domain/`.
+
+**Session Prompts (paraphrase):** Plan and implement the real auth and progress sync endpoints against the live NestJS backend running on `localhost:3000` (`/api/docs#/`), keeping `409 DUPLICATE_ACCOUNT` decoupled from server error message text, filtering `stars < 1` / `fewestMoves < 1` on `LevelRecordSyncDto`, and adding best-effort `POST /api/v1/auth/logout`.
+
+**Result obtained:**
+- **Application (`lib/application/ports/auth_api_client.dart`, `lib/application/use_cases/logout_use_case.dart`):** Added `logout({required String accessToken})` to `IAuthApiClient` and wired best-effort remote logout notification into `LogoutUseCase` (never blocking local sign-out when offline or already expired).
+- **Adapters (`lib/adapters/network/`):** Updated `AuthResponseDto` for `{ accessToken, expiresInSeconds, user }` with deterministic `toApplication({required DateTime now})`, extended `ApiErrorEnvelope` to parse `code` and `details` (`ErrorEnvelopeDto`), mapped HTTP `429` and authenticated `401` on `AuthApiErrorMapper` / `ProgressSyncErrorMapper` while keeping `409` decoupled from message text, and rewrote `ProgressSyncMapper` / `ProgressListResponseDto` for `SyncProgressRequestDto` (`levelRecords` array with `levelNumber`/`fewestMoves`/`shortestTimeMs`, omitted when empty for endless variants, skipping `stars < 1`, sending `fewestMoves: null` when `< 1`) and `PlayerProgressResponseDto` (`formatLevelId` `hexa_fit_01` ↔ `levelNumber: 1`).
+- **Infrastructure (`lib/infrastructure/network/`, `lib/infrastructure/di/providers.dart`):** Updated `HttpAuthApiClient` (`POST /api/v1/auth/login`, `POST /api/v1/auth/register`, `POST /api/v1/auth/logout`), `UnconfiguredAuthApiClient`, `HttpProgressSyncApiClient` (`GET /api/v1/progress`, `PUT /api/v1/progress/{gameId}`), and injected `authApiClientProvider` into `logoutUseCaseProvider`.
+- **Tests & Docs:** Updated `FakeAuthApiClient`, all JSON fixtures in `test/_support/fixtures/{auth,progress}/`, `auth_dtos_and_error_mapper_test.dart`, `progress_sync_mapper_test.dart`, `logout_use_case_test.dart`, `test/contracts/{auth_login,auth_register,progress_sync}_contract_test.dart`, and `README.md`. Verified `python3 tool/check_architecture.py`, `flutter analyze --fatal-infos`, `dart test` (612/612), and `flutter test` (268/268).
+
+**Team modifications:** During plan review, the team confirmed that `409` uses a single closed `DUPLICATE_ACCOUNT` code and requested zero coupling to server error message text, approved skipping `stars < 1` / nullifying `fewestMoves < 1`, and approved best-effort `POST /api/v1/auth/logout`.
+
+**Lessons learned:** Keeping local SQLite `ProgressDto` separate from network `ProgressSyncMapper` allowed switching the wire protocol from map-keyed `levelId` records to array-based `levelNumber` DTOs (`SyncProgressRequestDto` / `PlayerProgressResponseDto`) and moving `gameId` to the URL path (`PUT /api/v1/progress/{gameId}`) cleanly inside `adapters/network/` and `infrastructure/network/` with zero changes to `domain/` or local persistence.
